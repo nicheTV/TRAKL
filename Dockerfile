@@ -4,14 +4,11 @@ WORKDIR /app
 COPY . .
 RUN chmod +x gradlew && ./gradlew assemble --no-daemon
 
-# Stage 2: Build Locked Traccar React Web UI + TRAKL Branding & Ads
+# Stage 2: Build Your Forked TRAKL Web UI
 FROM node:20-alpine AS web-builder
 RUN apk add --no-cache git
 WORKDIR /web
-RUN git clone https://github.com . && \
-    git checkout df09832
-COPY branding/ public/
-RUN sed -i 's#</head>#<script src="/trakl-ads.js"></script></head>#' index.html
+RUN git clone -b trakl-production https://github.com/nicheTV/TRAKL-web.git .
 RUN npm ci && npm run build
 
 # Stage 3: Final Lean Production Image
