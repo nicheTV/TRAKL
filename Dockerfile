@@ -1,18 +1,18 @@
-# Stage 1: Build Traccar Java Backend with Gradle
-FROM eclipse-temurin:17-jdk AS backend-builder
+# Stage 1: Build Traccar Java Backend with Gradle (Java 21 required for Traccar 6.18+)
+FROM eclipse-temurin:21-jdk AS backend-builder
 WORKDIR /app
 COPY . .
 RUN chmod +x gradlew && ./gradlew assemble --no-daemon
 
 # Stage 2: Build Your Forked TRAKL Web UI
-FROM node:20-alpine AS web-builder
+FROM node:22-alpine AS web-builder
 RUN apk add --no-cache git
 WORKDIR /web
 RUN git clone -b trakl-production https://github.com/nicheTV/TRAKL-web.git .
 RUN npm ci && npm run build
 
 # Stage 3: Final Lean Production Image
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /opt/traccar
 
 COPY --from=backend-builder /app/target/tracker-server.jar .
