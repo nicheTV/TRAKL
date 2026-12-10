@@ -20,7 +20,6 @@ COPY --from=backend-builder /app/target/lib ./lib
 COPY --from=backend-builder /app/schema ./schema
 COPY --from=backend-builder /app/templates ./templates
 COPY --from=backend-builder /app/setup/traccar.xml ./conf/traccar.xml
-COPY --from=backend-builder /app/setup/default.xml ./conf/default.xml
 COPY --from=web-builder /web/build ./web
 
 # Strip hardcoded H2 database lines so Fly.io Neon Postgres secrets are used
