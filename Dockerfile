@@ -14,6 +14,7 @@ RUN npm ci && npm run build
 # Stage 3: Final Lean Production Image
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /opt/traccar
+RUN mkdir -p logs data
 
 COPY --from=backend-builder /app/target/tracker-server.jar .
 COPY --from=backend-builder /app/target/lib ./lib
