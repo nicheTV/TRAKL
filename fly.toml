@@ -29,4 +29,3 @@ primary_region = 'iad'
 
 [env]
   CONFIG_USE_ENVIRONMENT_VARIABLES = "true"
-  WEB_OVERRIDE = "/opt/traccar/custom-branding"
