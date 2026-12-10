@@ -4,7 +4,7 @@ primary_region = 'iad'
 [build]
   dockerfile = 'Dockerfile'
 
-# --- TRACKER PORT CONFIGURATION ---
+# --- JIMI / GT06 HARDWARE TRACKER PORT ---
 [[services]]
   internal_port = 5023
   protocol = "tcp"
@@ -13,6 +13,17 @@ primary_region = 'iad'
   min_machines_running = 1
   [[services.ports]]
     port = 5023
+
+# --- TRACCAR CLIENT MOBILE APP PORT (OSMAND / CHILD TRACKING) ---
+[[services]]
+  internal_port = 5055
+  protocol = "tcp"
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  [[services.ports]]
+    port = 5055
+    handlers = ["tls", "http"]
 
 # --- WEB INTERFACE CONFIGURATION ---
 [http_service]
