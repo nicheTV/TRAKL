@@ -8,6 +8,7 @@ RUN chmod +x gradlew && ./gradlew assemble --no-daemon
 FROM node:22-alpine AS web-builder
 RUN apk add --no-cache git
 WORKDIR /web
+ARG CACHEBUST=2
 RUN git clone -b trakl-production https://github.com/nicheTV/TRAKL-web.git .
 RUN npm ci && npm run build
 
