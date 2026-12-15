@@ -10,9 +10,7 @@ RUN apk add --no-cache git
 WORKDIR /web
 ARG FRONTEND_REF=trakl-production
 ARG FRONTEND_CACHEBUST=local
-RUN git clone https://github.com/nicheTV/TRAKL-web.git . \
-    && git checkout "${FRONTEND_REF}" \
-    && printf '%s' "${FRONTEND_CACHEBUST}" > /tmp/frontend-cache-key
+RUN git clone https://github.com/nicheTV/TRAKL-web.git . && git checkout "${FRONTEND_REF}" && printf '%s' "${FRONTEND_CACHEBUST}" > /tmp/frontend-cache-key
 RUN npm ci && npm run build
 
 # Stage 3: Final Lean Production Image
