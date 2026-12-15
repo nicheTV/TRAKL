@@ -9,8 +9,8 @@
 - **Documentation path:** `Chatgpt Trakl Handoff/TRAKL.md`
 - **Backend active branch:** `trakl-production` (confirmed from project context)
 - **Frontend repository:** `nicheTV/TRAKL-web` (referenced by the backend Dockerfile)
-- **Frontend branch:** `trakl-production` is cloned by the backend Dockerfile; confirm its default branch before assuming it is the default.
-- **Last synchronized:** 2026-12-15 (handoff source inventory synchronized)
+- **Frontend branch:** `trakl-production` (confirmed as the frontend repository default branch on 2026-12-15).
+- **Last synchronized:** 2026-12-15 (historical-source reconciliation and deployment-pipeline update)
 
 ---
 
@@ -91,7 +91,8 @@ TRAKL is a Jamaica-based commercial GPS tracking SaaS and hardware installation 
 | Layer | Current understanding | Evidence / status |
 |---|---|---|
 | Tracking engine | Traccar-based Java backend / customized fork | Confirmed by repository README and Dockerfile |
-| Reported upstream baseline | Traccar 6.18.1 | Reported project context; verify against source/build metadata before relying on exact version |
+| Backend source version | Traccar 6.18.1 | Confirmed by backend build.gradle implementation manifest version |
+| Frontend package version | 6.18.1 | Confirmed by frontend package.json |
 | Runtime | Eclipse Temurin Java 21 | Confirmed by Dockerfile |
 | Build | Gradle wrapper; backend assembled into `tracker-server.jar` | Confirmed by Dockerfile |
 | Web UI | Forked/branded `nicheTV/TRAKL-web` | Confirmed by Dockerfile |
@@ -108,7 +109,7 @@ TRAKL is a Jamaica-based commercial GPS tracking SaaS and hardware installation 
 - Backend / deployment: `nicheTV/TRAKL`
 - Frontend: `nicheTV/TRAKL-web`
 - Backend Dockerfile clones the frontend repository's `trakl-production` branch, runs `npm ci` and `npm run build`, then copies the resulting `build` directory into the server image at `/opt/traccar/web`.
-- Backend deployment workflow is configured for branch `trakl-production` (confirmed by repository search result).
+- Backend deployment workflow targets branch `trakl-production`; as of 2026-12-15 it ignores documentation-only changes, supports manual dispatch with a selected frontend ref, and serializes production deployments.
 - Do not assume the frontend can be changed independently without considering the backend image build and deployment coupling.
 
 ### Docker build observations
@@ -116,8 +117,9 @@ TRAKL is a Jamaica-based commercial GPS tracking SaaS and hardware installation 
 The backend Dockerfile currently:
 - Builds the Java backend using `eclipse-temurin:21-jdk`.
 - Builds the web UI using `node:22-alpine`.
-- Clones `https://github.com/nicheTV/TRAKL-web.git` branch `trakl-production`.
+- Clones `https://github.com/nicheTV/TRAKL-web.git` and checks out an explicit frontend commit SHA supplied by the deployment workflow (default selection: latest `trakl-production` branch head resolved at workflow start).
 - Uses `npm ci && npm run build`.
+- The frontend revision and cache-bust build arguments are consumed by the clone/build stage so a changed frontend SHA invalidates the relevant Docker cache layer.
 - Produces a runtime image using `eclipse-temurin:21-jre-alpine`.
 - Copies server JAR, libraries, schema, templates, and Traccar configuration.
 - Removes hardcoded database lines from the packaged `traccar.xml` so environment-provided database configuration is used.
@@ -225,6 +227,41 @@ The GitHub directory `Chatgpt Trakl Handoff/` was rechecked on branch `trakl-pro
 
 The source inventory is now part of the handover baseline. Keep the four source files intact; add corrections and current verified decisions to this master record rather than rewriting historical transcripts.
 
+
+### Historical-source reconciliation — targeted review (2026-12-15)
+
+The four converted source transcripts were reviewed for production-critical decisions and claims. This is a targeted reconciliation, not a complete line-by-line audit of every transcript.
+
+**Verified against current repository source/configuration:**
+- Backend and frontend repositories both have trakl-production as their default branch.
+- Backend build.gradle declares implementation version 6.18.1; frontend package.json also reports 6.18.1.
+- The Dockerfile builds the frontend from nicheTV/TRAKL-web; its older .gitmodules reference to traccar-web is not used by the current Dockerfile and should be treated as stale until removed or documented.
+- Fly configuration declares primary_region = iad; older historical references to mia are stale.
+- Backend environment configuration uses CONFIG_USE_ENVIRONMENT_VARIABLES, DATABASE_DRIVER, DATABASE_URL, DATABASE_USER, and DATABASE_PASSWORD. Live Neon connectivity and secret values were not inspected.
+- WEB_USER, WEB_PASSWORD, and WEB_REGISTRATION are not established as valid configuration keys in this source. Registration is represented by the server record's registration setting/API.
+- The initial user creation path grants administrator status when no users exist; first-account creation must be controlled.
+- DATABASE_POSITIONS_HISTORY_DAYS is not a recognized retention key in the inspected source. DATABASE_POSITION_PERIOD is a query/history window setting, not proof of automatic database deletion or retention enforcement.
+- The historic traccar-billing proposal is not present as a tracked billing service in the reviewed backend/frontend repositories.
+- Built-in account expiry/device limits exist, but do not by themselves implement TRAKL's full prepaid commercial billing and entitlement lifecycle.
+- The current frontend ad integration loads the Social Bar before its Pro check; the Pro check gates the native banner only. Missing expiry is treated as active. The pro user attribute is not a secure payment entitlement and requires server-side design and enforcement.
+- The historical master-group/onboarding scripts are proposals, not evidence of executed setup. The saved examples lack safe rerun/rollback protections and contain assumptions about attributes and customer grouping that must be corrected before use.
+- The sample tracker identifier 88492015 remains a historical test value; live device existence was not verified.
+
+**Not verified:** live Neon connection/schema state, current Fly runtime state, production registration state, live tracker ingestion, current customer/device data, and complete payment/entitlement behavior. Do not infer these from source configuration alone.
+
+### Deployment pipeline changes — 2026-12-15
+
+- .github/workflows/fly-deploy.yml now ignores documentation-only changes (Chatgpt Trakl Handoff/**, docs/**, Markdown/text/PDF files, README/LICENSE, and .github/**) on push.
+- Added workflow_dispatch input frontend_ref, defaulting to trakl-production, to deliberately rebuild/deploy a selected frontend branch, tag, or full commit SHA.
+- The workflow resolves the selected frontend ref to a commit SHA and passes that SHA as both FRONTEND_REF and FRONTEND_CACHEBUST.
+- Added a shared concurrency group with cancel-in-progress false to prevent overlapping production deploys from this workflow.
+- Dockerfile now checks out the explicit frontend commit SHA and consumes the cache-bust argument in the frontend clone layer. This addresses the previously observed cached frontend clone/build.
+- Workflow commit: f6911cbdf0fcc072a41b75997e1f01e65bc50906.
+- Dockerfile pin/cache commit: 94126c357e786f616de7dfe710015183a15f1b69; Dockerfile line-continuation correction: d554611b0571e23f9f40ce4a54e075379b6ccf3d.
+- New deployment run 49675060283 was observed in progress after frontend ref resolution; final build/deploy outcome must be checked before marking this pipeline change verified.
+- Five older documentation-triggered deployment runs had completed with failure before cancellation could be performed. Their Fly remote builds ended with builder RPC Unavailable / EOF errors. They were not cancelled; the connected GitHub action set does not expose a workflow-run cancellation operation. Two later documentation-triggered runs completed successfully before the new path filter was committed.
+- No database, customer records, secrets, or tracker configuration were modified by this work.
+
 ### Not yet verified in this baseline
 
 - Exact Traccar source version / commit and all local customizations.
@@ -245,14 +282,14 @@ Do not fill these gaps by assumption. Investigate the relevant source, configura
 
 This is a verification backlog, not a claim that each item is broken.
 
-1. Reconcile the four converted TRAKL handoff text files listed in Section 05, extracting authoritative requirements, decisions, and acceptance criteria; verify material claims against current code/configuration before promoting them to confirmed status.
+1. Complete deeper semantic review of all four converted TRAKL handoff text files; the production-critical targeted reconciliation is recorded in Section 05, but full line-by-line review remains outstanding.
 2. Verify the exact Traccar source version and fork divergence.
 3. Inspect the complete backend and frontend repository structure before feature work.
-4. Verify current Fly.io deployment health and effective runtime configuration without exposing secrets.
+4. Verify the outcome of deployment run 49675060283, then confirm current Fly.io deployment health and effective runtime configuration without exposing secrets.
 5. Verify Neon schema/migration state and database connectivity using safe, read-only inspection first.
 6. Map authentication, user/account, group, device, and API authorization boundaries.
-7. Verify advertising integration and the reported `pro` bypass, including server-side enforcement and edge cases.
-8. Verify master-group/API scripts and document their inputs, outputs, side effects, and recovery procedures.
+7. Redesign and verify advertising integration and Pro entitlements; current frontend-only checks are insufficient for commercial enforcement.
+8. Rebuild the master-group/onboarding operation as a reviewed, idempotent, preflight-checked procedure with tenant-safe grouping and recovery behavior; do not execute the historical scripts as-is.
 9. Establish repeatable smoke tests for:
    - Web UI availability and authentication.
    - Device/account visibility and isolation.
@@ -272,7 +309,7 @@ Prioritize work according to the active user objective and production risk; do n
 |---|---|
 | Keep TRAKL isolated as its own project | Prevent cross-project contamination and accidental changes |
 | Preserve the Traccar-based architecture | Existing backend and device-protocol foundation |
-| Build the branded frontend into the backend image | Current Dockerfile couples frontend build and backend deployment |
+| Build the branded frontend into the backend image | Current Dockerfile couples frontend build and backend deployment; deployment now pins an explicit frontend commit SHA |
 | Use Fly.io for application hosting | Current checked-in deployment configuration |
 | Use Neon PostgreSQL | Reported production database architecture; verify live config before changes |
 | Keep customer-owned hardware ownership separate from service entitlement | Commercial model: hardware ownership persists after payment; service is prepaid/renewable |
@@ -318,6 +355,17 @@ Commercial terms in Section 01 are the recorded baseline and must be confirmed b
 ---
 
 ## 10 — Change Log
+
+### 2026-12-15 — Historical-source reconciliation and deployment pipeline hardening
+
+- Performed targeted review of all four converted source transcripts and compared production-critical claims with current backend/frontend source and deployment configuration.
+- Recorded corrections concerning Traccar configuration keys, initial administrator creation, position-history versus data retention, Pro/ad behavior, proposed billing, and master-group scripts.
+- Confirmed backend/frontend version alignment at 6.18.1 and frontend default branch trakl-production.
+- Updated Fly deployment workflow to filter documentation-only pushes, allow deliberate manual frontend-ref deployments, and serialize production deploys.
+- Updated Dockerfile to pin the frontend build to a resolved commit SHA and invalidate the frontend clone cache when that SHA changes.
+- Inspected five stale documentation-triggered runs: all had completed with Fly remote-builder RPC EOF failures before cancellation was available/necessary. The connector does not expose a cancellation operation. New deployment run 49675060283 remained in progress at last check.
+- No database, customer data, secrets, or tracker configuration were modified. Deployment result remains pending validation.
+
 
 ### 2026-12-15 — Handoff source inventory synchronized
 
@@ -373,11 +421,11 @@ When beginning a new TRAKL conversation:
 - **Backend repository:** `nicheTV/TRAKL`.
 - **Backend branch:** `trakl-production`.
 - **Frontend repository:** `nicheTV/TRAKL-web`.
-- **Frontend build branch referenced by Dockerfile:** `trakl-production`.
+- **Frontend build branch default:** `trakl-production`; workflow resolves and pins the selected frontend commit SHA for each deployment.
 - **Deployment app:** `trakl-server` on Fly.io.
 - **Database:** Neon PostgreSQL (reported; live state not revalidated in this baseline).
-- **Immediate objective:** Reconcile the four converted handoff text files into a verified, evidence-based project state without treating historical recommendations as current implementation facts.
-- **Next action:** Complete a structured review of all four source transcripts, extract decisions and unresolved claims, then verify relevant items against the backend/frontend repositories and production configuration before changing anything.
+- **Immediate objective:** Validate the newly hardened Fly deployment pipeline and continue closing the production-security and commercial-entitlement verification gaps.
+- **Next action:** Check deployment run 49675060283 and inspect its logs; confirm the frontend SHA was checked out and rebuilt rather than served from stale cache. Then perform safe live smoke tests (web/login, database connectivity, tracker listener) without modifying customer data. Continue the deeper transcript review after the deployment is stable.
 - **Project exclusions:** Do not inspect, reference, modify, or use `nicheTV/fiwi-wifi-app` or `nicheTV/fiwi-wifi-device`.
 
 ---
