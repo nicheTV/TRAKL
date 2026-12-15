@@ -10,7 +10,7 @@
 - **Backend active branch:** `trakl-production` (confirmed from project context)
 - **Frontend repository:** `nicheTV/TRAKL-web` (referenced by the backend Dockerfile)
 - **Frontend branch:** `trakl-production` is cloned by the backend Dockerfile; confirm its default branch before assuming it is the default.
-- **Last synchronized:** 2026-12-15
+- **Last synchronized:** 2026-12-15 (handoff source inventory synchronized)
 
 ---
 
@@ -210,6 +210,21 @@ Backend repository `nicheTV/TRAKL`, branch `trakl-production`:
 
 The immediate workstream is to establish and maintain the engineering acceptance and operational standards for future TRAKL development. The latest conversation established this master record as the persistent handoff mechanism.
 
+### Handoff source inventory — checked 2026-12-15
+
+The GitHub directory `Chatgpt Trakl Handoff/` was rechecked on branch `trakl-production`. It contains this master record and four converted conversation/source text files:
+
+| Source file | GitHub-reported size | Retrieval status |
+|---|---:|---|
+| `DeepSeek - Chat #1.txt` | 538,173 bytes | File exists and was fetched during handoff review |
+| `DeepSeek - chat #2 .txt` | 214,404 bytes | File exists and was fetched during handoff review |
+| `Lets continue from here . I am at 2. https___share.txt` | 100,292 bytes | File exists and was fetched; contains the continuation history and later server-customization discussion |
+| `does this match fly. IO structure . im setting up external database on neon.txt` | 58,230 bytes | File exists and was fetched; covers the Fly.io / Neon infrastructure discussion |
+
+**Important scope qualification:** Existence and retrieval of all four files are confirmed. The conversation history was sampled to identify major topics and the continuation point, but a complete line-by-line reconciliation of every historical claim against the current source code has not yet been completed. Treat historical assistant recommendations in these transcripts as source material to investigate, not as verified implementation facts or authorization to change production.
+
+The source inventory is now part of the handover baseline. Keep the four source files intact; add corrections and current verified decisions to this master record rather than rewriting historical transcripts.
+
 ### Not yet verified in this baseline
 
 - Exact Traccar source version / commit and all local customizations.
@@ -219,7 +234,7 @@ The immediate workstream is to establish and maintain the engineering acceptance
 - Detailed implementation and security behavior of advertising / `pro` bypass.
 - Exact master-group/API script behavior and current status.
 - End-to-end tracker ingestion and device command behavior on live production.
-- Exact current status of all four previously mentioned project PDFs and their contents.
+- Full semantic reconciliation of all four converted handoff text files against the current repositories and live environment.
 - Current acceptance-test coverage and outstanding defects.
 
 Do not fill these gaps by assumption. Investigate the relevant source, configuration, deployment evidence, or handoff materials when the next task requires them.
@@ -230,7 +245,7 @@ Do not fill these gaps by assumption. Investigate the relevant source, configura
 
 This is a verification backlog, not a claim that each item is broken.
 
-1. Inspect the four TRAKL project PDFs previously referenced in the handoff discussion and extract authoritative requirements, decisions, and acceptance criteria.
+1. Reconcile the four converted TRAKL handoff text files listed in Section 05, extracting authoritative requirements, decisions, and acceptance criteria; verify material claims against current code/configuration before promoting them to confirmed status.
 2. Verify the exact Traccar source version and fork divergence.
 3. Inspect the complete backend and frontend repository structure before feature work.
 4. Verify current Fly.io deployment health and effective runtime configuration without exposing secrets.
@@ -304,6 +319,15 @@ Commercial terms in Section 01 are the recorded baseline and must be confirmed b
 
 ## 10 — Change Log
 
+### 2026-12-15 — Handoff source inventory synchronized
+
+- Rechecked `Chatgpt Trakl Handoff/` on backend branch `trakl-production`.
+- Confirmed the directory contains `TRAKL.md` and four converted source text files; recorded their exact filenames and GitHub-reported sizes.
+- Fetched all four source files for continuity review and sampled the continuation material for major decisions and project history.
+- Clarified that retrieval is confirmed but complete historical-to-code reconciliation remains outstanding; historical assistant recommendations are not automatically verified facts.
+- Replaced the stale PDF-retrieval backlog item with a text-source reconciliation task.
+- No application source code, production configuration, database, or deployment was changed. No build, test, or live smoke test was run.
+
 ### 2026-12-15 — Initial master record
 
 - Created the TRAKL master engineering and operations record.
@@ -352,8 +376,8 @@ When beginning a new TRAKL conversation:
 - **Frontend build branch referenced by Dockerfile:** `trakl-production`.
 - **Deployment app:** `trakl-server` on Fly.io.
 - **Database:** Neon PostgreSQL (reported; live state not revalidated in this baseline).
-- **Immediate objective:** Maintain the engineering operating standard and establish a verified, evidence-based project state before the next implementation task.
-- **Next action:** Retrieve the four referenced TRAKL handoff PDFs and inspect their acceptance criteria; then verify the exact source version and current production state as required by the next task.
+- **Immediate objective:** Reconcile the four converted handoff text files into a verified, evidence-based project state without treating historical recommendations as current implementation facts.
+- **Next action:** Complete a structured review of all four source transcripts, extract decisions and unresolved claims, then verify relevant items against the backend/frontend repositories and production configuration before changing anything.
 - **Project exclusions:** Do not inspect, reference, modify, or use `nicheTV/fiwi-wifi-app` or `nicheTV/fiwi-wifi-device`.
 
 ---
