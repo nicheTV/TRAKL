@@ -1,16 +1,66 @@
 name: Deploy TRAKL to Fly.io
+
 on:
   push:
     branches:
       - trakl-production
+    paths-ignore:
+      - "Chatgpt Trakl Handoff/**"
+      - "docs/**"
+      - "**/*.md"
+      - "**/*.txt"
+      - "**/*.pdf"
+      - "README*"
+      - "LICENSE*"
+      - ".github/**"
+  workflow_dispatch:
+    inputs:
+      frontend_ref:
+        description: "TRAKL-web branch, tag, or commit SHA to include"
+        required: true
+        default: "trakl-production"
+        type: string
+
+# Serialize production deployments. Do not cancel a deployment already in progress.
+concurrency:
+  group: trakl-production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Deploy app
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve frontend revision
+        id: frontend
+        shell: bash
+        env:
+          FRONTEND_REF: ${{ github.event.inputs.frontend_ref || 'trakl-production' }}
+        run: |
+          set -euo pipefail
+          if [[ "$FRONTEND_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            FRONTEND_SHA="$FRONTEND_REF"
+          else
+            FRONTEND_SHA="$(git ls-remote https://github.com/nicheTV/TRAKL-web.git "refs/heads/$FRONTEND_REF" "refs/tags/$FRONTEND_REF" | awk 'NR==1 {print $1}')"
+          fi
+          if [[ ! "$FRONTEND_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Could not resolve frontend ref: $FRONTEND_REF" >&2
+            exit 1
+          fi
+          echo "sha=$FRONTEND_SHA" >> "$GITHUB_OUTPUT"
+          echo "Resolved TRAKL-web revision: $FRONTEND_SHA"
+
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - run: flyctl deploy --remote-only --ha=false --yes
+
+      - name: Deploy to Fly.io
+        run: |
+          flyctl deploy --remote-only --ha=false --yes \
+            --build-arg FRONTEND_REF=${{ steps.frontend.outputs.sha }} \
+            --build-arg FRONTEND_CACHEBUST=${{ steps.frontend.outputs.sha }}
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-          
