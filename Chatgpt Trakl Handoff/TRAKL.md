@@ -371,6 +371,16 @@ Commercial terms in Section 01 are the recorded baseline and must be confirmed b
 
 ## 10 — Change Log
 
+### 2026-12-15 — Production smoke tests: web, database health, and TCP listeners
+
+- User executed live checks against `https://trakl-server.fly.dev/`: public web endpoint returned HTTP 200.
+- User executed `https://trakl-server.fly.dev/api/health`: returned HTTP/2 200 with body `OK`. Source inspection established that this endpoint checks message-health statistics and performs a database query for the server record; this is positive evidence of application health and database read connectivity at test time.
+- User tested `trakl-server.fly.dev:5023`: TCP connection succeeded. This verifies network reachability of the configured tracker listener, not tracker protocol acceptance or GPS ingestion.
+- User tested `trakl-server.fly.dev:5055`: TCP connection succeeded. This verifies network reachability of the configured client listener, not protocol-level operation or device ingestion.
+- Production smoke-test status: public HTTPS web, application health/database read check, TCP 5023, and TCP 5055 are VERIFIED at the time of testing. End-to-end tracker/client authentication, message ingestion, position persistence, and UI display remain UNVERIFIED.
+- No account was created, registration setting changed, customer record modified, or test tracker payload sent during these checks.
+
+
 ### 2026-12-15 — Historical-source reconciliation and deployment pipeline hardening
 
 - Performed targeted review of all four converted source transcripts and compared production-critical claims with current backend/frontend source and deployment configuration.
@@ -441,9 +451,9 @@ When beginning a new TRAKL conversation:
 - **Frontend build branch default:** `trakl-production`; workflow resolves and pins the selected frontend commit SHA for each deployment.
 - **Deployment app:** `trakl-server` on Fly.io.
 - **Database:** Neon PostgreSQL (reported; live state not revalidated in this baseline).
-- **Immediate objective:** Complete production smoke testing and continue closing the production-security and commercial-entitlement verification gaps.
+- **Immediate objective:** Complete controlled end-to-end device-ingestion verification, then continue closing the production-security and commercial-entitlement verification gaps.
 - **Latest verified deployment:** Run 49675243605 succeeded for backend commit 883b41b7e777b9aa01bf432cf9370c30dfbf80b5. Frontend commit 960d87a23d0b51f39d9bf4d1ed6d9235e529fe00 was explicitly checked out and freshly built; Fly machine health check passed.
-- **Next action:** Perform safe live smoke tests (public web access, controlled login/registration-state inspection, database connectivity, tracker listener/ingestion) without modifying customer data. Then continue the deeper transcript review.
+- **Next action:** Plan a controlled end-to-end tracker/client ingestion test using an authorized test device and known protocol configuration. Verify device authentication, incoming messages, persisted positions, and UI visibility without altering customer data. TCP listener reachability is already verified; do not mistake it for successful ingestion. Then continue the deeper transcript review.
 - **Project exclusions:** Do not inspect, reference, modify, or use `nicheTV/fiwi-wifi-app` or `nicheTV/fiwi-wifi-device`.
 
 ---
