@@ -293,6 +293,64 @@ Do not fill these gaps by assumption. Investigate the relevant source, configura
 
 ---
 
+### TRAKL Family Android / mobile-client source audit — 2026-12-15
+
+**Status: SOURCE AUDIT PARTIALLY COMPLETED; NO APPLICATION OR PRODUCTION CHANGES MADE.**
+
+#### User-reported field verification
+- User tested the Android Traccar Client against `https://trakl-server.fly.dev:5055`.
+- User reports the client status shows service started, online, and location update; the device/position is visible again in the TRAKL administrator UI.
+- This is user-observed end-to-end mobile-client ingestion and UI visibility. Exact server-side event logs and the precise installed app version were not independently inspected.
+- User reports screen-off/locked tracking works when a stable interval is configured and battery optimization is exempted.
+- User reports very short reporting intervals correlate with apparent instability/stale UI updates; cause is not yet isolated. This is not evidence that the server process itself crashed.
+- User's provisional product targets: minimum interval 150 seconds; recommended operating value 200 seconds; initial/default value 300 seconds. These are field-test observations and proposed defaults, not cross-device acceptance results.
+- User observed Android 16 location permission and battery-usage telemetry (wake-lock time / wakeups); precise foreground/background permission state has not yet been independently verified from OS settings.
+
+#### Official upstream source inspected
+- Official client repository: `traccar/traccar-client`.
+- Source revision inspected: `1cf50e845f029264bb53cc158afa72f957f2ba23`.
+- Its `pubspec.yaml` declares app version `10.3.0+169` and dependency `traccar_client_sdk: ^1.1.3`.
+- The repository does not expose a `pubspec.lock` at the inspected path. Therefore the exact SDK version resolved into a particular APK cannot be inferred from the version constraint alone.
+- Official SDK tag inspected: `traccar/traccar-client-sdk v1.1.4`. Its Flutter package version is 1.1.4.
+- The inspected client Android Gradle file sets compileSdk 37, minSdk 24, and inherits targetSdk from the Flutter toolchain. The exact targetSdk and the version of the APK installed on the user's test phone remain unverified.
+- Links: https://github.com/traccar/traccar-client/tree/1cf50e845f029264bb53cc158afa72f957f2ba23 ; https://github.com/traccar/traccar-client-sdk/tree/v1.1.4
+
+#### Android permissions and service lifecycle found in SDK v1.1.4
+- SDK manifest declares `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `ACTIVITY_RECOGNITION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and `WAKE_LOCK`.
+- The tracking service is declared with `android:foregroundServiceType="location"`.
+- SDK permission flow requests fine location and background location; notification and activity-recognition permissions are also included in the foreground request flow but the callback's hard failure check is fine-location denial. Activity recognition is skipped if not granted. The foreground service has a non-notification fallback path; reliable transparent foreground operation should retain the persistent notification and user-granted location permissions.
+- SDK boot receiver handles `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED`; the foreground service returns `START_STICKY` after successful foreground startup. This is supported recovery, not a guarantee against force-stop, user revocation, OEM restrictions, or all Android lifecycle termination.
+- Battery optimization helper checks `isIgnoringBatteryOptimizations` and opens Android's battery-optimization settings screen once. It does not silently grant an exemption.
+- Partial wake lock is acquired while tracking is enabled and not paused, and released when paused/stopped. It keeps the CPU awake during active tracking; it does not remotely power on or wake a powered-off phone. Default SDK setting is false.
+
+#### Location settings semantics — important implementation detail
+- SDK default location config: accuracy MEDIUM, distance 75 metres, interval 300 seconds, angle 0 degrees, stop detection enabled, stop timeout 60 seconds, stationary radius 100 metres, heartbeat interval 0.
+- The client UI exposes Interval on Android when Distance is zero (or when accuracy is HIGHEST); Angle is exposed only for HIGHEST accuracy.
+- SDK effective config forces distance and interval to zero for HIGHEST accuracy. If distance is greater than zero, interval is forced to zero. Therefore a timed 150/200/300-second reporting mode must use distance=0 and a non-HIGHEST accuracy preset (HIGH or MEDIUM); HIGH maps to high-accuracy provider priority while retaining the timed interval. HIGHEST is a different mode and does not honor the configured time interval.
+- Distance is a minimum movement threshold in metres; Angle is a heading-change threshold in degrees. These are upload filters, not remote wake-up controls.
+- Location filtering accepts the first position and later positions when a configured time, distance, or angle trigger is met. Heartbeat positions are separately accepted.
+- The SDK does not clamp the interval to 150 seconds in the inspected source. The proposed TRAKL minimum would need to be enforced in our own app UI/config validation and managed-configuration path, not assumed to exist upstream.
+- Short-interval instability remains unproven as a root-cause issue. Investigate client sampling, filter behavior, buffering/upload queue, server-side position filters, network behavior, and UI refresh separately before attributing it to a server crash.
+
+#### Android push commands and server compatibility
+- Official client `lib/push_service.dart` handles incoming Firebase data commands: `positionSingle` (request one fix/upload), `positionPeriodic` (start tracking), `positionStop` (stop tracking), and `factoryReset` (clear the app password).
+- Client registers for Firebase messaging and uploads its notification token to the configured server URL using a form POST containing `id` and `notificationToken`.
+- TRAKL's OsmAnd decoder accepts `notificationToken` and stores it on the device. TRAKL has Firebase/Traccar push command senders whose supported command lists match the four client command types.
+- TRAKL's sender selection requires a device notification token and a configured Firebase service-account setting (`command.client.serviceAccount`) or Traccar push key (`notificator.traccar.key`). Presence/configuration of these values in the live Fly environment has NOT been verified; do not assume remote commands currently work.
+- The Android client does not implement a general `wakeUp` command. `positionSingle` is the viable existing remote-refresh primitive, subject to FCM delivery, permissions, OS restrictions, token registration, and server push configuration. It cannot turn on a powered-off phone.
+- The SDK HTTP uploader logs HTTP response status and checks success; it does not parse a queued command from the HTTP response body. Treat FCM as the existing client command channel, not a presumed HTTP-response command channel.
+- Parent-facing commands must be narrowly authorized and transparent. Do not expose administrator command privileges directly to parent accounts.
+
+#### Relevant upstream fixes and regression history
+- SDK changelog includes fixes for a persistent position-queue schema crash loop (1.0.5), permission-revocation crashes (1.0.6), Android tracking stuck active (1.0.12), distance filtering (1.1.2), and stationary heartbeat filtering (1.1.3), plus Android foreground-service sticky restart hardening.
+- These fixes exist in the inspected upstream source history; the installed APK's exact SDK resolution is not known until its version/build is identified.
+
+#### Audit boundaries / no changes
+- No TRAKL application source, Android client source, Fly configuration/secrets, database, accounts, devices, or production settings were modified.
+- No commands were sent to the test phone.
+- Live Firebase credential presence, live notification-token registration, and actual command delivery remain unverified.
+- Parent/child account creation and tenant isolation remain unconfigured/unverified.
+
 ## 06 — Outstanding Work / Verification Backlog
 
 This is a verification backlog, not a claim that each item is broken.
@@ -414,6 +472,17 @@ Commercial terms in Section 01 are the recorded baseline and must be confirmed b
 
 ---
 
+### 2026-12-15 — TRAKL Family mobile ingestion and Android client source audit
+
+- User reported the Android Traccar Client service started, online, and reporting location updates to the configured production port 5055; the device/position was visible in the TRAKL administrator UI. Record this as user-observed end-to-end mobile ingestion/UI visibility, with exact server logs and installed APK version still uninspected.
+- Recorded field observations: very short intervals correlated with apparent stale-update/instability behavior; proposed TRAKL interval targets are 150-second minimum, 200-second recommended, 300-second initial default. Root cause and cross-device behavior remain unverified.
+- Inspected official Traccar Client source revision 1cf50e845f029264bb53cc158afa72f957f2ba23 (app version 10.3.0+169) and official traccar-client-sdk tag v1.1.4.
+- Confirmed upstream SDK already declares fine/background location permissions, location foreground-service type, boot/package-replacement receiver, sticky service restart, battery-optimization settings prompt, optional partial wake lock, location filters, and Firebase client command handling.
+- Identified critical interval semantics: distance > 0 disables timed interval; HIGHEST accuracy forces interval and distance to zero. Timed interval configuration therefore requires distance=0 and a non-HIGHEST preset. HIGH accuracy is a candidate for timed precise-location mode.
+- Confirmed existing FCM client command set is positionSingle, positionPeriodic, positionStop, and factoryReset. TRAKL backend contains compatible push senders and notification-token registration logic, but live Firebase credential configuration and token registration were not verified.
+- Clarified that remote positionSingle is a possible FCM-triggered refresh, not a generic device wake-up and not a way to power on a phone. Wake lock keeps CPU awake during active tracking.
+- No application code, production configuration, database, customer/account/device records, or device settings were changed. No deployment or command test was run.
+
 ## 11 — Next-Session Handover
 
 ### Resume instructions
@@ -451,9 +520,9 @@ When beginning a new TRAKL conversation:
 - **Frontend build branch default:** `trakl-production`; workflow resolves and pins the selected frontend commit SHA for each deployment.
 - **Deployment app:** `trakl-server` on Fly.io.
 - **Database:** Neon PostgreSQL (reported; live state not revalidated in this baseline).
-- **Immediate objective:** Complete controlled end-to-end device-ingestion verification, then continue closing the production-security and commercial-entitlement verification gaps.
+- **Immediate objective:** Complete TRAKL Family Android source/version and FCM runtime-configuration verification; then design the transparent branded client and parent-facing device-health/command architecture. Mobile-client ingestion to port 5055 has been user-observed in the administrator UI.
 - **Latest verified deployment:** Run 49675243605 succeeded for backend commit 883b41b7e777b9aa01bf432cf9370c30dfbf80b5. Frontend commit 960d87a23d0b51f39d9bf4d1ed6d9235e529fe00 was explicitly checked out and freshly built; Fly machine health check passed.
-- **Next action:** Plan a controlled end-to-end tracker/client ingestion test using an authorized test device and known protocol configuration. Verify device authentication, incoming messages, persisted positions, and UI visibility without altering customer data. TCP listener reachability is already verified; do not mistake it for successful ingestion. Then continue the deeper transcript review.
+- **Next action:** Ask the user for the installed Traccar Client app version shown in its About screen; compare it with upstream source revision 1cf50e845f029264bb53cc158afa72f957f2ba23 and SDK v1.1.4. Inspect live FCM command configuration without exposing secret values, then prepare a bounded TRAKL Family implementation plan. Do not change production configuration or send commands until the command path is verified and approved.
 - **Project exclusions:** Do not inspect, reference, modify, or use `nicheTV/fiwi-wifi-app` or `nicheTV/fiwi-wifi-device`.
 
 ---
