@@ -258,9 +258,24 @@ The four converted source transcripts were reviewed for production-critical deci
 - Dockerfile now checks out the explicit frontend commit SHA and consumes the cache-bust argument in the frontend clone layer. This addresses the previously observed cached frontend clone/build.
 - Workflow commit: f6911cbdf0fcc072a41b75997e1f01e65bc50906.
 - Dockerfile pin/cache commit: 94126c357e786f616de7dfe710015183a15f1b69; Dockerfile line-continuation correction: d554611b0571e23f9f40ce4a54e075379b6ccf3d.
-- First deployment attempt 49675060283 resolved frontend SHA 960d87a23d0b51f39d9bf4d1ed6d9235e529fe00 but failed during Dockerfile parsing because the multiline RUN continuation was not accepted. The Dockerfile was simplified to a single RUN instruction. A subsequent run 49675076131, created from the intermediate Dockerfile correction, remained in progress at last check; run 49675243605 for the corrected single-line Dockerfile commit was pending behind it. Neither corrected build has yet been confirmed successful.
+- First deployment attempt 49675060283 resolved frontend SHA 960d87a23d0b51f39d9bf4d1ed6d9235e529fe00 but failed during Dockerfile parsing because the multiline RUN continuation was not accepted. The Dockerfile was simplified to a single RUN instruction. The intermediate run 49675076131 was superseded by corrected deployment run 49675243605. Run 49675243605 completed successfully; see the verified deployment acceptance record below.
 - Five older documentation-triggered deployment runs had completed with failure before cancellation could be performed. Their Fly remote builds ended with builder RPC Unavailable / EOF errors. They were not cancelled; the connected GitHub action set does not expose a workflow-run cancellation operation. Two later documentation-triggered runs completed successfully before the new path filter was committed. The documentation-only TRAKL.md synchronization commit did not create a deployment run, confirming the new path filter is effective for that update.
 - No database, customer records, secrets, or tracker configuration were modified by this work.
+
+
+### Corrected deployment acceptance — 2026-12-15
+
+**Status: DEPLOYMENT PIPELINE VERIFIED; APPLICATION ACCEPTANCE PARTIAL.**
+
+- GitHub Actions run: [49675243605](https://github.com/nicheTV/TRAKL/actions/runs/49675243605) — completed, conclusion `success` (workflow run 26).
+- Backend commit deployed: `883b41b7e777b9aa01bf432cf9370c30dfbf80b5`.
+- Workflow resolved frontend branch `trakl-production` to commit `960d87a23d0b51f39d9bf4d1ed6d9235e529fe00` and passed that exact SHA as `FRONTEND_REF` and `FRONTEND_CACHEBUST`.
+- Docker build log confirms checkout of that exact frontend SHA and execution of `npm ci && npm run build`; the frontend was not merely reused from the prior cached clone/build layer.
+- Fly rolling deployment updated machine `83269df7100408`; machine reached started state and passed Fly's machine health check.
+- The job and all listed steps completed successfully. DNS configuration checking was initiated in the captured log; do not interpret this as an independent application-level DNS/web test.
+- **Verified:** corrected workflow execution, frontend SHA pinning, fresh frontend dependency/build step, Fly deployment completion, and Fly machine health check.
+- **Still unverified:** public web rendering and login, production registration state, live Neon connectivity/query, tracker protocol ingestion on ports 5023/5055, customer/device isolation, billing/entitlement behavior, and end-to-end application acceptance.
+
 
 ### Not yet verified in this baseline
 
@@ -285,7 +300,7 @@ This is a verification backlog, not a claim that each item is broken.
 1. Complete deeper semantic review of all four converted TRAKL handoff text files; the production-critical targeted reconciliation is recorded in Section 05, but full line-by-line review remains outstanding.
 2. Verify the exact Traccar source version and fork divergence.
 3. Inspect the complete backend and frontend repository structure before feature work.
-4. Verify the outcome of deployment run 49675060283, then confirm current Fly.io deployment health and effective runtime configuration without exposing secrets.
+4. Perform safe production smoke tests beyond Fly's deployment health check: public web access, controlled login/registration-state inspection (avoid first-user administrator creation), database connectivity, and tracker listener/ingestion. Confirm effective runtime configuration without exposing secrets.
 5. Verify Neon schema/migration state and database connectivity using safe, read-only inspection first.
 6. Map authentication, user/account, group, device, and API authorization boundaries.
 7. Redesign and verify advertising integration and Pro entitlements; current frontend-only checks are insufficient for commercial enforcement.
@@ -363,8 +378,10 @@ Commercial terms in Section 01 are the recorded baseline and must be confirmed b
 - Confirmed backend/frontend version alignment at 6.18.1 and frontend default branch trakl-production.
 - Updated Fly deployment workflow to filter documentation-only pushes, allow deliberate manual frontend-ref deployments, and serialize production deploys.
 - Updated Dockerfile to pin the frontend build to a resolved commit SHA and invalidate the frontend clone cache when that SHA changes.
-- Inspected five stale documentation-triggered runs: all had completed with Fly remote-builder RPC EOF failures before cancellation was available/necessary. The connector does not expose a cancellation operation. New deployment run 49675060283 remained in progress at last check.
-- No database, customer data, secrets, or tracker configuration were modified. Deployment result remains pending validation.
+- Inspected five stale documentation-triggered runs: all had completed with Fly remote-builder RPC EOF failures before cancellation was available/necessary. The connector does not expose a cancellation operation.
+- The first corrected deployment attempt (49675060283) failed at Dockerfile parsing; the single-line RUN correction was committed as 883b41b7e777b9aa01bf432cf9370c30dfbf80b5.
+- Final corrected deployment run 49675243605 completed successfully. Logs confirm the workflow resolved and checked out frontend commit 960d87a23d0b51f39d9bf4d1ed6d9235e529fe00, executed `npm ci && npm run build`, deployed Fly machine 83269df7100408, and passed Fly's machine health check. DNS configuration checking was initiated; the available log excerpt confirms the machine check passed. This verifies the deployment pipeline and frontend rebuild path, but not full application acceptance or live database/tracker behavior.
+- No database, customer data, secrets, or tracker configuration were modified.
 
 
 ### 2026-12-15 — Handoff source inventory synchronized
@@ -424,8 +441,9 @@ When beginning a new TRAKL conversation:
 - **Frontend build branch default:** `trakl-production`; workflow resolves and pins the selected frontend commit SHA for each deployment.
 - **Deployment app:** `trakl-server` on Fly.io.
 - **Database:** Neon PostgreSQL (reported; live state not revalidated in this baseline).
-- **Immediate objective:** Validate the newly hardened Fly deployment pipeline and continue closing the production-security and commercial-entitlement verification gaps.
-- **Next action:** Check deployment run 49675060283 and inspect its logs; confirm the frontend SHA was checked out and rebuilt rather than served from stale cache. Then perform safe live smoke tests (web/login, database connectivity, tracker listener) without modifying customer data. Continue the deeper transcript review after the deployment is stable.
+- **Immediate objective:** Complete production smoke testing and continue closing the production-security and commercial-entitlement verification gaps.
+- **Latest verified deployment:** Run 49675243605 succeeded for backend commit 883b41b7e777b9aa01bf432cf9370c30dfbf80b5. Frontend commit 960d87a23d0b51f39d9bf4d1ed6d9235e529fe00 was explicitly checked out and freshly built; Fly machine health check passed.
+- **Next action:** Perform safe live smoke tests (public web access, controlled login/registration-state inspection, database connectivity, tracker listener/ingestion) without modifying customer data. Then continue the deeper transcript review.
 - **Project exclusions:** Do not inspect, reference, modify, or use `nicheTV/fiwi-wifi-app` or `nicheTV/fiwi-wifi-device`.
 
 ---
