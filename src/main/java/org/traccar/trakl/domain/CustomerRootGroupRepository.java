@@ -3,7 +3,6 @@ package org.traccar.trakl.domain;
 import jakarta.inject.Inject;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Types;
 import javax.sql.DataSource;
 
 public final class CustomerRootGroupRepository {
