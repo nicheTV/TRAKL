@@ -740,3 +740,51 @@ Further source inspection traced expiration behavior through LoginService, Disab
 4. Confirm live server registration and device-sharing settings from the deployed server record before onboarding. Source defaults or old scripts are not evidence of live values.
 
 **No tests were run, and no production or application changes were made during this additional source review.**
+---
+
+## 14 — Family role clarification and repeatable customer provisioning direction (2026-12-16)
+
+### Owner clarification — Family adults do not manage users
+
+The owner clarified that a Family account does **not** need a Family Owner/Family Manager role with user-management authority. Parents and guardians are the authorized adults; they need access to the family resources they are permitted to see, not broad authority to create/manage other users.
+
+Design direction:
+- Represent the household as a customer/account container and its own isolated customer group.
+- Represent each parent/guardian as an ordinary authenticated user, associated with the household and explicitly granted access to the appropriate child devices/resources.
+- Child phones are device records associated with the household; do not create elevated child user accounts merely to support tracking.
+- Parent/guardian users must not receive Traccar manager status or userLimit merely because they are adults in a family account.
+- Initial family setup, adult invitations, revocation and changes to adult access should be handled by TRAKL-controlled provisioning/admin workflows initially.
+- If a future product requirement calls for parents to invite another guardian, implement a narrowly scoped invitation action with approval/audit controls. Do not solve that by granting broad Traccar manager permissions.
+- A household may have multiple parents/guardians. Their access should be independently grantable and revocable without transferring ownership of the physical phone/device.
+
+### Repeatable provisioning — templates, not dummy production accounts
+
+The owner wants adding customers, users, groups and devices to be simple and repeatable. Adopt reusable onboarding templates/profiles rather than pre-creating empty customer records or placeholder users/devices in production.
+
+Initial template types:
+1. Retail customer.
+2. Commercial fleet.
+3. Family household.
+
+A template defines the intended customer/account type, safe group structure, default roles/capabilities, initial user association, resource assignment rules and required setup fields. Selecting a template should eventually create a real customer through an idempotent, auditable provisioning workflow; it must not create cross-customer parent-group permissions.
+
+Template/provisioning requirements:
+- Separate the reusable template definition from each real customer instance.
+- Use one customer-specific security boundary per customer; category groups are organizational only and are never granted to customer users.
+- Make provisioning idempotent: retrying the same request must not create duplicate customers, users, groups or device links.
+- Provide a dry-run/preview, validation, explicit confirmation, audit record and recoverable failure handling.
+- Allow adding another user or device to an existing customer without rebuilding the customer or changing unrelated permissions.
+- Keep user access, device assignment, legal hardware ownership and service entitlement as separate records/concerns.
+- Do not seed production with fake customers or placeholder accounts as a shortcut.
+
+### Updated role direction
+
+- TRAKL administrator: global platform administration.
+- Internal support/operator: non-admin identity with explicit, least-privilege, auditable customer access; no manager/impersonation capability by default.
+- Retail customer: standard user limited to their own customer resources.
+- Commercial fleet owner/admin: business role; whether any account-management capability is needed must be defined narrowly. Do not assume Traccar manager is the correct implementation because it includes managed-user and login-as-user capabilities.
+- Fleet dispatcher/operator: standard user with explicitly scoped fleet resources and operational restrictions.
+- Family parent/guardian: standard user, not manager; explicitly associated with the household and permitted child devices.
+- Family child phone/tracker: device record assigned to the household; no elevated login required for the tracking relationship.
+
+These are design decisions/directions, not implemented roles, templates, schema or provisioning code. Continue source/design review and obtain approval before schema, production access-control, customer-data, billing or deployment changes.
