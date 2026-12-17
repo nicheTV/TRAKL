@@ -2,6 +2,7 @@ package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Optional;
@@ -80,10 +81,10 @@ public final class ProvisioningStepRepository {
                     completed_at = CURRENT_TIMESTAMP, error_code = NULL, error_message = NULL
                 WHERE id = ? AND state = 'RUNNING'
                 """, statement -> {
-            statement.setString(1, targetType);
-            statement.setString(2, targetId);
-            statement.setLong(3, stepId);
-        });
+                statement.setString(1, targetType);
+                statement.setString(2, targetId);
+                statement.setLong(3, stepId);
+            });
     }
 
     public boolean fail(long stepId, String errorCode, String errorMessage) {
@@ -94,10 +95,10 @@ public final class ProvisioningStepRepository {
                     completed_at = CURRENT_TIMESTAMP
                 WHERE id = ? AND state = 'RUNNING'
                 """, statement -> {
-            statement.setString(1, errorCode);
-            statement.setString(2, errorMessage);
-            statement.setLong(3, stepId);
-        });
+                statement.setString(1, errorCode);
+                statement.setString(2, errorMessage);
+                statement.setLong(3, stepId);
+            });
     }
 
     public boolean requireReconciliation(long stepId, String errorCode, String errorMessage) {
@@ -108,10 +109,10 @@ public final class ProvisioningStepRepository {
                     completed_at = NULL
                 WHERE id = ? AND state = 'RUNNING'
                 """, statement -> {
-            statement.setString(1, errorCode);
-            statement.setString(2, errorMessage);
-            statement.setLong(3, stepId);
-        });
+                statement.setString(1, errorCode);
+                statement.setString(2, errorMessage);
+                statement.setLong(3, stepId);
+            });
     }
 
     public Optional<TraklProvisioningStep> findStep(long operationId, String stepKey) {
@@ -173,6 +174,6 @@ public final class ProvisioningStepRepository {
 
     @FunctionalInterface
     private interface StatementBinder {
-        void bind(java.sql.PreparedStatement statement) throws SQLException;
+        void bind(PreparedStatement statement) throws SQLException;
     }
 }
