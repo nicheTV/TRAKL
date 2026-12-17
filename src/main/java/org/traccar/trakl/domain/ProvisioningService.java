@@ -1,7 +1,6 @@
 package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
