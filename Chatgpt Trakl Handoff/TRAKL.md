@@ -2111,7 +2111,7 @@ Added H2/JUnit tests for active resolution, missing membership, ambiguous member
 
 ### C. CI and validation status
 - Updated the Gradle workflow on this working branch to run on trakl-phase1-domain-foundation pushes (and retained the existing master trigger). This does not change production deployment workflow.
-- GitHub Actions build run for the latest branch commit was observed in progress at this checkpoint. Do not treat compilation, tests or Checkstyle as passed until a completed successful run is fetched.
+- GitHub Actions Gradle build for source commit dce19642b44e0a3940477581ad23675886343bd2 completed successfully. The configured ./gradlew build task passed, covering compilation, JUnit tests and Checkstyle for that source state. The later 201c8510 documentation-only commit has its own workflow run in progress; it did not change Java or schema files.
 - No local Gradle execution was possible in the current environment because GitHub network access was unavailable to the local container.
 - The Liquibase changeset has not yet been executed against PostgreSQL. H2 unit tests, even if they pass, do not validate PostgreSQL partial indexes, composite FK creation, Liquibase SQL splitting, or migration from the current production schema.
 - The migration must be rehearsed on a disposable PostgreSQL database before any production release decision.
