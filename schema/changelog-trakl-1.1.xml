@@ -37,7 +37,7 @@
       <column name="accepted_by_user_id" type="INT" />
       <column name="revoked_at" type="TIMESTAMP" />
     </createTable>
-    <addUniqueConstraint tableName="trakl_invitations" columnNames="id, customer_id"
+    <addUniqueConstraint tableName="trakl_invitations" columnNames="customer_id, id"
       constraintName="uq_trakl_invitation_customer_id" />
     <addForeignKeyConstraint baseTableName="trakl_invitations" baseColumnNames="customer_id"
       constraintName="fk_trakl_invitation_customer" referencedTableName="trakl_customers"
