@@ -15,14 +15,15 @@ public class CustomerResourceAssignmentServiceTest {
 
     private DataSource dataSource;
     private CustomerResourceAssignmentService assignmentService;
+    private CustomerResourceAssignmentRepository assignmentRepository;
 
     @BeforeEach
     public void setUp() throws Exception {
         JdbcDataSource h2 = new JdbcDataSource();
         h2.setURL("jdbc:h2:mem:traklresourceassignment;DB_CLOSE_DELAY=-1");
         dataSource = h2;
-        assignmentService = new CustomerResourceAssignmentService(
-                new CustomerResourceAssignmentRepository(dataSource));
+        assignmentRepository = new CustomerResourceAssignmentRepository(dataSource);
+        assignmentService = new CustomerResourceAssignmentService(assignmentRepository);
 
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
@@ -62,6 +63,10 @@ public class CustomerResourceAssignmentServiceTest {
                     (4, 'RETAIL', 'SUSPENDED')
                     """);
             statement.execute("""
+                    INSERT INTO trakl_customer_resources (customer_id, resource_type, device_id, status)
+                    VALUES (2, 'DEVICE', 2001, 'ACTIVE')
+                    """);
+            statement.execute("""
                     INSERT INTO trakl_entitlements (customer_id, status, starts_at, vehicle_limit) VALUES
                     (1, 'ACTIVE', TIMESTAMP '2020-01-01 00:00:00', 10),
                     (2, 'ACTIVE', TIMESTAMP '2020-01-01 00:00:00', 2),
@@ -91,11 +96,11 @@ public class CustomerResourceAssignmentServiceTest {
     }
 
     @Test
-    public void familyCustomerIsNotSubjectToVehicleSimLimit() {
-        var context = new TraklCustomerContext(
-                3, 301, 31, TraklCustomerType.FAMILY, TraklRole.FAMILY_GUARDIAN);
+    public void familyResourcesAreNotSubjectToVehicleSimLimit() {
+        long first = assignmentRepository.assignDevice(3, 3001);
+        long second = assignmentRepository.assignDevice(3, 3002);
 
-        assertThrows(SecurityException.class, () -> assignmentService.assignDevice(context, 3001));
+        assertEquals(2, second - first);
     }
 
     @Test
