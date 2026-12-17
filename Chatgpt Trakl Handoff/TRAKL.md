@@ -1698,3 +1698,245 @@ The owner clarified that the target of **100 MB or less per vehicle per day is s
 | Data usage target | Internal-only target clarified by owner | No customer-facing cap, warning, throttle or suspension |
 
 No migrations, source changes, tests, device commands, customer permissions or production deployment are authorized by these findings.
+
+
+## Section 25 — Phase 0 API surface completion and Phase 1 design refinement (2026-12-17)
+
+This checkpoint extends the read-only audit across the checked-in API resource directory and refines the Phase 1 domain model. It does not implement the design.
+
+### A. API resource inventory and customer-boundary implications
+
+The checked-in `src/main/java/org/traccar/api/resource/` directory was enumerated. The relevant customer-data and management surfaces include:
+
+- `devices`, `groups`, `geofences`, `drivers`, `calendars`, `maintenance`, `notifications`, `attributes/computed`, `points`, `positions`, `events`, `reports`, `commands`, `permissions`, `users`, `share`, `stream`, and session/token resources.
+- Platform/administrative surfaces include `audit`, `statistics`, `server`, `protocols`, `health`, and OpenID-related routes.
+- Other routes include password reset/update and notification unsubscribe endpoints. These have token-based or public access patterns and must remain purpose-scoped.
+
+This is an inventory of the checked-in resource package, not a proof that every API route, filter, websocket, static asset or deployment proxy path has been exhaustively tested.
+
+### B. Confirmed endpoint patterns and required TRAKL controls
+
+1. **Generic resource CRUD is not a TRAKL role system.**
+   - `GroupResource`, `GeofenceResource`, `DriverResource`, `CalendarResource`, `MaintenanceResource`, `NotificationResource`, `PointResource` and similar resources inherit generic Traccar object-resource behavior.
+   - Their list queries use Traccar permission conditions, including group expansion in applicable `GroupedModel` relationships.
+   - Their create/update/delete behavior uses Traccar permission and edit restrictions, not TRAKL membership role, customer entitlement or legal ownership.
+   - `DeviceResource` inherits generic device update/delete behavior; its additional endpoints include accumulator updates and device image/icon upload. Generic device edit permissions do not prove that a retail owner or fleet operator should be able to modify those fields.
+
+   **Requirement:** Customer-facing write access must be deny-by-default. TRAKL should explicitly allow only the customer actions approved for each role. Device configuration, device CRUD, group hierarchy, geofence/notification management and provisioning remain TRAKL-controlled until separate endpoint-level authorization is implemented and approved.
+
+2. **Group inheritance is a material tenant-boundary control.**
+   - Traccar's `Condition.Permission` can include group inheritance for grouped models.
+   - `ExtendedObjectResource` uses group/device filters and checks access to the selected group/device, while group hierarchy is managed through generic object CRUD.
+   - A permission on a group can therefore grant visibility to descendant resources.
+
+   **Requirement:** Every customer gets a separate root group; no customer is granted a shared category parent. Validate every parent/child move server-side so no group or device crosses customer boundaries. Root-group and descendant registry reconciliation must be tested, including maximum-depth and attempted cross-tenant nesting.
+
+3. **Positions and export routes.**
+   - Position retrieval and KML/KMZ, CSV and GPX export routes are separate API methods.
+   - The CSV and GPX methods explicitly check device permission and the `disableReports` restriction. KML/KMZ uses the device permission check in its route; export providers also scope selected geofences by user permission where applicable.
+   - `PointResource` KML export uses a user-scoped point query.
+   - These checks are useful Traccar controls but do not replace TRAKL tenant registry checks and tests.
+
+   **Requirement:** Keep customer report/export capability disabled until each route/provider has a TRAKL tenant-scope audit and positive/negative integration tests. This includes position exports, not just `ReportResource` Excel reports.
+
+4. **Report providers.**
+   - The inspected trip provider uses `DeviceUtil.getAccessibleDevices`, which starts from devices accessible to the authenticated user and narrows selected device/group filters against that set.
+   - The devices report provider queries devices with a user permission condition.
+   - These patterns reduce obvious cross-user exposure, but they still rely on Traccar permissions. Every report provider, geofence association, group expansion and email/Excel execution path requires explicit tenant-boundary tests.
+
+5. **Event detail and video stream.**
+   - Event detail fetches the event by ID and then checks permission to its associated device.
+   - Video playlist and segment routes each check permission to the requested device.
+   - Camera/video access is not part of the current customer architecture launch scope and remains deferred. If later enabled, it needs TRAKL customer-scope checks and separate camera authorization/retention/bandwidth policy.
+
+6. **Notifications and related writes.**
+   - Notification list/CRUD inherits generic extended-object behavior.
+   - The test-notification endpoints send to the authenticated user; the broadcast send endpoint requires Traccar manager status.
+   - Manager-only is not an acceptable TRAKL fleet-owner/operator/guardian capability mapping.
+
+   **Requirement:** No customer receives Traccar manager status. Customer notification management remains disabled until its exact role capabilities and endpoint tests are approved.
+
+7. **Platform and account endpoints.**
+   - Audit and statistics endpoints require Traccar administrator access.
+   - Server mutation routes and protocol-setting updates require administrator access. The protocol settings read route does not show the same explicit admin check in its resource method; it should be assessed for whether customer accounts need this platform configuration data.
+   - Health is intentionally `PermitAll` and returns a simple health result.
+   - Password reset/update and unsubscribe use purpose-specific tokens; OIDC/session/token routes must be reviewed as part of identity lifecycle and revocation tests.
+
+   **Requirement:** Keep platform administration endpoints inaccessible to customer roles. Test purpose, ownership, expiry and revocation of every token-based public route. Do not treat Traccar admin checks as a substitute for TRAKL staff authorization.
+
+### C. Important implementation implication: generic edit flags
+
+Traccar's `PermissionsService.checkEdit` uses broad flags such as user/server `readonly`, `deviceReadonly` and `limitCommands`. It does not evaluate TRAKL roles, entitlements, ownership or per-customer business state.
+
+- A read-only customer configuration can be useful defense-in-depth for generic CRUD.
+- It must not be the only authorization mechanism: it does not express the TRAKL role matrix, and command authorization is handled through separate paths.
+- Customer account policy must explicitly deny generic resource mutation, permission-link mutation, manager functions and configuration changes while allowing only the narrow, separately approved customer actions.
+- The retail/fleet engine stop/resume exception must be enforced by a central TRAKL command policy service across saved, custom, queued, group and alternate command routes; it must not be inferred from broad Traccar flags.
+
+### D. Phase 0 status
+
+| Workstream | Status |
+|---|---|
+| Customer/account role and permission source review | Reviewed; TRAKL-specific enforcement required |
+| Generic CRUD and group inheritance | Reviewed; customer write paths must be restricted |
+| Command and queue semantics | Reviewed; no proven JM-VL103 physical outcome correlation |
+| Report and position export surfaces | Main routes/providers reviewed; tenant tests required before enabling |
+| Share-link endpoints | Reviewed; disabled at launch and must be denied server-side |
+| API resource directory inventory | Enumerated; websocket/proxy/static and deployed runtime paths remain separate verification |
+| Liquibase conventions | Master changelog and 6.18.0 inspected; no production migration run |
+| SIM/carrier usage source | Not identified; requires carrier/provider details or account-level usage export |
+| Deployed configuration | Not inferred from repository; live settings still need explicit verification |
+
+The remaining SIM-provider identification is not a blocker to designing the customer/account schema. It is a blocker only to implementing measured tracker-SIM data-usage reporting.
+
+---
+
+## Section 26 — Phase 1 domain and service design draft (for owner review)
+
+This is the proposed implementation blueprint following the Phase 0 source review. It is not approval to create tables, alter APIs, change permissions, backfill records or deploy.
+
+### A. Architectural boundary
+
+Use three deliberately separate layers:
+
+1. **Traccar core:** device protocol ingestion, positions, events, maps, existing device/session engine and its internal resource model.
+2. **TRAKL domain layer:** customer identity mapping, memberships/roles, customer-resource ownership, fleet/household assignments, entitlements, legal hardware ownership, provisioning, command policy, support grants and audit.
+3. **Customer API layer:** authenticated operations that resolve the TRAKL customer context first, authorize the requested business action, then call Traccar services with server-derived resource IDs.
+
+The authenticated Traccar user ID is an identity key only. It is not proof of TRAKL customer membership, customer ownership or entitlement.
+
+### B. Request authorization sequence
+
+For every authenticated customer request:
+
+1. Resolve the authenticated Traccar user ID from the trusted server principal.
+2. Load exactly one active TRAKL membership. Missing, revoked, suspended or ambiguous membership fails closed.
+3. Resolve the customer and require an eligible customer/account state for the requested operation.
+4. Resolve the requested resource through `trakl_customer_resources`; reject any resource not currently registered to that customer.
+5. Check role, explicit membership grant and entitlement for the requested action.
+6. Apply any action-specific controls (report scope, command allowlist/safety evidence, support grant expiry, etc.).
+7. Execute using server-derived IDs; never trust a client-supplied customer ID as authority.
+8. Write an audit event for sensitive operations and preserve correlation IDs.
+
+Traccar permission links remain a defense-in-depth projection to limit what its existing query paths can return. They are not the source of commercial entitlement or customer ownership.
+
+### C. Refined schema proposal
+
+Retain the core business entities from Section 16, with these refinements before DDL:
+
+| Table | Purpose | Key design notes |
+|---|---|---|
+| `trakl_customers` | Retail, commercial fleet or family household | Customer type/status; unique customer reference; root Traccar group; no hard deletion |
+| `trakl_memberships` | One Traccar login mapped to one customer and role | Unique Traccar user ID; status lifecycle; no manager/admin flag |
+| `trakl_customer_resources` | Current tenant registry for Traccar groups/devices/geofences and approved resource types | Unique current resource identity; customer transfer must be controlled and separately audited |
+| `trakl_membership_resource_grants` | Explicit resource access for operators/guardians and other scoped roles | Customer-consistent foreign keys; revocation history retained; regrant semantics must not erase prior history |
+| `trakl_asset_ownership` | Legal hardware ownership history | Separate from service assignment; preserve transfers and BYOD/third-party ownership |
+| `trakl_entitlements` | Service product/term/state | Separate from ownership and Traccar expiration fields; append renewals/terms |
+| `trakl_templates` | Versioned retail/fleet/family onboarding definitions | Published versions immutable |
+| `trakl_provisioning_operations` | Idempotent provisioning request and recovery ledger | Unique idempotency key; request hash; durable operation state |
+| `trakl_provisioning_steps` | Individual external side effects within a provisioning operation | Step key, target type/ID, state, retry count, error code and timestamps; enables safe reconciliation |
+| `trakl_command_operations` | Durable command state and business audit | Actor/customer/device/command, idempotency, confirmation, safety evidence, transport and device-reported outcome |
+| `trakl_audit_events` | Append-only business security and lifecycle audit | Actor, customer, action, target, reason/correlation, timestamp and minimized structured metadata |
+| `trakl_support_access_grants` | Temporary support access | Ticket/reason, customer/resource scope, supervisor approver, start/expiry, read-only capability and revocation |
+| `trakl_device_usage_daily` | Optional daily per-device/SIM usage measurements | Implement only after a trustworthy provider/source is identified; distinguish measured from estimated |
+
+**Integrity refinements:**
+
+- Keep customer root-group reference nullable only during controlled provisioning; an active customer must have a verified root group.
+- Customer resource registration must be unique for a live Traccar resource. If a device/resource moves between customers, revoke derived grants, record the transfer, and update the current registry atomically. Do not silently overwrite the customer association without a history event.
+- Membership-resource grants need explicit regrant semantics. A revoked grant must not be silently overwritten in a way that destroys its previous validity period; use append-only grant events or a history-preserving validity model.
+- Retail one-device enforcement must serialize assignment attempts by locking the customer row inside a database transaction, then verifying there is no other active device resource for that retail customer before committing. The same operation must be idempotent and tested under concurrent requests.
+- A device can be assigned to a service customer without implying that the customer legally owns the hardware. Asset ownership remains independent.
+- Fleet vehicle count is entitlement-controlled. Fleet operator access is an explicit grant, not automatic access to the whole customer.
+- Do not use client-supplied customer IDs in inserts or authorization decisions; derive customer ID from the authenticated membership.
+- Use named PK/FK/unique/check constraints and indexes. Use PostgreSQL-native `JSONB` only if Neon PostgreSQL remains the production target; keep portable representations where practical.
+- Use UTC timestamps consistently. Prefer explicit `created_at`, `updated_at`, `valid_from`, `valid_to`, `revoked_at` and actor references where lifecycle/audit needs them.
+- Use `RESTRICT` for business-history relationships. Prefer status transitions over hard deletes.
+
+### D. Service boundaries
+
+1. **CustomerContextService**
+   - Resolves user → active membership → customer.
+   - Rejects zero/multiple/inactive memberships.
+   - Never accepts customer identity from the client as an authority.
+
+2. **CustomerAuthorizationService**
+   - Central role/resource/entitlement decision point.
+   - Supports read, operate and narrowly scoped management actions without translating `manage` into Traccar manager status.
+   - Denies unsupported resource types and actions by default.
+
+3. **CustomerResourceService**
+   - Registers and retires Traccar resources.
+   - Enforces customer root-group hierarchy and one-customer ownership.
+   - Reconciles derived Traccar permission links.
+   - Blocks cross-customer group/device moves.
+
+4. **ProvisioningService**
+   - Preview → confirm → execute → reconcile workflow.
+   - Idempotency key and canonical request hash.
+   - Step-level persistence for Traccar user/group/device/permission operations.
+   - Safe retries and explicit `needs_reconciliation` state; never blindly repeat a partially completed side effect.
+
+5. **EntitlementService**
+   - Resolves active service terms and customer lifecycle.
+   - Retail one-device and fleet vehicle caps.
+   - Does not equate service expiry with hardware ownership or erase financial history.
+
+6. **CommandPolicyService**
+   - Exact role, entitlement, model/firmware capability, single-device target, allowed command and safety checks.
+   - Retail and fleet owners only; `engineStop` and `engineResume` only after JM-VL103 compatibility gates.
+   - Fleet operators and guardians denied.
+   - Durable operation status; queue/sent is not execution confirmation.
+
+7. **SupportAccessService**
+   - Ticket-bound, customer/resource-scoped, read-only, supervisor-approved, 60-minute maximum.
+   - Revoke temporary grants and derived Traccar permissions/tokens on expiry/revocation.
+   - No impersonation.
+
+8. **AuditService**
+   - Append-only TRAKL business/security events.
+   - Sensitive operations carry actor, customer, target, reason, correlation and result.
+   - Do not store credentials, access tokens, SIM secrets or unnecessary personal data in audit metadata.
+
+### E. Customer role matrix at initial launch
+
+| Action | Retail owner | Fleet owner | Fleet operator | Family guardian |
+|---|---|---|---|---|
+| View own assigned tracking resources | Yes | Yes, fleet scope | Yes, explicit assigned scope | Yes, explicit household scope |
+| Manage customer users / invite | TRAKL-controlled | TRAKL-controlled | No | TRAKL-controlled |
+| Add/remove devices | TRAKL-controlled | TRAKL-controlled initially | No | TRAKL-controlled |
+| Change device configuration | No | No | No | No |
+| Create/edit groups | No | No | No | No |
+| Manage geofences/notifications | Disabled pending endpoint audit and separate approval | Disabled pending endpoint audit and separate approval | No | No |
+| Reports/exports | Disabled until scoped endpoint tests and separate enablement | Same | Same | Same |
+| Engine stop/resume | Own single device, only after hardware/safety approval | Individual selected fleet device, only after hardware/safety approval | No | No |
+| Share links | Disabled | Disabled | Disabled | Disabled |
+| User/resource permission management | No | No | No | No |
+
+Internal support is not a customer role and uses the separate temporary support-grant workflow.
+
+### F. Phase 1 delivery order (no production mutation yet)
+
+1. Finalize field definitions, enum values, foreign-key types against actual Traccar schema, resource type allowlist, and history/regrant rules.
+2. Define Java domain records/models and repository interfaces for TRAKL tables, separate from generic Traccar `BaseModel` resources.
+3. Define transaction boundaries and idempotency for customer creation, root group creation, membership creation and resource registration.
+4. Prepare an additive Liquibase changeset and master include on a non-production branch or isolated development environment only after explicit implementation approval.
+5. Add PostgreSQL integration tests for fresh install, migration from current schema, constraints, concurrent retail device assignment and idempotent provisioning.
+6. Implement customer context and authorization services with unit tests before exposing customer routes.
+7. Add authenticated API integration tests for cross-customer access, generic CRUD denial, permissions bulk denial, report/export denial, share denial, command denial/allowlist and token revocation.
+8. Only after tests pass, plan a controlled migration and deployment with backup/restore verification and a separate production approval.
+
+### G. Phase 1 design questions to close before DDL
+
+The owner-approved policies settle most business rules. The following are technical choices that should be made in the design review rather than guessed during migration:
+
+1. **Customer identity lifecycle:** keep the one-Traccar-login/one-customer rule. If a login needs access to a second customer in future, implement a separately approved staff/partner model rather than silently adding a second ordinary membership.
+2. **Resource transfer history:** use a dedicated append-only history event for device/group reassignment while maintaining one current customer-resource row per Traccar resource.
+3. **Grant history:** use an append-only grant/revoke event trail so revocation and later regrant remain auditable.
+4. **Audit retention:** choose retention periods for security/command/provisioning audit records before launch; no arbitrary tracking-history retention is inferred from this design.
+5. **Staff identity:** keep support staff outside customer memberships and map staff privileges through a separate internal role/grant model.
+6. **Database portability:** production is Neon PostgreSQL. Retain portability where practical, but do not let untested cross-database abstraction weaken PostgreSQL constraints or concurrency guarantees.
+
+### Status
+
+Phase 0 has produced an evidence-backed source inventory and a Phase 1 design draft. The design is ready for owner review; it is not yet a production implementation authorization. No DDL, Java source, customer records, permissions, tests, device commands or deployment were changed in this checkpoint.
