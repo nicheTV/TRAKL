@@ -10,7 +10,6 @@ import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ProvisioningStepRepositoryTest {
@@ -83,7 +82,6 @@ public class ProvisioningStepRepositoryTest {
         assertEquals(1, completed.attemptCount());
         assertEquals("GROUP", completed.targetType());
         assertEquals("42", completed.targetId());
-        assertNotNull(completed);
     }
 
     @Test
