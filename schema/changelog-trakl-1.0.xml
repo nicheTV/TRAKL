@@ -425,4 +425,13 @@
     </sql>
   </changeSet>
 
+
+  <changeSet author="trakl" id="trakl-1.0-vehicle-limit-check" dbms="postgresql">
+    <sql>
+      ALTER TABLE trakl_entitlements
+        ADD CONSTRAINT chk_trakl_vehicle_limit_positive
+        CHECK (vehicle_limit IS NULL OR vehicle_limit > 0);
+    </sql>
+  </changeSet>
+
 </databaseChangeLog>
