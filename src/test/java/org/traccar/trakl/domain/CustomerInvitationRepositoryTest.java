@@ -11,6 +11,7 @@ import java.util.Set;
 import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -51,6 +52,7 @@ public class CustomerInvitationRepositoryTest {
                     CREATE TABLE trakl_customer_resources (
                         id BIGINT PRIMARY KEY,
                         customer_id BIGINT NOT NULL,
+                        resource_type VARCHAR(16) NOT NULL,
                         status VARCHAR(16) NOT NULL
                     )
                     """);
@@ -89,8 +91,9 @@ public class CustomerInvitationRepositoryTest {
                     VALUES (1, 'ACTIVE', CURRENT_TIMESTAMP), (2, 'ACTIVE', CURRENT_TIMESTAMP)
                     """);
             statement.execute("""
-                    INSERT INTO trakl_customer_resources (id, customer_id, status)
-                    VALUES (101, 1, 'ACTIVE'), (102, 1, 'ACTIVE'), (201, 2, 'ACTIVE')
+                    INSERT INTO trakl_customer_resources (id, customer_id, resource_type, status)
+                    VALUES (101, 1, 'DEVICE', 'ACTIVE'), (102, 1, 'DEVICE', 'ACTIVE'),
+                           (201, 2, 'DEVICE', 'ACTIVE')
                     """);
         }
     }
@@ -115,7 +118,7 @@ public class CustomerInvitationRepositoryTest {
                 assertEquals("guardian@example.com", resultSet.getString("email"));
                 assertEquals("FAMILY_GUARDIAN", resultSet.getString("role"));
                 assertEquals("PENDING", resultSet.getString("status"));
-                assertTrue(!invitation.token().equals(resultSet.getString("token_hash")));
+                assertNotEquals(invitation.token(), resultSet.getString("token_hash").trim());
                 assertEquals(64, resultSet.getString("token_hash").trim().length());
             }
         }
