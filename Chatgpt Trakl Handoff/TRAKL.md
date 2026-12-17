@@ -2388,3 +2388,54 @@ This is recoverable orchestration, not distributed atomicity. The existing custo
 - Source and tests are committed to the isolated development branch. GitHub Actions validation for the latest branch head is pending; do not treat this slice as verified until the latest workflow completes successfully.
 - No customer-facing API route, user invitation, Traccar permission link or device group assignment has been added.
 - No production database, deployment, customer record, Traccar user/group, permission or physical tracker has been changed.
+
+
+---
+
+## Section 37 — Customer invitation foundation (2026-12-17)
+
+### A. Additive invitation schema
+
+Added `changelog-trakl-1.1.xml`, included after the existing TRAKL 1.0 domain migration. It creates:
+- `trakl_invitations`: customer, normalized email, intended role, lifecycle status, one-way token hash, inviter, expiry and acceptance metadata.
+- `trakl_invitation_resource_grants`: explicit customer-scoped resource IDs intended for a future fleet-operator or family-guardian membership.
+
+Composite foreign keys bind each invitation grant to the same customer as both its invitation and resource. The PostgreSQL migration also adds a pending-invitation lookup index and prevents duplicate pending invitations for the same customer/email.
+
+### B. Invitation issuance service
+
+Added:
+- `TraklInvitationStatus`
+- `TraklInvitation`
+- `TraklCreatedInvitation`
+- `CustomerInvitationRepository`
+- `CustomerInvitationService`
+
+Issuance behavior:
+- Generates a 256-bit random URL-safe token; stores only its SHA-256 hash.
+- Returns the raw token once to the trusted caller for later delivery; it must never be logged or stored in plaintext.
+- Normalizes email addresses.
+- Enforces a lifetime between one hour and fourteen days.
+- Requires an active customer, a registered root group and a currently active entitlement.
+- Enforces role/customer-type compatibility: retail owner for retail, fleet owner/operator for fleet, family guardian for family.
+- Owner invitations cannot carry resource grants. Fleet operators and family guardians must be invited with at least one explicit resource.
+- Resource grants are limited to active `DEVICE` resources registered to the same customer. No group-wide inheritance is introduced.
+- Expired pending invitations for the same customer/email are marked `EXPIRED` before a replacement is inserted.
+- Customer locking and one transaction cover invitation creation and all associated resource-grant rows.
+
+### C. Security boundary and unfinished work
+
+This is the internal invitation-issuance foundation, not a public invitation endpoint or completed activation workflow.
+- No email is sent yet. Delivery must use a configured mail workflow and must not expose tokens in logs or API responses to unrelated users.
+- No public invitation-preview or acceptance endpoint exists yet.
+- No Traccar user is created or activated by invitation issuance.
+- No TRAKL membership is activated yet, and no Traccar permission link is created.
+- The service currently trusts its internal caller. Any future API must derive the inviter from the authenticated server principal, enforce TRAKL staff authorization, and never trust a client-supplied actor ID.
+- Activation must verify token hash, pending status and expiry atomically; bind the verified email to the account; create/link a non-admin, non-manager Traccar user; and activate the membership plus all explicit grants transactionally. Cross-system user creation must use the durable provisioning ledger and safe reconciliation.
+- Existing Traccar accounts require a separate authenticated-linking path; they must not be silently taken over by an email-only invitation.
+
+### D. Validation
+
+- Added PostgreSQL migration assertions for both invitation tables.
+- Added H2 repository tests for normalized email, one-way token storage, role/customer compatibility, active entitlement/root-group requirements, explicit same-customer device grants, and expiry/email validation.
+- Latest GitHub Actions validation is pending. No production migration, invitation email, customer account, membership, Traccar user, permission link or deployment has been created.
