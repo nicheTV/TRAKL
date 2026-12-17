@@ -59,12 +59,9 @@ public class CustomerContextRepositoryTest {
     public void resolvesExactlyOneActiveCustomerContext() {
         var result = repository.findActiveContext(7);
 
-        assertTrue(result.isPresent());
-        assertEquals(10L, result.get().customerId());
-        assertEquals(20L, result.get().membershipId());
-        assertEquals(7, result.get().traccarUserId());
-        assertEquals(TraklCustomerType.FLEET, result.get().customerType());
-        assertEquals(TraklRole.FLEET_OWNER, result.get().role());
+        assertEquals(
+                new TraklCustomerContext(10L, 20L, 7, TraklCustomerType.FLEET, TraklRole.FLEET_OWNER),
+                result.orElseThrow());
     }
 
     @Test
