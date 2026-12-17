@@ -1940,3 +1940,53 @@ The owner-approved policies settle most business rules. The following are techni
 ### Status
 
 Phase 0 has produced an evidence-backed source inventory and a Phase 1 design draft. The design is ready for owner review; it is not yet a production implementation authorization. No DDL, Java source, customer records, permissions, tests, device commands or deployment were changed in this checkpoint.
+
+
+---
+
+## Section 27 — Owner clarification: SIM economics, data efficiency and Phase 1 go-ahead (2026-12-17)
+
+### A. Meaning of the 100 MB/day design target
+
+The owner clarified that approximately **100 MB per vehicle/device per 24-hour day** is derived from the data allowance included in the SIM pricing TRAKL receives. Staying within this level is important to preserve the intended gross margin on each vehicle subscription.
+
+This is therefore a **commercial unit-economics and engineering design target**, not merely an optional diagnostic benchmark.
+
+Requirements:
+- Design normal tracking operation to remain comfortably within the target where hardware, protocol, reporting frequency and network conditions permit.
+- Prefer efficient protocol use, sensible reporting/configuration intervals, compact data handling, and avoidance of unnecessary transmissions.
+- Evaluate data consumption as part of architecture and feature design, before adding traffic-heavy functionality.
+- Preserve a reasonable operating margin below the nominal target where practical; do not intentionally design normal operation at the ceiling.
+- Do not impose customer-facing quotas, usage warnings, throttling, tracking suspension, disconnection or feature restrictions when a device exceeds the target.
+- Do not silently reduce tracking quality or compromise safety to meet the target.
+- An over-target device triggers internal investigation and optimization, not automatic enforcement.
+- Separate tracker/SIM traffic from app, dashboard, backend, camera/video and other network consumption. Camera/video functionality requires its own bandwidth and commercial assessment.
+- Prefer measured per-SIM carrier data where available. Clearly distinguish measured values from estimates and identify the measurement period/source.
+- Use internal usage visibility to validate the SIM cost assumptions, identify abnormal consumption and protect per-vehicle margin. It is not a customer allowance or contractual cap.
+
+The target is based on current SIM pricing/allowance assumptions. If those commercial terms change, the target should be reviewed against actual cost and subscription revenue rather than treated as a permanent technical constant.
+
+### B. Owner go-ahead and implementation boundary
+
+The owner has confirmed that the overall TRAKL customer/fleet/security architecture and planned build-out are approved to proceed, with the clarification in Section 27A incorporated.
+
+This authorizes the team to continue Phase 1 work, including:
+1. Close the remaining technical design details against the actual Traccar schema and Neon PostgreSQL environment.
+2. Prepare and implement the TRAKL domain foundation, additive schema and Java services in a controlled non-production development context/working branch.
+3. Build migration, constraint, concurrency, provisioning and authorization tests, including PostgreSQL integration tests.
+4. Continue the phased implementation of tenant authorization, provisioning/lifecycle, command policy, customer API and internal usage-cost visibility according to the approved architecture and test gates.
+
+This is not blanket authorization to:
+- Apply schema changes or data migrations to the production Neon database.
+- Change live customer records, permissions, entitlements, billing or access.
+- Deploy to the production Fly application or expose customer-facing features.
+- Send physical engine-stop/restore commands or conduct unsafe vehicle testing.
+- Enable camera/video, customer exports, sharing or other deferred capabilities without their stated separate controls and approvals.
+
+Production migration/deployment remains a separate release decision after test evidence, backup/restore verification and a clear change plan. Physical engine control remains blocked until exact device/firmware/protocol/relay compatibility, stationary safety logic, command outcome handling and controlled testing have been verified.
+
+### C. Working interpretation
+
+Proceed proactively with the approved engineering program; do not repeatedly ask for approval for ordinary design, non-production implementation and testing steps already covered by this go-ahead. Stop and seek explicit approval before any production mutation, production deployment, live customer/access/billing change, physical vehicle command or separately deferred feature enablement.
+
+No production system was changed by recording this clarification.
