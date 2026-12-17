@@ -87,6 +87,19 @@ public class CustomerRootGroupServiceTest {
     }
 
     @Test
+    public void testReusesRegisteredValidRootGroup() throws Exception {
+        Group registered = group(350, CUSTOMER_ID, 0);
+        when(storage.getObjectsStream(eq(Group.class), any(Request.class))).thenReturn(Stream.of(registered));
+        when(repository.ensureRootGroup(eq(CUSTOMER_ID), any())).thenAnswer(invocation -> {
+            CustomerRootGroupRepository.RootGroupProvisioner provisioner = invocation.getArgument(1);
+            return provisioner.ensureRootGroup(350);
+        });
+
+        assertEquals(350, service.ensureRootGroup(CUSTOMER_ID, "Customer 42"));
+        verify(storage, never()).addObject(any(Group.class), any(Request.class));
+    }
+
+    @Test
     public void testRejectsRegisteredGroupWithWrongOwner() throws Exception {
         Group otherCustomerGroup = group(401, CUSTOMER_ID + 1, 0);
         when(storage.getObjectsStream(eq(Group.class), any(Request.class)))
