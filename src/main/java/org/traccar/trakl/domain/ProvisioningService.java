@@ -43,9 +43,11 @@ public final class ProvisioningService {
             throw new IllegalArgumentException("Invalid TRAKL provisioning request metadata");
         }
 
+        String requestHashInput = operationType + "\\n" + customerId + "\\n"
+                + actorUserId + "\\n" + canonicalRequestPayload;
         return repository.begin(
                 customerId, actorUserId, operationType, idempotencyKey,
-                sha256(canonicalRequestPayload), canonicalRequestPayload);
+                sha256(requestHashInput), canonicalRequestPayload);
     }
 
     public void transition(
