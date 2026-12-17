@@ -84,6 +84,8 @@
       </column>
       <column name="retired_at" type="TIMESTAMP" />
     </createTable>
+    <addUniqueConstraint tableName="trakl_customer_resources" columnNames="id, customer_id"
+      constraintName="uq_trakl_resources_id_customer" />
     <addUniqueConstraint tableName="trakl_customer_resources" columnNames="id, customer_id, device_id"
       constraintName="uq_trakl_resources_id_customer_device" />
     <addForeignKeyConstraint baseTableName="trakl_customer_resources" baseColumnNames="customer_id"
@@ -315,7 +317,7 @@
       <column name="failure_detail" type="VARCHAR(1000)" />
     </createTable>
     <addForeignKeyConstraint baseTableName="trakl_command_operations"
-      baseColumnNames="resource_id, customer_id" constraintName="fk_trakl_command_resource_customer"
+      baseColumnNames="resource_id, customer_id, device_id" constraintName="fk_trakl_command_resource_customer"
       referencedTableName="trakl_customer_resources" referencedColumnNames="id, customer_id, device_id"
       onDelete="RESTRICT" />
     <addForeignKeyConstraint baseTableName="trakl_command_operations" baseColumnNames="device_id"
