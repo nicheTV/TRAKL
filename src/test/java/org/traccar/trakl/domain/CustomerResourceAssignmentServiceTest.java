@@ -16,15 +16,14 @@ public class CustomerResourceAssignmentServiceTest {
 
     private DataSource dataSource;
     private CustomerResourceAssignmentService assignmentService;
-    private CustomerResourceAssignmentRepository assignmentRepository;
 
     @BeforeEach
     public void setUp() throws Exception {
         JdbcDataSource h2 = new JdbcDataSource();
         h2.setURL("jdbc:h2:mem:traklresourceassignment;DB_CLOSE_DELAY=-1");
         dataSource = h2;
-        assignmentRepository = new CustomerResourceAssignmentRepository(dataSource);
-        assignmentService = new CustomerResourceAssignmentService(assignmentRepository);
+        assignmentService = new CustomerResourceAssignmentService(
+                new CustomerResourceAssignmentRepository(dataSource));
 
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
