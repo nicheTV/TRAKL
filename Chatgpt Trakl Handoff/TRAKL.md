@@ -1323,3 +1323,141 @@ No database migration, Java source, API, frontend, command allowlist, device con
 
 This amendment supersedes the Section 18 statement that engine-enable/restore was not yet approved. All other Section 18 safeguards remain in force.
 
+---
+
+## 20 — Customer architecture implementation plan (2026-12-17)
+
+**Status: implementation plan; not an implementation authorization.** This plan translates the owner-approved policy in Sections 18–19 into sequenced engineering work. No schema, source, API, frontend, customer data or production permission changes are made by this plan.
+
+### A. Target architecture
+
+TRAKL becomes the commercial/customer policy layer around Traccar:
+
+- Traccar remains the tracking engine and device-protocol layer.
+- TRAKL owns customer identity boundaries, commercial roles, vehicle ownership, fleet membership, entitlements, provisioning, command policy, audit and data-usage reporting.
+- Every authenticated customer request is resolved to one active TRAKL customer membership. Resource access is derived from that customer boundary and explicit membership/resource grants.
+- Traccar permissions are provisioned as a constrained implementation detail; they are not the sole source of commercial entitlement or legal ownership.
+- The backend is authoritative. Frontend controls are presentation only.
+
+### B. Data model and integrity requirements
+
+Retain the seven proposed core tables in Section 16, with these policy-driven refinements:
+
+1. trakl_customers: customer type/status and customer-specific Traccar root group. Retail and fleet are separate customer types.
+2. trakl_memberships: one ordinary Traccar login maps to one customer. Role codes include retail owner, fleet owner, fleet operator and family guardian; roles never imply Traccar administrator/manager status.
+3. trakl_customer_resources: customer ownership registry for Traccar groups, devices and other explicitly supported resources. Enforce one customer boundary per resource.
+4. trakl_membership_resource_grants: explicit resource grants and access levels. Fleet operators receive only assigned resource grants; fleet owner scope is the fleet's registered resources.
+5. trakl_asset_ownership: legal hardware ownership history, separate from service entitlement and Traccar group assignment.
+6. trakl_entitlements: service plan, term and state. Retail entitlement permits at most one active vehicle/device assignment per retail customer; fleet entitlements support multiple vehicles.
+7. trakl_templates: versioned retail, commercial fleet and family onboarding templates.
+8. trakl_provisioning_operations: durable idempotency and recovery ledger as described in Section 16.
+9. Add a dedicated command-operation/audit record design before exposing customer commands. It must persist requester, customer, vehicle/device, command type, idempotency key, confirmation, safety-check evidence and timestamps/status/response. Do not rely solely on generic Traccar action logs for the complete business audit.
+10. Add a daily per-device data-usage record only after confirming a trustworthy source (carrier/SIM provider, device-side counter, or clearly labelled estimate). Store source, measurement period, bytes, completeness and ingestion time so measured and estimated values cannot be confused.
+
+Retail one-vehicle integrity must be enforced transactionally in the backend, including concurrent onboarding/assignment attempts. A UI limit is insufficient. Define the authoritative relationship between a retail entitlement, its single active device assignment and historical device replacements/transfers before DDL. Fleet vehicle count is governed by the fleet entitlement/commercial plan, not the retail constraint.
+
+### C. Authorization model
+
+- Resolve the authenticated Traccar user to exactly one active TRAKL membership/customer before serving customer-scoped APIs.
+- Deny by default when membership is missing, inactive, ambiguous or inconsistent with the requested resource.
+- Verify every resource against the customer registry and membership grant; do not infer legal ownership from group membership.
+- Keep ordinary customer accounts non-admin and non-manager. No customer userLimit, broad user administration, impersonation or category-parent grants.
+- Retail owner: one registered vehicle, scoped positions/reports/account history and the two approved vehicle commands where compatibility and safety gates pass.
+- Fleet owner: all registered vehicles within their own fleet, scoped reports and the two approved vehicle commands on individually selected fleet vehicles.
+- Fleet operator: only explicitly assigned vehicles and read/use capabilities; no device commands at launch.
+- Family guardian: only assigned child devices and approved family views; no device commands.
+- Support: separately approved, time-limited, ticket/reason-bound, read-only grant by default.
+- Expired/suspended entitlement blocks live tracking service and commands while preserving permitted account, payment and ownership history.
+- Share links and bulk exports remain disabled at launch.
+
+### D. Command authorization and safety workstream
+
+The current Traccar source has Command.TYPE_ENGINE_STOP and Command.TYPE_ENGINE_RESUME. This confirms generic command type identifiers exist; it does not establish support by any particular Jimi model, firmware, protocol, relay installation or vehicle.
+
+The current CommandResource.send has an important policy gap: the inspected custom-command branch applies limitCommands, while the saved-command branch checks saved-command permission but does not apply the same restriction. The customer policy must not depend on that restriction. Centralize TRAKL authorization so every command dispatch route is covered.
+
+Implementation requirements:
+
+1. Create a TRAKL command policy service that accepts only the authenticated actor, one explicit device ID and one enumerated command type. It independently verifies membership, role, customer boundary, active entitlement, device registration and command capability.
+2. Permit only engineStop and engineResume for retail owners and fleet owners, after the device-specific capability has been approved. Reject all other command types, custom payloads, arbitrary output control and group-wide dispatch for customer identities.
+3. Apply the same checks to saved commands, custom commands, group dispatch, queued commands, API clients and any alternate command endpoint. For customer requests, require an explicit single device target; do not translate a fleet-owner action into a bulk group command.
+4. Use server-maintained device capability records or an equivalent verified compatibility registry. Capability must be specific to device model, firmware/protocol and installation state, not inferred merely from the presence of a generic Traccar command type.
+5. For shutdown, require a fresh, trustworthy stationary-state assessment. Define and test telemetry freshness, speed/ignition consistency and fail-closed behavior before implementation; do not invent a threshold without reviewing available device telemetry and protocol behavior.
+6. Require a clear confirmation step identifying the exact vehicle and consequence. Use idempotency/duplicate protection and record queued, sent, acknowledged, failed and indeterminate outcomes distinctly.
+7. Treat engine restore as its own allowlisted operation with exact-device targeting, confirmation, compatibility validation and a recovery path if no acknowledgement arrives.
+8. Record a durable audit event before/at dispatch and update it with transport and device response. A queued command is not proof of execution; an acknowledgement is not necessarily proof of physical relay state unless the protocol/device provides that evidence.
+9. Add rate limits, per-device command lock/concurrency handling, replay protection and monitoring for repeated failures.
+10. Do not enable customer commands until protocol-specific integration tests and a controlled physical-device test prove the intended behavior. Never test engine cut-off on a moving or road-going vehicle.
+
+### E. Onboarding and lifecycle workflows
+
+Build a preview-confirm-confirm/reconcile workflow using versioned templates:
+
+- Retail onboarding creates one customer, one customer root group, one owner membership, one registered vehicle/device assignment, ownership record where applicable, entitlement and initial resource grants.
+- Fleet onboarding creates one company customer, its own root group, owner membership and fleet-specific resources. Additional operators are provisioned by TRAKL and receive explicit vehicle grants.
+- Family onboarding creates a household boundary and guardian memberships; child phones/devices are assigned explicitly without giving guardians manager privileges.
+- Every workflow validates unique identifiers, resource ownership, group hierarchy and entitlement limits before writing.
+- A dry-run preview shows the exact Traccar and TRAKL objects/permission links to be created.
+- Confirmation creates an idempotent operation. Retries reuse the same idempotency key and request hash; changed payload with the same key is rejected.
+- Partial failure enters a recoverable reconciliation state. Never create duplicate users/devices/groups or silently broaden permissions.
+- Add/remove a vehicle or operator as a scoped operation; do not rebuild the customer or alter unrelated grants.
+- Expiry, renewal, suspension, transfer and closure are explicit state transitions preserving ownership and financial history.
+
+### F. Data-usage budget and observability
+
+The approved operating target is at most 100 MB per vehicle per 24-hour day for both retail and fleet.
+
+- First identify what the carrier/SIM provider exposes: per-SIM daily usage API/export, monthly-only counters, device counters or no reliable usage data.
+- Prefer measured carrier/SIM usage as the billing/network source of truth. If only estimates are available, label them as estimates and do not report them as measured usage.
+- Normalize units and day boundaries, account for SIM timezone/billing timezone, missing intervals and late-arriving records.
+- Build per-device daily usage, 7/30-day trends, fleet aggregate and anomaly alerts.
+- Separate tracker cellular data from app/dashboard traffic, server traffic and camera/video traffic.
+- Benchmark representative hardware over multiple days in stationary, moving, reconnect and weak-coverage conditions. Include protocol overhead, retransmissions and command traffic when measurable.
+- Investigate sustained over-budget use before adjusting reporting intervals. Do not silently compromise safety or tracking service to meet the budget.
+- No automatic data cutoff is authorized by the 100 MB target.
+
+### G. Reporting, exports and support
+
+- Customer reports are scoped server-side to registered resources and role grants.
+- Test every report provider and export path for cross-customer leakage before enabling it.
+- Bulk database export remains disabled at launch. A future paid company export is a separate product with scoped datasets, approval, audit, secure expiring delivery, rate/size controls and explicit pricing/terms. It is not direct SQL or platform database access.
+- Support grants are read-only by default and automatically expire; revocation must remove derived Traccar links and restrict active sessions/tokens as technically required.
+
+### H. Sequenced delivery gates
+
+| Phase | Deliverable | Exit criteria |
+|---|---|---|
+| 0 — Baseline and compatibility inventory | Confirm current branch/build, DB matrix, API routes, command protocols, Jimi model/firmware/install details and available SIM usage data | Evidence-backed compatibility and dependency matrix; no production changes |
+| 1 — Schema and domain foundation | Portable Liquibase changelog and TRAKL models/services for customer, membership, resources, grants, ownership, entitlement, templates and provisioning | Fresh DB + upgrade-clone + repeatability + rollback tests; schema review passed |
+| 2 — Tenant authorization | Customer resolver, scoped API enforcement, resource/grant lifecycle and role capabilities | Cross-customer negative tests and valid-access positive tests pass across API/report endpoints |
+| 3 — Provisioning and lifecycle | Preview/confirm/idempotent onboarding, vehicle assignment, renewal/expiry, operator grants and reconciliation | Retry/partial-failure tests pass; retail one-vehicle concurrency invariant proven |
+| 4 — Command safety | Central command policy, audit/idempotency, exact-device command flow, protocol/device compatibility | Saved/custom/group bypass tests pass; physical tests on controlled stationary test setup; no unresolved safety failure |
+| 5 — Customer frontend | Retail/fleet account and vehicle views, reports, confirmation UI and restricted command controls | UI matches server policy; API tests prove hiding controls is not relied upon |
+| 6 — Usage monitoring | Per-device daily usage ingestion, trends and alerts | Data source quality documented; measured/estimated values distinguished; representative usage tests completed |
+| Deferred — Paid company exports | Secure, scoped bulk export product | Separate owner approval, pricing and security acceptance; not part of launch |
+
+### I. Test and acceptance matrix
+
+At minimum, automate:
+
+- Retail user cannot see, report on, command or export another retail customer's device.
+- Retail user cannot register or assign a second active vehicle; concurrent attempts cannot bypass the limit.
+- Fleet owner can access only resources registered to their own fleet and can command only individually selected compatible vehicles.
+- Fleet operator cannot command any vehicle and cannot access unassigned vehicles.
+- Guardian cannot command vehicles or view unassigned household resources.
+- Saved command, custom command, group dispatch, queued-command and alternate API routes cannot bypass the allowlist.
+- Unsupported model/firmware/installation cannot expose shutdown/restore controls or accept the command server-side.
+- Stale, contradictory, unavailable or moving-vehicle telemetry blocks shutdown.
+- Restore targets only the selected vehicle and has correct acknowledgement/timeout/retry behavior.
+- Expired entitlement blocks tracking/commands but preserves authorized account and ownership history.
+- Revoked membership/resource grant and expired support grant cease access, including relevant active sessions/tokens.
+- Provisioning retries are idempotent; partial failures are recoverable without duplicate resources or cross-customer grants.
+- Reports and export endpoints cannot be manipulated through device/group IDs or parameters to cross customer boundaries.
+- Usage ingestion handles missing, delayed, duplicate and estimated measurements without falsely asserting compliance with the 100 MB target.
+
+### J. Immediate next engineering action
+
+Start Phase 0 as a read-only investigation: inspect all command dispatch routes and command sender/protocol encoders; identify the exact Jimi hardware models and firmware actually used by TRAKL; establish whether engine stop/resume are implemented for those protocol variants; inspect current device telemetry fields suitable for a stationary-state check; and determine available SIM usage measurement sources. In parallel, map current schema/database compatibility and existing API authorization test infrastructure.
+
+Do not create the migration, enable command permissions, alter customer data or deploy until Phase 0 evidence and the Phase 1 schema/API design have been reviewed. The 100 MB/day figure is an acceptance target to measure, not a claim about current usage.
+
