@@ -528,3 +528,62 @@ When beginning a new TRAKL conversation:
 ---
 
 *End of TRAKL master record.*
+
+---
+
+## 12 — Current decision and handover update (2026-12-16)
+
+**This section is the latest authoritative workstream status. Where older next-session checklists conflict with it, follow this section.**
+
+### Product and monetization decisions
+
+- TRAKL is to launch **without advertising anywhere in the product**. This includes Social Bar and native banner surfaces.
+- Do not require a pro attribute or paid subscription merely to remove advertising. Treat the historic pro/ad-bypass implementation as legacy and not a launch requirement.
+- Advertising and monetization beyond the existing commercial service model are deferred until the product has a substantial onboarded customer base and the owner explicitly reopens the decision.
+- Any future premium subscription must provide substantive premium services; ad removal alone is not an acceptable premium proposition.
+- This is an approved product direction, not an implemented code change. Source audit and a concrete, reviewed implementation plan must precede ad-loading changes. Inspect all ad injection paths, scripts, SDKs and network requests; hiding a banner or removing a user attribute is insufficient.
+
+### Family tracking and camera boundary
+
+- Further TRAKL Family GPS-tracking changes are **PAUSED** until the owner has a better network connection and can repeat controlled testing. Preserve current app/backend tracking settings for a comparable retest; do not tune intervals, heartbeat, filters, or server settings in the meantime.
+- The latest recorded test configuration is location interval **300 seconds**, heartbeat **120 seconds**, and distance threshold **75 m**. The user observed positions arriving in the administrator UI, updated fix times, and position replay; intermittent gaps remain unexplained. Connectivity/VPN is a possible factor, not a confirmed root cause.
+- The camera feature is **DEFERRED**. Do not investigate or implement it in this workstream. The dashboard's historical Live View item may refer to a camera attached to vehicle-tracking hardware rather than a phone camera; that interpretation is not yet verified. Any future emergency camera capability must be transparent, permission-based, and visibly active. No covert or silent camera activation.
+- Family app tracking and camera work are separate from the current backend customer/security architecture work. Do not conflate or change the Family app while progressing the backend audit.
+
+### Active backend workstream — customer, account and access architecture
+
+The owner has approved moving forward with a security-first design for TRAKL's customer, user, group, fleet and device management. The agreed principle is: **adding the 100th customer should be no harder or less secure than adding the first.**
+
+Conceptual business lines remain retail vehicle tracking, commercial fleets, and Family tracking. The target model must distinguish:
+1. **Ownership** — who owns the physical tracker/phone or vehicle relationship.
+2. **Access** — which authenticated people can view or manage which resources.
+3. **Entitlement** — whether paid service is active, expired, suspended, in grace, renewed or cancelled.
+
+Design requirements:
+- Enforce customer/tenant boundaries on the server, not merely in frontend visibility.
+- Treat group hierarchy as an organizational primitive until inheritance semantics are proven safe. Do not grant customer access to broad category/parent groups by default.
+- Keep customer-specific resource assignments explicit and least-privilege.
+- Model retail customers, commercial fleet owners/admins and limited fleet operators, and Family owners/parents/guardians without prematurely overbuilding roles.
+- Keep physical hardware ownership distinct from prepaid service expiry and renewal.
+- Include auditable device assignment/reassignment and lifecycle transitions.
+- Reuse Traccar's existing user, group, device and permission primitives where safe; add only missing TRAKL-specific business layers.
+- Do not introduce a custom authentication system or billing service without evidence that existing mechanisms cannot safely support the requirements.
+
+### Audit findings and next engineering action
+
+The read-only review so far identified Traccar's existing administrator/manager model, user/device limits, expiry fields, group hierarchy, and explicit user-to-group/user-to-device permissions. These are useful primitives but do not constitute a complete TRAKL customer, subscription or entitlement model. PermissionsService.java and the user/device/group resource enforcement paths are central to the next review.
+
+The historic master-group/onboarding scripts are proposals, not evidence of executed production setup. They must not be run or copied without a fresh review; prior examples lack adequate idempotency/rollback protections and contain assumptions about attributes and grouping.
+
+**Next action (read-only):** finish source-level review of PermissionsService, UserResource, DeviceResource, GroupResource, user/group models and storage permission conditions; inspect the TRAKL-web user/group/device screens and all ad-loading code; inspect legacy onboarding scripts and relevant permission tests. Then produce a permission matrix, target customer hierarchy, lifecycle design and minimal implementation plan for owner review.
+
+**No production schema, customer data, access control, billing, ad loading, configuration or deployment changes are authorized by this decision or have been made as part of this audit.** Obtain explicit approval before consequential schema, production access-control, customer-data, billing or deployment changes.
+
+### Current handover snapshot
+
+- **Active:** read-only backend security/customer architecture audit and design.
+- **Paused:** Family GPS tracking changes pending better connectivity and repeat test.
+- **Deferred:** camera feature and all camera investigation.
+- **Launch decision:** ad-free product; no Pro tier solely for ad removal.
+- **No changes made:** no production DB/schema, customer records, permissions, billing, app source, camera, or deployment changes in this workstream.
+- **Do not resume from stale Family FCM checklist as the immediate priority.** The current backend customer/security audit takes precedence; Family runtime work resumes only after the owner can retest and explicitly returns to it.
