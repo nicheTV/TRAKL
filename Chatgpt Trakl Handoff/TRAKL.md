@@ -1962,7 +1962,7 @@ Requirements:
 - An over-target device triggers internal investigation and optimization, not automatic enforcement.
 - Separate tracker/SIM traffic from app, dashboard, backend, camera/video and other network consumption. Camera/video functionality requires its own bandwidth and commercial assessment.
 - Prefer measured per-SIM carrier data where available. Clearly distinguish measured values from estimates and identify the measurement period/source.
-- Use internal usage visibility to validate the SIM cost assumptions, identify abnormal consumption and protect per-vehicle margin. It is not a customer allowance or contractual cap.
+- Do not make a per-device 100 MB/day monitoring subsystem, dashboards, alerts or usage enforcement a launch requirement. Design normal vehicle tracking configuration and protocol behavior to stay comfortably within the target as far as practical. If a concrete operational issue later suggests abnormal data use, investigate it using available carrier evidence; routine daily metering is not required for the initial product. The target is not a customer allowance or contractual cap.
 
 The target is based on current SIM pricing/allowance assumptions. If those commercial terms change, the target should be reviewed against actual cost and subscription revenue rather than treated as a permanent technical constant.
 
@@ -2126,3 +2126,45 @@ Added H2/JUnit tests for active resolution, missing membership, ambiguous member
 
 ### Status
 This is the first Phase 1 implementation slice, not a completed or production-ready tenant authorization system. The schema and Java context resolver are on an isolated branch; API enforcement, provisioning execution, support access, full authorization, PostgreSQL migration validation and release gates remain outstanding.
+
+
+---
+
+## Section 31 — Phase 1 customer authorization foundation (2026-12-17)
+
+### A. PostgreSQL migration validation
+- A PostgreSQL 16 service was added to the isolated branch's Gradle CI workflow.
+- The first migration-test run exposed an XML parsing error caused by an unescaped SQL comparison operator in the Liquibase XML. The XML was corrected by escaping the operator.
+- GitHub Actions run 50017191767 for commit 74f1ea6dc1e7c3c642841bdaf84a39e2d9aa80c0 completed successfully. The configured ./gradlew build passed, including the full test task, Checkstyle, Liquibase master changelog application against a clean PostgreSQL 16 database and the migration test's cross-customer resource/grant constraint assertions.
+- This is a clean PostgreSQL 16 migration test, not yet a migration rehearsal from a production-shaped Neon backup. It does not authorize or perform any production migration.
+
+### B. Customer authorization service foundation
+Added:
+- TraklAction
+- CustomerAuthorizationSnapshot
+- CustomerAuthorizationRepository
+- CustomerAuthorizationService
+- CustomerAuthorizationServiceTest
+
+The repository evaluates the active customer resource, active entitlement and explicit resource grant in one SQL statement, so the authorization decision is based on one database snapshot rather than multiple independently opened connections.
+
+Initial policy enforced by the service:
+- Retail owner: resources registered to their retail customer; only the two enumerated engine commands on a device resource.
+- Fleet owner: resources registered to their fleet customer; only the two enumerated engine commands on an individually addressed device resource.
+- Fleet operator: only explicitly granted resources; view-only.
+- Family guardian: only explicitly granted family resources; view-only.
+- Customer type/role mismatch denied.
+- Missing/inactive resource, missing/expired entitlement, or missing required grant denied.
+- Group resources cannot be targeted by engine commands.
+
+The service is not yet wired into API request filters/resources, so existing Traccar endpoints are not yet protected by it. No customer-facing route has been enabled.
+
+### C. Remaining verification
+- Latest authorization-service commits have queued/running Gradle CI checks; do not mark the latest source state as passed until the latest branch-head workflow is complete and successful.
+- Add integration coverage for revoked grants, group hierarchy/tenant boundaries, entitlement vehicle limits, customer status lifecycle, and transaction-safe resource assignment.
+- Add a dedicated transaction-aware resource/provisioning repository/service. Retail one-device assignment must lock the customer row and enforce the limit in the same PostgreSQL transaction, including concurrent attempts.
+- Add authenticated API integration enforcement before the service is treated as an effective security boundary.
+- Add full production-shaped Neon migration rehearsal only in a disposable restored database; never use the live production database for test migrations.
+
+### D. 100 MB/day operational interpretation refinement
+The owner clarified that normal vehicle tracker traffic should be engineered to remain comfortably below the SIM-plan economic target, but routine per-device 100 MB/day monitoring is not a launch requirement. The architecture should achieve the target through sensible protocol/configuration/reporting choices rather than adding a complicated monitoring or enforcement subsystem. No customer-facing quota, warning, throttle, suspension, disconnection or tracking-quality compromise. Family tracking remains entirely outside this vehicle-SIM target as specified in Section 28.
