@@ -1990,3 +1990,26 @@ Production migration/deployment remains a separate release decision after test e
 Proceed proactively with the approved engineering program; do not repeatedly ask for approval for ordinary design, non-production implementation and testing steps already covered by this go-ahead. Stop and seek explicit approval before any production mutation, production deployment, live customer/access/billing change, physical vehicle command or separately deferred feature enablement.
 
 No production system was changed by recording this clarification.
+
+
+---
+
+## Section 28 — Family tracking data model is separate from vehicle SIM economics (2026-12-17)
+
+The owner clarified that the approximately 100 MB/device/day target in Section 27 applies to TRAKL vehicle/fleet tracking where TRAKL's supplied SIM/data pricing creates a per-vehicle operating-cost and margin constraint. It does **not** apply to family tracking.
+
+Family tracking has a different connectivity model:
+- A parent/guardian may use the family app over Wi-Fi or their own mobile-data service.
+- A child device may use its own mobile-data SIM and data plan, which is not necessarily supplied or paid for by TRAKL.
+- Do not impose the vehicle SIM target as a family-tracking quota, engineering ceiling, warning threshold, throttle or feature restriction.
+- Do not reduce family location-update quality, safety behavior or functionality to meet the vehicle SIM commercial target.
+- Continue to engineer efficient network use as good practice, but evaluate family tracking on its own functional, reliability, safety, privacy and actual operating-cost requirements.
+- Keep vehicle/fleet SIM usage economics and family-app/device network traffic distinct in internal cost analysis and product assumptions. Do not attribute a parent's Wi-Fi or a child's independently supplied mobile-data usage to TRAKL's vehicle SIM allowance.
+
+This distinction does not change the approved family role/security model, guardian permissions, customer isolation or other family safety requirements.
+
+### Phase 1 commencement
+
+The owner has confirmed this distinction and reaffirmed that Phase 1 may proceed under the Section 27B implementation authorization. Phase 1 work may now begin in a controlled non-production development context. Production schema/data changes, production deployment, live customer/access/billing changes, physical vehicle commands and separately deferred feature enablement remain subject to the release gates already documented.
+
+No production system was changed by this documentation update.
