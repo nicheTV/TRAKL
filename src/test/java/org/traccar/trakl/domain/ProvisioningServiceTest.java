@@ -9,6 +9,7 @@ import java.sql.Statement;
 import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class ProvisioningServiceTest {
@@ -66,7 +67,7 @@ public class ProvisioningServiceTest {
         var first = provisioningService.begin(10L, 7, "CREATE_RETAIL", "request-key-0005", "{\\"vehicle\\":1}");
         var second = provisioningService.begin(11L, 8, "CREATE_RETAIL", "request-key-0005", "{\\"vehicle\\":1}");
 
-        org.junit.jupiter.api.Assertions.assertNotEquals(first.id(), second.id());
+        assertNotEquals(first.id(), second.id());
     }
 
     @Test
