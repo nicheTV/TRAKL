@@ -4,7 +4,6 @@ import jakarta.inject.Inject;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Types;
 import javax.sql.DataSource;
 
 public final class CustomerResourceAssignmentRepository {
