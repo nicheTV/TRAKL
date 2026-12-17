@@ -29,12 +29,16 @@ public final class CustomerResourceAssignmentRepository {
                     throw new SecurityException("Device is already assigned to another TRAKL customer");
                 }
 
-                Integer vehicleLimit = findActiveVehicleLimit(connection, customerId);
-                if (vehicleLimit == null) {
-                    throw new SecurityException("Customer does not have an active applicable entitlement");
+                if (!hasActiveEntitlement(connection, customerId)) {
+                    throw new SecurityException("Customer does not have an active entitlement");
                 }
 
                 if (customerType != TraklCustomerType.FAMILY) {
+                    Integer vehicleLimit = customerType == TraklCustomerType.FLEET
+                            ? findActiveVehicleLimit(connection, customerId) : 1;
+                    if (vehicleLimit == null || vehicleLimit <= 0) {
+                        throw new SecurityException("Fleet entitlement has no valid vehicle limit");
+                    }
                     int effectiveLimit = customerType == TraklCustomerType.RETAIL ? 1 : vehicleLimit;
                     int activeDeviceCount = countActiveDevices(connection, customerId);
                     if (activeDeviceCount >= effectiveLimit) {
@@ -98,6 +102,23 @@ public final class CustomerResourceAssignmentRepository {
                 WHERE device_id = ? AND status = 'ACTIVE'
                 """)) {
             statement.setInt(1, deviceId);
+            try (var resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
+    private static boolean hasActiveEntitlement(java.sql.Connection connection, long customerId)
+            throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                SELECT 1
+                FROM trakl_entitlements
+                WHERE customer_id = ?
+                  AND status = 'ACTIVE'
+                  AND starts_at <= CURRENT_TIMESTAMP
+                  AND (ends_at IS NULL OR ends_at > CURRENT_TIMESTAMP)
+                """)) {
+            statement.setLong(1, customerId);
             try (var resultSet = statement.executeQuery()) {
                 return resultSet.next();
             }
