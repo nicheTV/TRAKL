@@ -29,6 +29,7 @@
       </column>
     </createTable>
 
+    <addUniqueConstraint tableName="trakl_customers" columnNames="root_group_id" constraintName="uq_trakl_customer_root_group" />
     <addForeignKeyConstraint baseTableName="trakl_customers" baseColumnNames="root_group_id"
       constraintName="fk_trakl_customers_root_group" referencedTableName="tc_groups"
       referencedColumnNames="id" onDelete="RESTRICT" />
@@ -54,8 +55,8 @@
       </column>
       <column name="revoked_at" type="TIMESTAMP" />
     </createTable>
-    <addUniqueConstraint tableName="trakl_memberships" columnNames="id, customer_id"
-      constraintName="uq_trakl_memberships_id_customer" />
+    <addUniqueConstraint tableName="trakl_memberships" columnNames="customer_id, id"
+      constraintName="uq_trakl_memberships_customer_id" />
     <addForeignKeyConstraint baseTableName="trakl_memberships" baseColumnNames="customer_id"
       constraintName="fk_trakl_memberships_customer" referencedTableName="trakl_customers"
       referencedColumnNames="id" onDelete="RESTRICT" />
@@ -83,8 +84,8 @@
       </column>
       <column name="retired_at" type="TIMESTAMP" />
     </createTable>
-    <addUniqueConstraint tableName="trakl_customer_resources" columnNames="id, customer_id"
-      constraintName="uq_trakl_resources_id_customer" />
+    <addUniqueConstraint tableName="trakl_customer_resources" columnNames="id, customer_id, device_id"
+      constraintName="uq_trakl_resources_id_customer_device" />
     <addForeignKeyConstraint baseTableName="trakl_customer_resources" baseColumnNames="customer_id"
       constraintName="fk_trakl_resources_customer" referencedTableName="trakl_customers"
       referencedColumnNames="id" onDelete="RESTRICT" />
@@ -315,7 +316,7 @@
     </createTable>
     <addForeignKeyConstraint baseTableName="trakl_command_operations"
       baseColumnNames="resource_id, customer_id" constraintName="fk_trakl_command_resource_customer"
-      referencedTableName="trakl_customer_resources" referencedColumnNames="id, customer_id"
+      referencedTableName="trakl_customer_resources" referencedColumnNames="id, customer_id, device_id"
       onDelete="RESTRICT" />
     <addForeignKeyConstraint baseTableName="trakl_command_operations" baseColumnNames="device_id"
       constraintName="fk_trakl_command_device" referencedTableName="tc_devices"
@@ -359,6 +360,9 @@
       ALTER TABLE trakl_customers
         ADD CONSTRAINT chk_trakl_customer_status
         CHECK (status IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'CLOSED'));
+      ALTER TABLE trakl_customers
+        ADD CONSTRAINT chk_trakl_active_customer_root
+        CHECK (status <> 'ACTIVE' OR root_group_id IS NOT NULL);
       ALTER TABLE trakl_memberships
         ADD CONSTRAINT chk_trakl_membership_role
         CHECK (role IN ('RETAIL_OWNER', 'FLEET_OWNER', 'FLEET_OPERATOR', 'FAMILY_GUARDIAN'));
