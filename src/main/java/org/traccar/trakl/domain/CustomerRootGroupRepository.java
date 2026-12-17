@@ -42,7 +42,7 @@ public final class CustomerRootGroupRepository {
 
     private static Integer lockCustomer(Connection connection, long customerId) throws SQLException {
         try (var statement = connection.prepareStatement("""
-                SELECT traccar_root_group_id
+                SELECT root_group_id
                 FROM trakl_customers
                 WHERE id = ?
                 FOR UPDATE
@@ -52,7 +52,7 @@ public final class CustomerRootGroupRepository {
                 if (!resultSet.next()) {
                     throw new SecurityException("TRAKL customer does not exist");
                 }
-                int groupId = resultSet.getInt("traccar_root_group_id");
+                int groupId = resultSet.getInt("root_group_id");
                 return resultSet.wasNull() ? null : groupId;
             }
         }
@@ -62,9 +62,9 @@ public final class CustomerRootGroupRepository {
             throws SQLException {
         try (var statement = connection.prepareStatement("""
                 UPDATE trakl_customers
-                SET traccar_root_group_id = ?, updated_at = CURRENT_TIMESTAMP
+                SET root_group_id = ?, updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
-                  AND (traccar_root_group_id IS NULL OR traccar_root_group_id = ?)
+                  AND (root_group_id IS NULL OR root_group_id = ?)
                 """)) {
             statement.setInt(1, groupId);
             statement.setLong(2, customerId);
