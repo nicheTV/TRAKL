@@ -1247,3 +1247,61 @@ Owner approval is still required for these policy defaults before implementation
 8. Neon PostgreSQL as the initial target while preserving practical portability.
 
 No migration, schema, Java source, API, test, production data, permission, deployment or customer onboarding changes have been made by this policy proposal.
+
+---
+
+## 18 — Owner-approved launch policy and operating limits (2026-12-17)
+
+**Status: OWNER-APPROVED POLICY.** The owner approved the eight recommendations in Section 17, subject to the amendments below. This section supersedes conflicting proposed defaults in Sections 16–17. It records policy approval only; it does not authorize or claim implementation.
+
+### Approved customer and account boundaries
+
+1. One ordinary Traccar login belongs to one TRAKL customer.
+2. Retail reports are permitted only for the customer's own registered vehicle and only through server-enforced scope checks.
+3. Each retail customer is limited to **one vehicle**. Enforce this in TRAKL provisioning and entitlement logic, not only in the user interface. Additional retail vehicles require a separate approved commercial/product policy.
+4. Fleet customers may have multiple vehicles within their own customer boundary.
+5. Device configuration remains TRAKL-controlled. Customer geofence and notification management may be enabled only after endpoint-level authorization audits and positive/negative tests prove tenant isolation.
+6. Customer invitations, user creation, resource assignment and household/fleet membership changes remain TRAKL-controlled initially.
+7. Internal support remains non-admin and non-manager, with no impersonation. Access is read-only by default, ticket/reason-bound, limited to named customer/resources, supervisor-approved, and capped at 60 minutes per grant. Extensions require a new approval.
+8. Expired customers retain login access to read-only account, receipts/payment and hardware-ownership history. Tracking service and command capability are suspended independently. Historical tracking visibility follows a separately approved privacy/contract retention schedule.
+9. Customer share links remain disabled at launch and must be denied server-side.
+10. Neon PostgreSQL is the initial production target; preserve portability where practical and verify the actual database support matrix before migrations.
+
+### Device-command policy — narrow retail shutdown exception
+
+The owner does **not** approve unrestricted customer device commands. The launch policy is a narrow, explicit exception:
+
+- A retail customer may be permitted to issue **one approved vehicle immobilization / engine-disable command** for that customer's single registered vehicle, but only if the installed Jimi model, firmware, protocol and physical installation support the function safely and reliably.
+- This is not a guarantee that every Jimi device or installation supports engine cut-off. Confirm the exact model's supported command, relay/output wiring, acknowledgement behavior and installation requirements before enabling the control for that vehicle.
+- The backend must enforce the allowlist. Do not rely on hiding other commands in the frontend. Saved and custom command paths must be tested so that no alternate command route bypasses the policy.
+- The retail customer's authorization is limited to their own vehicle. No access to another customer's vehicle, group-wide dispatch, arbitrary output control, reboot, configuration, SMS or custom commands.
+- Fleet owners/operators and family guardians receive **no customer command capability at launch** under this approval. Any fleet command privilege requires a separate explicit policy decision and role-specific risk review.
+- Internal support remains command-denied by default. Any exceptional staff command workflow requires separate approval, a named actor, customer/vehicle scope, reason/ticket, confirmation and audit record.
+- Before dispatch, require a fresh, trustworthy stationary-state check. If speed/ignition/location telemetry is stale, contradictory, unavailable or indicates movement, fail closed and do not send the immobilization command. Do not treat an unverified UI speed value as sufficient proof.
+- Use explicit confirmation that identifies the vehicle and explains the consequence. Record actor, customer, device, command type, request time, device response/acknowledgement, outcome and relevant safety-state evidence. Prevent accidental duplicate dispatch and provide a clear pending/failed state.
+- The initial customer allowlist is limited to the approved immobilization/engine-disable operation. A separate engine-enable/restore operation is not implicitly granted by this decision; its authorization and recovery workflow must be designed and approved before exposing it.
+- Device-specific compatibility, safe installation, legal/insurance requirements and operational recovery procedures must be validated before enabling the feature. Never claim that a vehicle has been disabled merely because a command was queued or sent; distinguish accepted, acknowledged and confirmed outcomes.
+
+### Vehicle data-usage operating target
+
+- Plan and optimize both retail and fleet tracking so each vehicle uses **no more than 100 MB of mobile data per 24-hour day** under the intended normal tracking configuration.
+- Treat 100 MB/vehicle/day as an operating budget and acceptance target, not as a verified current measurement or an automatic hard cutoff.
+- Instrument and measure actual tracker/SIM data consumption where the carrier or device telemetry makes it available. Distinguish device cellular usage from app/web dashboard traffic, server-to-server traffic and any camera/video traffic.
+- Validate representative Jimi models and configurations over multiple days, including normal movement, stationary periods, reconnects and poor-network recovery. Include protocol overhead, retransmissions and command traffic in the device/SIM budget where measurable.
+- Alert and investigate sustained or anomalous usage before changing reporting intervals or filtering. Do not silently reduce safety-critical tracking frequency or compromise tracking reliability to meet the budget.
+- Apply the same per-vehicle target to retail and fleet; fleet aggregate planning is the per-vehicle budget multiplied by the number of active vehicles, with actual usage monitored per device.
+
+### Bulk database exports — deferred paid company feature
+
+- Bulk database export is **disabled at launch**.
+- A future paid export service may be offered to company/fleet customers when there is a legitimate business need. Pricing, formats, frequency, retention, support and eligibility remain to be defined.
+- Any future export must be scoped to the requesting company's own data and must not expose TRAKL's platform-wide database, other customers' data, credentials, secrets or internal operational records.
+- Before launch of paid exports, implement explicit authorization, export audit logs, data minimization, secure delivery, expiry/revocation, size/rate limits and tested tenant-isolation controls.
+- This approval does not authorize direct database credentials or unrestricted SQL access for customers.
+
+### Explicit approval record and implementation boundary
+
+The owner has approved the Section 17 defaults with the modifications in this section. Section 16 remains the proposed schema/design reference, subject to the approved policy above and further technical validation.
+
+No database migration, Java source, API, frontend, command allowlist, device configuration, test, production data, permission, deployment, billing or customer onboarding change has been made by recording this approval. The next step is a detailed implementation plan and test design, followed by separately controlled implementation. In particular, do not enable immobilization until device compatibility, safe stationary checks, command-path enforcement, acknowledgement handling and recovery procedures have been validated.
+
