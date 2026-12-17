@@ -1546,3 +1546,76 @@ No source code, tests, protocol configuration, device record, relay configuratio
 ### Scope and change record
 
 This update records the owner's model identification and public documentation findings only. No source code, tests, tracker configuration, customer data, permissions, schema or production deployment was changed.
+
+
+---
+
+## 23 — Phase 0 update: command outcome, authorization test and usage-source review (2026-12-17)
+
+**Status: READ-ONLY SOURCE REVIEW.** No source, tests, configuration, customer data or deployment changed.
+
+### A. GT06 command outcome and queue semantics
+
+Further inspection of `CommandResource`, `CommandsManager`, `QueuedCommand` and `Gt06ProtocolDecoder` confirms:
+
+- `CommandResource.send` has three material dispatch forms: saved command by command ID, newly submitted command (including custom), and group dispatch. The saved-command branch checks permission to the saved command and loads its stored command definition; it does not apply the same `limitCommands` restriction as the new/custom branch. Device permission is then checked for single-device dispatch. Group dispatch checks group permission and expands the group to accessible devices.
+- `CommandResource.get(send)` filters saved commands against protocol-supported commands, but this is a listing/filtering behavior, not a server-side TRAKL command allowlist.
+- `CommandResource.get(types)` returns sender/protocol-supported command types. The all-types branch enumerates generic command constants. Neither is a TRAKL customer capability boundary.
+- `CommandsManager.sendCommand` sends immediately through a configured sender or live device session when available. Otherwise, unless `noQueue` is set, it persists a `QueuedCommand` and returns it.
+- `CommandsManager.readQueuedCommands` reads queued commands and removes them from `tc_commands_queue` before returning them for transmission. It emits a `queuedCommandSent` event. That event and queue removal establish dispatch to the device session, not device execution or relay-state confirmation.
+- The queue record contains device, command type, channel and attributes. It is not a durable command lifecycle/audit record with customer actor, confirmation, safety evidence, transport result and correlated device acknowledgement.
+- In the inspected GT06 decoder, `MSG_STRING` stores a returned text string in generic `Position.KEY_RESULT` (except ICCID identification strings). The decoder does not establish a durable correlation between that result and a specific command operation.
+- GT06 packet types `MSG_COMMAND_0`, `MSG_COMMAND_1` and `MSG_COMMAND_2` (0x80–0x82) are declared. The inspected decoder's terminal fallback skips their payload and deliberately does not send the ordinary acknowledgement response for those message types. No command-success or relay-state interpretation was established in this review.
+- The decoder does send protocol-level packet responses for ordinary packets. A protocol packet response is not evidence that an engine relay physically changed.
+- No inspected source establishes a command-to-device-ack correlation or a confirmed physical relay-state result for the JM-VL103.
+
+**Engineering consequence:** TRAKL needs its own durable command-operation state machine and audit record. At minimum, queued, dispatched/sent, protocol-acknowledged, device-reported result, failed, timed-out and indeterminate must remain distinct. A generic position result or queue-sent event must never be upgraded to "executed". A device-reported relay status, if supported and correctly decoded, must also be labelled as device-reported rather than independent physical verification.
+
+### B. Stationary-state telemetry inputs
+
+The source model provides:
+- `Position.fixTime`, `Position.serverTime`, `Position.speed` (stored in knots) and an ignition attribute.
+- The common GT06 GPS decoder reads speed from the GPS packet and sets ignition only when the relevant status flag indicates it is present.
+- Some GT06 status packet paths also decode ignition, but the exact behavior depends on packet type and model/variant.
+- `Device.positionId` points to the latest position, and `Device.lastUpdate` is a separate device update timestamp.
+
+These are candidate inputs only. The review does not prove that the target JM-VL103 firmware consistently supplies valid ignition, GPS speed, timestamps or a sufficiently fresh fix. A fail-closed policy must reject absent/unknown ignition, stale fix time, implausible timestamps, contradictory movement evidence and unavailable location. Server receive time and fix time must both be retained and evaluated; device last-update alone is not a substitute for a fresh GPS fix.
+
+### C. API authorization test infrastructure
+
+- The inspected test tree is organized under `src/test/java/org/traccar` with protocol, storage, session, reports and other unit/integration-oriented packages.
+- The root test tree does not expose a dedicated `api` test package, and the reviewed directory inventory did not show a focused API-resource authorization test suite.
+- A storage test package exists and contains `QueryBuilderTest`; protocol tests include `Gt06ProtocolEncoderTest`.
+- This is not proof that no authorization tests exist anywhere; it means no dedicated API authorization test suite was found in the inspected test-tree structure. A repository-wide search and test harness inspection remain required before Phase 2.
+
+**Engineering consequence:** Add a TRAKL API integration-test harness before implementing tenant authorization. It must exercise real authenticated request paths and both positive and negative cross-customer cases, including reports, permissions, shares, command endpoints and alternate dispatch routes. Unit-testing a policy helper alone is insufficient.
+
+### D. Database compatibility evidence
+
+- The backend build declares JDBC dependencies for H2, MySQL, MariaDB, PostgreSQL and Microsoft SQL Server.
+- This is evidence that the project includes drivers for those database families; it is not proof that every current Liquibase changelog and every query is fully portable across all five.
+- The target deployment database remains Neon PostgreSQL. H2 can support fast tests, but a real PostgreSQL integration test is required for migration and query behavior.
+- Before adding TRAKL tables, inspect the existing Liquibase changelog, column types, generated-key behavior, indexes, constraints and dialect-specific SQL. Preserve portability where practical, but do not claim five-database support without executing the migration/test matrix.
+
+### E. SIM / tracker data usage source
+
+- The inspected GT06 decoder can capture an ICCID from a particular string-information packet and stores it as `Position.KEY_ICCID`. This is a SIM identifier, not a data-usage counter.
+- No carrier/SIM-provider usage API, per-SIM byte counter, or daily data-usage ingestion integration was identified in the reviewed source paths.
+- The build's presence of general integrations or database support does not establish access to a carrier's billing/usage records.
+
+**Engineering consequence:** The 100 MB/vehicle/day target cannot currently be reported as measured from the reviewed backend source. The next investigation is operational/provider-side: identify the SIM carrier/provider, account portal/API/export availability, whether usage is available per SIM and at what granularity, and the applicable timezone/billing-day boundary. Until then, any estimate must be explicitly labelled estimated and kept separate from app/server/camera traffic.
+
+### F. Updated Phase 0 status and next actions
+
+| Area | Finding | Remaining evidence |
+|---|---|---|
+| JM-VL103 model | Owner confirmed model family | Exact hardware revision, firmware, protocol and installation |
+| GT06 command encoder | Stop/resume encodings exist | Verify exact firmware syntax; add branch-specific tests |
+| GT06 command outcome | No reliable command correlation/physical relay confirmation established | Inspect full protocol behavior and design durable TRAKL command lifecycle |
+| Queue behavior | Queue removal/event means dispatched for sending | Durable operation record and explicit device outcome semantics |
+| Stationary telemetry | Fix time, server time, speed and conditional ignition are available in model/protocol paths | Confirm target firmware telemetry quality and fail-closed policy |
+| API authorization tests | No dedicated API test package found in inspected test-tree inventory | Full test-harness search and integration-test design |
+| DB portability | JDBC drivers declared for H2, MySQL, MariaDB, PostgreSQL, SQL Server | Verify Liquibase/query portability; Neon PostgreSQL integration tests |
+| SIM usage | ICCID parsing exists; no usage counter/provider integration found in reviewed paths | Identify SIM provider and per-SIM usage data source |
+
+No migrations, source changes, tests, device commands, customer permissions or production deployment are authorized by these findings. Continue Phase 0 read-only work, then present the evidence-backed Phase 1 schema/API design for review.
