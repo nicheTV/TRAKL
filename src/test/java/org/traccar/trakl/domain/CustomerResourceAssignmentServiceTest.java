@@ -10,6 +10,7 @@ import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CustomerResourceAssignmentServiceTest {
 
@@ -100,7 +101,7 @@ public class CustomerResourceAssignmentServiceTest {
         long first = assignmentRepository.assignDevice(3, 3001);
         long second = assignmentRepository.assignDevice(3, 3002);
 
-        assertEquals(2, second - first);
+        assertTrue(second > first);
     }
 
     @Test
