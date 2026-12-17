@@ -2193,3 +2193,43 @@ This is an operation-ledger foundation only. It does not yet create Traccar user
 - The customer authorization code passed Gradle build, tests and Checkstyle in workflow run 50017902711 (source commit ecba3fda71ee7a0ff1db27eb37c0ea5a6669cdb8).
 - Provisioning classes and tests were added afterward. The initial provisioning CI run identified two Checkstyle-only issues (import grouping and a fully qualified Connection type); both were corrected.
 - GitHub Actions run 50018518795 for source commit 9593ebec9e4ff2be0bec7c4db5a4c74cf933dc17 completed successfully. Its configured ./gradlew build passed compilation, all JUnit tests, Checkstyle and the PostgreSQL 16 migration integration test. This commit contains the authorization and provisioning source/tests after the Checkstyle and test-literal corrections. Later commits 0a1754c8 and 616cbbb6 changed only the branch CI concurrency configuration and this handoff document; no Java or schema source changed after the passing source commit. A later workflow run for the documentation/workflow-only commits may still be pending.
+
+
+---
+
+## Section 32 — Transactional resource assignment and vehicle entitlement limits (2026-12-17)
+
+### A. Internal assignment implementation
+Added:
+- CustomerResourceAssignmentRepository
+- CustomerResourceAssignmentService
+- CustomerResourceAssignmentServiceTest
+
+The assignment service method is package-private within the TRAKL domain package and is intended for TRAKL-controlled provisioning only. It is not a customer endpoint and does not give retail owners, fleet owners, operators or family guardians device-management capability.
+
+For each assignment:
+1. Lock the active customer row with SELECT ... FOR UPDATE.
+2. Return the existing active resource for an idempotent repeat assignment to the same customer.
+3. Reject a device already actively registered to another customer.
+4. Require an active customer entitlement.
+5. For retail, enforce exactly one active device regardless of any higher entitlement field.
+6. For fleet, require a positive active entitlement vehicle_limit and enforce the active device count against it.
+7. For family, do not apply the vehicle/fleet SIM vehicle limit. Family resources still require an active family entitlement and remain provisioned by TRAKL-controlled workflow.
+8. Insert the active device resource and commit in the same transaction.
+
+The customer-row lock serializes simultaneous assignments for the same customer. The PostgreSQL partial unique index independently prevents a device from being actively registered to two customers.
+
+### B. PostgreSQL constraints and concurrency test
+- Added PostgreSQL check constraint chk_trakl_vehicle_limit_positive: a configured vehicle_limit must be NULL or greater than zero.
+- Extended TraklSchemaMigrationTest to create a retail customer with a one-vehicle entitlement and concurrently attempt to assign two different devices. Exactly one assignment must succeed.
+- Added H2 tests for retail one-device enforcement, fleet entitlement limit, family assignment without vehicle-SIM cap, inactive-customer rejection, idempotent same-device assignment and cross-customer device reassignment denial.
+
+### C. Validation
+- GitHub Actions run 50019752536 for commit 026036734acc1f00f29cbb1edae21c0a6882e875 completed successfully.
+- The configured ./gradlew build passed, including Java compilation, JUnit tests, Checkstyle, clean PostgreSQL 16 Liquibase migration, tenant FK/unique checks and the concurrent retail assignment integration test.
+- No production database or deployment was changed.
+
+### D. Remaining boundaries
+- This assignment foundation does not yet create Traccar groups/users, set tc_devices.groupid, create Traccar permission links, or reconcile resource hierarchy. Those operations must be part of the idempotent provisioning workflow and tested before any customer can use tracking.
+- It does not expose customer self-service device addition/removal.
+- The 100 MB/day vehicle SIM target remains an engineering configuration objective, not a usage quota or monitoring requirement. Family traffic remains outside it.
