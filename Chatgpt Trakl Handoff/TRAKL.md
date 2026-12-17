@@ -1619,3 +1619,82 @@ These are candidate inputs only. The review does not prove that the target JM-VL
 | SIM usage | ICCID parsing exists; no usage counter/provider integration found in reviewed paths | Identify SIM provider and per-SIM usage data source |
 
 No migrations, source changes, tests, device commands, customer permissions or production deployment are authorized by these findings. Continue Phase 0 read-only work, then present the evidence-backed Phase 1 schema/API design for review.
+
+
+## Section 24 — Phase 0 API permission, sharing, reporting and migration review (2026-12-17)
+
+This is a read-only source review of the current `trakl-production` repository. No production settings, permissions, source code, schema or deployment were changed.
+
+### A. Permission service and ordinary user management
+
+- `PermissionsService.checkAdmin` requires the Traccar administrator flag. `checkManager` allows administrators or users with a non-zero `userLimit`. These are Traccar platform concepts and are not TRAKL's retail-owner, fleet-owner, fleet-operator or guardian roles.
+- `checkPermission` authorizes an object through Traccar's permission-link model. It does not know TRAKL customer membership, commercial entitlement or legal asset ownership.
+- `UserResource.get` can list managed users for a manager and can filter users associated with a device after a manager check. `UserResource.add` includes registration/manager user-limit logic. This is why customer accounts must not be granted Traccar manager status or userLimit.
+- Generic `BaseObjectResource` permits object creation/update/deletion subject to Traccar object permissions and restrictions. Creating an object automatically links it to the current user. That generic behavior is not a sufficient TRAKL provisioning or customer-scope workflow.
+- `SessionResource` supports ordinary login, access-token issuance and token revocation. Customer suspension/revocation design must account for already-issued sessions/tokens and not merely remove a frontend session.
+
+**Engineering consequence:** TRAKL roles and membership must be resolved independently of Traccar's administrator/manager flags. Customer-facing user creation, resource assignment, role changes and lifecycle must go through controlled TRAKL services. Ordinary customers must not receive manager privileges or user-administration limits.
+
+### B. Permission-link endpoint
+
+- `PermissionsResource.get` is administrator-only and returns raw permission links for the requested owner/property pair.
+- The add/remove operations check the read-only restriction. For non-admins, the private `checkPermission` method verifies access to both the permission owner and property objects; it does not impose a TRAKL role-specific allowlist or customer-boundary policy.
+- Bulk add/remove uses the same path for each submitted link. Link/unlink operations invalidate permission caches and action-log the changes.
+- This is generic Traccar object-sharing functionality, not a TRAKL-safe membership/resource-grant API.
+
+**Engineering consequence:** TRAKL must prevent customer identities from using generic permission-link endpoints to create, alter or remove resource grants. This must cover single and bulk variants, alternate object/resource paths and direct API calls. Only the TRAKL provisioning/authorization service should create customer resource grants.
+
+### C. Share links
+
+- `ShareResource` supports device and group share-link creation, retrieval and deletion.
+- Share creation is controlled by the server configuration key `DEVICE_SHARE_DISABLE`; the share flow also refuses temporary users.
+- A share creates a temporary, read-only user with a permission to the selected device or group. Group access follows Traccar group/resource inheritance and can expose descendants.
+- Share users can inherit report/command capabilities according to source-user restrictions and global configuration keys `WEB_SHARE_DEVICE_REPORTS` and `WEB_SHARE_DEVICE_COMMANDS`.
+- Share tokens are access tokens for the temporary user. Removing the share deletes that user and invalidates the object cache; the reviewed method does not establish a TRAKL-specific share audit/revocation lifecycle.
+
+**Engineering consequence:** Customer share links remain disabled at launch. Enforce this server-side, not only in the UI, and verify the live configuration plus direct API denial. Do not rely on the current share flow for TRAKL customer sharing without a separately approved design for scope, expiry, revocation, audit and session/token invalidation.
+
+### D. Reports and export paths
+
+- `ReportResource` applies the Traccar `disableReports` restriction to the inspected JSON report methods and Excel report methods.
+- Report providers receive the authenticated Traccar user ID alongside requested device/group IDs. This is a useful existing permission-scoped foundation, but it does not itself prove TRAKL customer isolation; provider query behavior and cross-customer negative tests remain necessary.
+- Excel output and asynchronous email delivery share the report execution paths. The common `executeReport` method checks the global `REPORT_EXCEL_ENABLED` configuration before streaming or mailing an Excel report.
+- Device Excel/email reporting has its own endpoint and passes the authenticated user ID to the devices report provider.
+- The inspected report endpoints log report activity for several report types. The device Excel path did not show the same explicit report action log in the inspected method.
+- CSV/bulk export behavior and all other report/resource routes still require a repository-wide endpoint inventory; this pass is not a claim that every possible export path has been exhausted.
+
+**Engineering consequence:** Keep bulk exports disabled at launch. Treat Excel and scheduled/email report delivery as export surfaces, not just ordinary screen reports. Before enabling any report, audit every provider and endpoint for TRAKL customer scope, including device/group/geofence IDs, report definitions, email delivery, and direct API requests. Add positive and negative cross-customer tests. Confirm the global Excel setting is disabled in the deployed environment until approved.
+
+### E. Liquibase conventions observed
+
+- The master changelog is `schema/changelog-master.xml`, and the current final include is `changelog-6.18.0.xml`.
+- `DatabaseModule.provideDataSource` resolves the configured changelog path, opens the configured Liquibase database and runs `liquibase.update(new Contexts())` during datasource initialization. It also clears Liquibase checksums before update; this behavior should be understood and treated carefully in migration/release planning.
+- The 6.18 changelog uses Liquibase `createTable`, `addForeignKeyConstraint`, `autoIncrement`, and standard column types for ordinary schema changes.
+- The same changelog includes a PostgreSQL/Timescale-specific SQL block guarded by DBMS and extension preconditions. Therefore, the schema already demonstrates a mix of portable Liquibase changes and explicitly database-specific changes.
+- This source review did not execute migrations against Neon or a database compatibility matrix.
+
+**Engineering consequence:** Add TRAKL schema as a new final changelog include; do not rewrite historical changesets. Prefer portable Liquibase definitions for core tables and explicit DBMS/precondition branches only where required. Validate the new changeset against a disposable PostgreSQL instance compatible with Neon before any production migration. Confirm the effect of checksum clearing and startup migration behavior in release procedure.
+
+### F. Corrected internal tracker data-usage target
+
+The owner clarified that the target of **100 MB or less per vehicle per day is strictly an internal engineering/operations target**.
+
+- It is not a customer-facing allowance, quota, contractual limitation, advertised service limit or customer violation threshold.
+- It must not be shown as a customer usage cap or used to warn, throttle, suspend or disconnect a customer's tracking service.
+- It is for internal measurement, anomaly detection and optimization of tracker/SIM data consumption.
+- If a device exceeds the target, TRAKL investigates the cause and optimizes without silently compromising tracking reliability or safety.
+- Tracker/SIM cellular usage remains distinct from customer app, dashboard, backend/server and camera/video traffic.
+
+### Section 24 summary
+
+| Area | Source finding | TRAKL requirement / remaining work |
+|---|---|---|
+| Traccar roles | Admin and manager are platform privileges | Customer roles must be independent; ordinary users non-manager |
+| Permission links | Non-admin link/unlink can be allowed when both objects are accessible | Deny generic customer link changes; TRAKL-controlled grants only |
+| Generic object CRUD | Base resource uses Traccar permissions/restrictions | Customer provisioning must be controlled by TRAKL services |
+| Shares | Temporary read-only users; device/group links and token access | Disabled at launch; verify live config and API denial |
+| Reports | Providers receive authenticated user ID; JSON and Excel/email paths exist | Audit provider scoping and every export path; keep bulk exports disabled |
+| Liquibase | Master changelog ends at 6.18.0; startup runs Liquibase | Add new final changeset, preserve history, validate PostgreSQL |
+| Data usage target | Internal-only target clarified by owner | No customer-facing cap, warning, throttle or suspension |
+
+No migrations, source changes, tests, device commands, customer permissions or production deployment are authorized by these findings.
