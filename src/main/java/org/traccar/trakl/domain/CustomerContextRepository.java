@@ -5,11 +5,6 @@ import jakarta.inject.Inject;
 import java.sql.SQLException;
 import java.util.Optional;
 import javax.sql.DataSource;
-import jakarta.inject.Inject;
-
-import javax.sql.DataSource;
-import java.sql.SQLException;
-import java.util.Optional;
 
 public final class CustomerContextRepository {
 
