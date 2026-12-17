@@ -2329,7 +2329,7 @@ Behavior:
 - On retry, searches for the exact customer marker and reuses only one matching root-level group.
 - If the database already records a root group, verifies that the referenced Traccar group exists and carries the correct customer marker and root hierarchy.
 - Rejects duplicate markers, wrong hierarchy, missing registered groups and conflicting ownership rather than adopting or silently repairing them.
-- Registers the Traccar group ID in `trakl_customers.traccar_root_group_id`.
+- Registers the Traccar group ID in `trakl_customers.root_group_id`.
 
 ### B. Cross-system retry protection
 
@@ -2348,3 +2348,43 @@ The Traccar storage write and TRAKL database update still do not share one distr
 ### D. Next work
 
 Complete tests and CI validation for the root-group adapter. Then integrate it with the durable provisioning step executor so the operation's RUNNING/COMPLETED/RECONCILE_REQUIRED states accurately track the external Traccar write and database registration. Only after that should customer-user invitation/activation and permission-link adapters be implemented.
+
+
+---
+
+## Section 36 — Root-group provisioning step orchestration (2026-12-17)
+
+### A. Durable workflow integration added
+
+Added on `trakl-phase1-domain-foundation`:
+- `CustomerRootGroupProvisioningStepService`
+- An explicit `RECONCILE_REQUIRED -> RUNNING` compare-and-set transition in `ProvisioningStepRepository.startReconciliation`.
+
+The orchestration service now:
+1. Validates the operation/customer identifiers and display name.
+2. Ensures the durable `customer-root-group` step exists as `PENDING`.
+3. Claims a new step with the existing atomic `PENDING -> RUNNING` transition.
+4. Calls the root-group adapter, which verifies or creates the marked Traccar root group and registers its ID in `trakl_customers.root_group_id`.
+5. Records target type `GROUP` and the Traccar group ID, then conditionally marks the step `COMPLETED`.
+
+### B. Recovery and fail-closed behavior
+
+- A step already in `COMPLETED` is not blindly trusted: the service re-verifies the registered Traccar root group and checks that its ID matches the durable step result.
+- A step in `RECONCILE_REQUIRED` can only be re-entered through the explicit atomic reconciliation transition. The root-group adapter then inspects actual Traccar records and reuses only the unique exact customer marker; it rejects duplicates, wrong ownership and non-root hierarchy.
+- A step left in `RUNNING` is not automatically taken over. It may belong to a live worker or a process that stopped at an uncertain point. It must be reconciled deliberately; no timeout-based retry or lease takeover has been added.
+- A step in `FAILED` is not automatically retried.
+- Any exception during the root-group adapter call is conservatively recorded as `RECONCILE_REQUIRED`, because the caller cannot safely prove whether the external Traccar write or TRAKL registration already occurred.
+- If the Traccar operation succeeds but ledger completion cannot be recorded, the service attempts to mark the step for reconciliation. If the ledger itself is unavailable, the step remains in its last durable state and the error is surfaced; the system does not pretend the two systems share one transaction.
+
+This is recoverable orchestration, not distributed atomicity. The existing customer-row lock serializes root-group inspection/creation/registration for one customer. The longer external call inside that database transaction remains a design tradeoff for later review.
+
+### C. Tests added
+
+- Step repository test for explicit `RECONCILE_REQUIRED -> RUNNING` restart, attempt count increment and rejection of a second concurrent restart.
+- Orchestration tests for PENDING execution and completion, COMPLETED re-verification, mismatched recorded group ID, explicit reconciliation re-entry, refusal to repeat RUNNING or FAILED steps, and uncertain root-group errors being marked for reconciliation.
+
+### D. Validation and limits
+
+- Source and tests are committed to the isolated development branch. GitHub Actions validation for the latest branch head is pending; do not treat this slice as verified until the latest workflow completes successfully.
+- No customer-facing API route, user invitation, Traccar permission link or device group assignment has been added.
+- No production database, deployment, customer record, Traccar user/group, permission or physical tracker has been changed.
