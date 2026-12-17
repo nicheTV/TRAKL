@@ -2233,3 +2233,43 @@ The customer-row lock serializes simultaneous assignments for the same customer.
 - This assignment foundation does not yet create Traccar groups/users, set tc_devices.groupid, create Traccar permission links, or reconcile resource hierarchy. Those operations must be part of the idempotent provisioning workflow and tested before any customer can use tracking.
 - It does not expose customer self-service device addition/removal.
 - The 100 MB/day vehicle SIM target remains an engineering configuration objective, not a usage quota or monitoring requirement. Family traffic remains outside it.
+
+
+---
+
+## Section 33 — Durable provisioning step ledger (2026-12-17)
+
+### A. Step-level execution foundation added
+
+Added on `trakl-phase1-domain-foundation`:
+- `TraklProvisioningStepState`
+- `TraklProvisioningStep`
+- `ProvisioningStepRepository`
+- `ProvisioningStepRepositoryTest`
+
+The step repository now provides:
+- Idempotent creation of a named step within a provisioning operation.
+- Atomic compare-and-set transition from PENDING to RUNNING; concurrent workers cannot both claim the same step.
+- Attempt counting and start timestamps.
+- Completion with a recorded Traccar-side target type/ID.
+- Separate handling for a known failure (FAILED) versus an uncertain external result (RECONCILE_REQUIRED).
+- Conditional updates so a step cannot be completed, failed or marked uncertain unless it is currently RUNNING.
+- Bounded error/result fields aligned with the existing schema.
+
+### B. Important recovery behavior
+
+If a process stops after contacting Traccar and the result is uncertain, the step must not be blindly repeated. It is marked RECONCILE_REQUIRED so the next workflow stage can inspect the actual Traccar state before deciding whether to complete or retry. This avoids creating duplicate groups/users or assigning resources twice when a network timeout occurs after the remote system may already have applied the change.
+
+The current implementation is a durable step ledger and state-transition repository. It does not yet execute provisioning handlers, automatically recover abandoned RUNNING steps, create Traccar users/groups, write permission links, or reconcile device group membership. Those are subsequent integration tasks. In particular, automatic retry of an uncertain external side effect is deliberately not implemented.
+
+### C. Validation status
+
+- Added H2/JUnit tests for idempotent step creation, exclusive start, successful completion, known failure and uncertain-result reconciliation.
+- Latest branch-head workflow run for source commit `672c56bb6cce53cac788e427ff975ca534db5919`: GitHub Actions run `50022814149`, status IN_PROGRESS at the time this section was recorded.
+- Do not mark the new step repository/tests as CI-verified until that run completes successfully.
+- Previous branch baseline remains verified by successful run `50020130624`; the new step code was added after that run.
+- No production database, deployment, customer record, Traccar account/group, permission or physical tracker was changed.
+
+### D. Next implementation stage
+
+Build the controlled workflow executor and Traccar provisioning adapters. The executor will run named steps in a defined order, persist each result, stop safely on failure/uncertain outcomes, and resume only after reconciliation. Traccar group/user creation, device group assignment and permission-link creation must each be independently idempotent and tested before any customer API is enabled.
