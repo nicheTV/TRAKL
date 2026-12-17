@@ -30,6 +30,10 @@ public final class CustomerAuthorizationService {
         boolean viewOnlyRole = context.role() == TraklRole.FLEET_OPERATOR
                 || context.role() == TraklRole.FAMILY_GUARDIAN;
 
+        if (!owner && !viewOnlyRole) {
+            throw new SecurityException("TRAKL membership role is not authorized");
+        }
+
         if (owner && !isOwnerRoleValidForCustomerType(context)) {
             throw new SecurityException("TRAKL owner role does not match customer type");
         }
