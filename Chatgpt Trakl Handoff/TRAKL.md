@@ -1305,3 +1305,21 @@ The owner has approved the Section 17 defaults with the modifications in this se
 
 No database migration, Java source, API, frontend, command allowlist, device configuration, test, production data, permission, deployment, billing or customer onboarding change has been made by recording this approval. The next step is a detailed implementation plan and test design, followed by separately controlled implementation. In particular, do not enable immobilization until device compatibility, safe stationary checks, command-path enforcement, acknowledgement handling and recovery procedures have been validated.
 
+---
+
+## 19 — Owner-approved fleet command amendment (2026-12-17)
+
+**Status: OWNER-APPROVED POLICY AMENDMENT.** This section amends Section 18's device-command policy. It does not authorize implementation or production activation.
+
+- Retail vehicle owners may use the approved shutdown/immobilization and engine-restore commands for their single registered vehicle, subject to device compatibility and the safeguards in Section 18.
+- Fleet owners may use the same two approved commands for vehicles registered to and assigned within their own fleet customer boundary. They may not target another fleet/customer's vehicles.
+- Fleet operators and family guardians remain command-denied at launch.
+- Internal support remains command-denied by default; exceptional staff access requires a separate approval and audited workflow.
+- Engine restore is an explicitly approved command capability, not an accidental side effect of shutdown permission. It must be separately represented in the command allowlist and audit trail.
+- Both command types require vehicle-specific authorization, explicit confirmation, duplicate-dispatch protection, and clear queued/sent/acknowledged/failed status. Shutdown must fail closed if a fresh, trustworthy stationary-state check is unavailable or indicates movement.
+- Restore must be targeted to the exact selected vehicle and must not be sent through group-wide or arbitrary custom-command paths. Its implementation must verify device/relay compatibility and provide a safe recovery path if acknowledgement is missing.
+- The backend, not frontend visibility, is the security boundary. Saved and custom command routes must not permit bypass of the two-command allowlist.
+- No command capability is enabled until implementation, compatibility verification, safety review and positive/negative authorization tests are complete.
+
+This amendment supersedes the Section 18 statement that engine-enable/restore was not yet approved. All other Section 18 safeguards remain in force.
+
