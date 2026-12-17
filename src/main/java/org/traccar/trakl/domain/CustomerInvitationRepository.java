@@ -99,7 +99,8 @@ public final class CustomerInvitationRepository {
             }
         } catch (SQLException error) {
             if ("23505".equals(error.getSQLState())) {
-                throw new IllegalStateException("A pending invitation already exists for this customer and email", error);
+                throw new IllegalStateException(
+                        "A pending invitation already exists for this customer and email", error);
             }
             throw new IllegalStateException("Failed to create TRAKL invitation", error);
         }
@@ -116,7 +117,8 @@ public final class CustomerInvitationRepository {
             try (var resultSet = statement.executeQuery()) {
                 if (!resultSet.next() || !"ACTIVE".equals(resultSet.getString("status"))
                         || resultSet.getObject("root_group_id") == null) {
-                    throw new SecurityException("Only active customers with a verified root group can receive invitations");
+                    throw new SecurityException(
+                            "Only active customers with a verified root group can receive invitations");
                 }
                 try (var entitlement = connection.prepareStatement("""
                         SELECT 1
@@ -157,7 +159,8 @@ public final class CustomerInvitationRepository {
         try (var statement = connection.prepareStatement("""
                 SELECT COUNT(*)
                 FROM trakl_customer_resources
-                WHERE customer_id = ? AND status = 'ACTIVE' AND id = ?
+                WHERE customer_id = ? AND status = 'ACTIVE'
+                  AND resource_type = 'DEVICE' AND id = ?
                 """)) {
             for (long resourceId : resourceIds) {
                 statement.setLong(1, customerId);
