@@ -1502,3 +1502,47 @@ The single existing encoder test proves only that the default engine-stop comman
 
 No source code, tests, protocol configuration, device record, relay configuration, customer permission, database schema or production deployment was changed during this inspection. The next work remains Phase 0 evidence gathering, followed by a review of the schema/API design before any implementation.
 
+
+
+---
+
+## 22 — Phase 0 update: first Jimi hardware identified (2026-12-17)
+
+**Owner-confirmed first intended tracker model: Jimi JM-VL103.** This is the first target model for compatibility investigation; it is not yet a certified command-capable configuration.
+
+### Additional public manufacturer-documentation findings
+
+- The Jimi VL103 LTE Vehicle Terminal user manual describes the standard 8-pin interface and identifies a relay lead for fuel-supply cut-off. The manual's command table documents `RELAY,A#`, where `A=0` restores the connection and `A=1` cuts it off, plus a `RELAY#` status query. This establishes that a documented VL103 variant has a relay-control feature; it does not establish that the owner's particular unit has the relay installed or that its firmware/protocol matches this command set.
+- A separately surfaced VL103-series command reference describes a relay command with speed judgment and a configurable low-speed threshold. This suggests some firmware/command variants may provide a device-side speed interlock. The reference is not yet authenticated against the exact firmware on the owner's unit and must not be treated as a configuration instruction.
+- The current TRAKL GT06 encoder's default branch emits `Relay,1#` and `Relay,0#`, which differs in spelling/case and argument form from the user-manual command `RELAY,A#`. The encoder also has G109 and protocol-alternative branches. Do not assume these strings are interchangeable or that the JM-VL103 will accept the current default encoder output.
+- The public manual documents a relay-status query, but the inspected TRAKL source review has not yet established whether its GT06 decoder parses the relevant VL103 relay status and correlates it to a specific queued command. A textual response or transport acknowledgement must not be treated as proof of physical relay state without protocol-level evidence.
+
+### Current JM-VL103 compatibility status
+
+| Item | Status |
+|---|---|
+| Owner-confirmed model family | JM-VL103 |
+| VL103 family recognized by TRAKL GT06 decoder | Source-confirmed |
+| Manufacturer documentation describes relay-control capability | Public manual evidence; exact unit unverified |
+| Exact hardware revision / connector variant | Unknown |
+| Firmware version | Unknown |
+| Actual protocol and TRAKL device model attribute | Unknown |
+| Alternative-command setting | Unknown |
+| Relay physically installed and wired | Unknown |
+| TRAKL default encoder syntax accepted by this firmware | Not verified |
+| Command response parsing / relay-state confirmation | Further source and device verification required |
+| Safe stationary interlock on exact unit | Not verified |
+
+### Next evidence required
+
+1. Read the label and identify the exact hardware/revision variant (standard 8-pin versus another connector variant).
+2. Retrieve firmware/version and current protocol/command settings through an approved read-only method. Do not expose device passwords or SIM identifiers in the handoff.
+3. Confirm whether the relay output is actually wired, and document the installation using a qualified installer. Do not energize or alter vehicle wiring as part of this software investigation.
+4. Trace GT06 command response parsing and relay-status attributes in TRAKL. Determine whether a response is merely a command-text result, a protocol acknowledgement, a reported relay state, or actual physical confirmation.
+5. Compare the exact firmware's documented command syntax with the current encoder output. Any required encoder change must be tested with protocol fixtures first and approved before production deployment.
+6. If the device supports speed-judged relay control, determine whether TRAKL can use that exact command safely and whether its threshold and execution semantics are documented for the installed firmware. Do not substitute it for server-side stationary-state validation.
+7. Do not send stop/restore commands to a live customer vehicle during this phase. Use a bench setup or controlled stationary test vehicle only after the protocol and installation are identified.
+
+### Scope and change record
+
+This update records the owner's model identification and public documentation findings only. No source code, tests, tracker configuration, customer data, permissions, schema or production deployment was changed.
