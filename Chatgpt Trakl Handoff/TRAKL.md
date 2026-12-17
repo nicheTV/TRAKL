@@ -2308,3 +2308,43 @@ Reviewed the Traccar 6.18.1 APIs used for groups, users, devices and permissions
 ### D. Next implementation slice
 
 Implement the internal customer root-group adapter first, including deterministic ownership markers, duplicate detection, safe registration into `trakl_customers.root_group_id`, and reconciliation tests. Then add user invitation/activation and permission linking. Device group assignment must be integrated with the existing customer-resource assignment rules and verified against group inheritance before enabling customer tracking routes.
+
+
+---
+
+## Section 35 — Customer root-group provisioning adapter (2026-12-17)
+
+### A. Internal adapter added
+
+Added on `trakl-phase1-domain-foundation`:
+- `CustomerRootGroupRepository`
+- `CustomerRootGroupService`
+
+The service is an internal provisioning component; it is not exposed as a customer API.
+
+Behavior:
+- Uses Traccar's `Storage` abstraction to create and inspect `Group` records.
+- Creates each customer root group with `groupId = 0`.
+- Adds a deterministic `traklCustomerId` custom attribute to identify ownership. Group names are display labels, not ownership proof.
+- On retry, searches for the exact customer marker and reuses only one matching root-level group.
+- If the database already records a root group, verifies that the referenced Traccar group exists and carries the correct customer marker and root hierarchy.
+- Rejects duplicate markers, wrong hierarchy, missing registered groups and conflicting ownership rather than adopting or silently repairing them.
+- Registers the Traccar group ID in `trakl_customers.traccar_root_group_id`.
+
+### B. Cross-system retry protection
+
+The repository locks the customer row with `SELECT ... FOR UPDATE` while the Traccar group is inspected/created and the resulting ID is registered. This serializes root-group provisioning for the same customer across application instances. If Traccar creates the group but the database registration fails, the deterministic marker allows a later attempt to locate and reconcile that same group instead of creating another.
+
+The Traccar storage write and TRAKL database update still do not share one distributed transaction. The marker-and-reconcile behavior is the recovery mechanism; it is not described as atomic across both systems.
+
+### C. Validation status and limits
+
+- Source files were committed as `abeea973eaaa3a72b0e209ec6465bcb843089d79` and `15e955da62af526b36fd6660ff3cd77da7f97ff1`.
+- The first commit's workflow was cancelled when the next commit was pushed. Workflow run `50024297902` for the latest service commit was queued at the time this section was written. Do not treat this adapter as build- or test-verified until CI completes successfully.
+- Dedicated tests for first creation, idempotent retry, registered-group reconciliation, duplicate-marker rejection and database registration remain to be added.
+- The adapter has not been wired into an API or live provisioning endpoint.
+- No production database, deployment, Traccar group, user, permission, device or customer record was changed.
+
+### D. Next work
+
+Complete tests and CI validation for the root-group adapter. Then integrate it with the durable provisioning step executor so the operation's RUNNING/COMPLETED/RECONCILE_REQUIRED states accurately track the external Traccar write and database registration. Only after that should customer-user invitation/activation and permission-link adapters be implemented.
