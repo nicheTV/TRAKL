@@ -70,6 +70,16 @@ public final class ProvisioningStepRepository {
                 """, stepId);
     }
 
+    public boolean startReconciliation(long stepId) {
+        return update("""
+                UPDATE trakl_provisioning_steps
+                SET state = 'RUNNING', attempt_count = attempt_count + 1,
+                    started_at = CURRENT_TIMESTAMP, completed_at = NULL,
+                    error_code = NULL, error_message = NULL
+                WHERE id = ? AND state = 'RECONCILE_REQUIRED'
+                """, stepId);
+    }
+
     public boolean complete(long stepId, String targetType, String targetId) {
         if (targetType != null && targetType.length() > 32
                 || targetId != null && targetId.length() > 128) {
