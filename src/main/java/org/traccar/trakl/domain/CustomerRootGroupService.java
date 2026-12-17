@@ -1,16 +1,14 @@
 package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
-
+import java.util.ArrayList;
+import java.util.List;
 import org.traccar.model.Group;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public final class CustomerRootGroupService {
 
