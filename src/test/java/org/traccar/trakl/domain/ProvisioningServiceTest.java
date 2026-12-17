@@ -62,6 +62,14 @@ public class ProvisioningServiceTest {
     }
 
     @Test
+    public void sameIdempotencyKeyCanBeUsedByDifferentCustomers() {
+        var first = provisioningService.begin(10L, 7, "CREATE_RETAIL", "request-key-0005", "{\\"vehicle\\":1}");
+        var second = provisioningService.begin(11L, 8, "CREATE_RETAIL", "request-key-0005", "{\\"vehicle\\":1}");
+
+        org.junit.jupiter.api.Assertions.assertNotEquals(first.id(), second.id());
+    }
+
+    @Test
     public void stateTransitionsAreValidatedAndPersisted() {
         var operation = provisioningService.begin(
                 10L, 7, "CREATE_RETAIL", "request-key-0003", "{\"vehicle\":1}");
