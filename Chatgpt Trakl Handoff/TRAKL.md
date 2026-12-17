@@ -2013,3 +2013,58 @@ This distinction does not change the approved family role/security model, guardi
 The owner has confirmed this distinction and reaffirmed that Phase 1 may proceed under the Section 27B implementation authorization. Phase 1 work may now begin in a controlled non-production development context. Production schema/data changes, production deployment, live customer/access/billing changes, physical vehicle commands and separately deferred feature enablement remain subject to the release gates already documented.
 
 No production system was changed by this documentation update.
+
+
+---
+
+## Section 29 — Phase 1 baseline inspection (2026-12-17)
+
+Read-only inspection of the current trakl-production codebase, carried into the isolated Phase 1 working branch. No production database was accessed or changed.
+
+### A. Repository and build conventions
+- Backend is Java 21, built with Gradle; current source declares Traccar 6.18.1.
+- Liquibase changelog master is schema/changelog-master.xml; the current final include is changelog-6.18.0.xml.
+- Main.run installs MainModule, DatabaseModule and WebModule through Guice.
+- DatabaseModule provides the JDBC DataSource and runs Liquibase during application startup when a changelog is configured.
+- The startup path calls liquibase.clearCheckSums() immediately before liquibase.update(). This is a material migration-operational behavior and must be considered in release controls; do not casually alter historical changelogs or rely on startup as a safe production migration mechanism.
+- Build includes H2, PostgreSQL, MySQL, MariaDB and SQL Server JDBC drivers. This confirms driver dependencies only, not verified migration portability.
+- Existing tests use JUnit 5 and H2 for focused storage tests. A real PostgreSQL integration test remains required for TRAKL migration constraints and transaction behavior.
+
+### B. Confirmed Traccar identity/resource key types
+- tc_users.id is INT; tc_devices.id is INT; tc_groups.id is INT.
+- tc_devices.groupid is INT and references tc_groups.id.
+- tc_groups.groupid is INT and represents the parent group relationship.
+- tc_user_device and tc_user_group store userid and resource IDs as INT.
+- Java User, Device and Group models use Traccar storage names tc_users, tc_devices and tc_groups.
+- User.getManager() derives manager status from non-zero userLimit; this is not a TRAKL role.
+- Device and Group inherit groupId from GroupedModel; Traccar group hierarchy supports inheritance/descendant access and must not be used as the TRAKL tenant boundary by itself.
+
+Schema consequence: TRAKL-owned primary keys may use BIGINT, but every direct FK to existing Traccar user/device/group IDs must match their actual INT type. Do not model those foreign keys as BIGINT and rely on implicit database casts.
+
+### C. Persistence integration consequence
+- Traccar DatabaseStorage maps Java model properties to database columns using reflection and uses generated-key JDBC inserts.
+- TRAKL domain records should not be added as generic Traccar BaseModel/StorageName resources unless a concrete reason is established. Initial domain persistence should use explicit, parameterized JDBC repositories and explicit transaction boundaries.
+- DatabaseModule already provides a DataSource; the Phase 1 service/repository wiring should reuse that datasource rather than opening a second pool.
+- The domain layer should be isolated from generic Traccar CRUD and permission behavior.
+
+### D. Initial schema design decisions
+1. TRAKL-owned entity IDs use BIGINT; direct references to tc_users, tc_devices and tc_groups use INT.
+2. Membership has a unique traccar_user_id and exactly one customer; Traccar manager/admin flags are not used to encode TRAKL roles.
+3. Resource registry uses explicit typed references for devices and groups (rather than an unvalidated polymorphic ID), with database constraints preventing a row from representing both or neither.
+4. Resource ownership/assignment history is retained; one current customer assignment per device/group is enforced with PostgreSQL partial unique indexes.
+5. Membership-resource grants retain grant/revoke history and enforce same-customer consistency through composite foreign keys.
+6. Asset ownership remains separate from service/resource assignment.
+7. Customer entitlements remain separate from Traccar expiration and hardware ownership.
+8. Provisioning idempotency and step history are durable.
+9. Command operations and security audit are separate durable records; queue/sent is not treated as physical execution.
+10. Usage-by-SIM schema is deferred until the actual provider measurement source and reporting semantics are known. Vehicle SIM economics and family device/app connectivity remain separate as Sections 27–28 specify.
+
+### E. Migration safety
+- Add new TRAKL changesets after the existing 6.18.0 include; do not rewrite historical changesets.
+- Production startup currently runs Liquibase automatically when configured. The new changeset must first be tested against a disposable PostgreSQL database using the same schema baseline, followed by a migration rehearsal from a representative current schema.
+- Do not point a development build at production Neon. No production migration/deployment is authorized by this baseline work.
+
+### F. Working branch
+- Phase 1 work branch created: trakl-phase1-domain-foundation.
+- Branch base: the then-current trakl-production head containing Sections 27–28 and the owner-approved Phase 1 go-ahead.
+- All implementation changes in this phase are isolated to the working branch until reviewed and separately released.
