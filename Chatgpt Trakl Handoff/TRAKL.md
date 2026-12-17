@@ -788,3 +788,117 @@ Template/provisioning requirements:
 - Family child phone/tracker: device record assigned to the household; no elevated login required for the tracking relationship.
 
 These are design decisions/directions, not implemented roles, templates, schema or provisioning code. Continue source/design review and obtain approval before schema, production access-control, customer-data, billing or deployment changes.
+
+---
+
+## 15 — Customer architecture, authorization model and provisioning design checkpoint (2026-12-16)
+
+This section records the next design checkpoint following the read-only continuation audit. It is an architecture proposal, not an implementation approval.
+
+### Additional source-review findings
+
+Frontend:
+- `src/common/util/permissions.js` defines `useManager()` as administrator OR non-zero `userLimit`. This is a Traccar platform concept, not a TRAKL business role.
+- `UsersPage.jsx` uses manager status for login-as-user and connection actions. `UserPage.jsx` exposes manager-dependent controls; deviceLimit and userLimit editing are administrator-only in the inspected UI.
+- `DevicesPage.jsx` and `DevicePage.jsx` use manager status for certain user/connection controls.
+- The frontend's visibility checks do not replace backend authorization. A TRAKL business role must be translated into narrowly enforced backend capabilities; do not make a person a Traccar manager merely to reveal a UI action.
+
+Advertising:
+- `index.html` loads `/trakl-ads.js` before the application module.
+- `public/trakl-ads.js` immediately injects an external Social Bar script, including on login, then separately schedules native banner injection.
+- The legacy `pro` check only suppresses the native banner after a session response; it does not prevent the immediate Social Bar injection. A local-storage pause control is also present.
+- The approved ad-free launch therefore requires removing/disabling the page-level ad loader and auditing all remaining injection paths/network requests. Hiding a banner or retaining the old Pro check is insufficient. No ad code was changed.
+
+Backend endpoint review:
+- Calendar, driver, geofence, maintenance and order resources use Traccar generic object-resource classes whose list/single-object/edit paths apply permission checks. Their effective access still needs customer-isolation tests.
+- Notification sending to other users calls `checkManager`; do not give ordinary family guardians or fleet users manager status to obtain notification administration.
+- Reviewed report and export entry points apply report restrictions and pass the requesting user ID to providers. Previously reviewed providers use accessible-device permission filtering. Runtime cross-customer export tests remain outstanding.
+- Event lookup checks permission to the event's device. Video playlist and segment requests check device permission.
+- Command sending checks device access and logs dispatch. The saved-command branch and custom-command branch do not apply `limitCommands` identically; settle policy and test before treating this restriction as comprehensive.
+- ShareResource creates temporary read-only share users with device/group permission links. Group shares inherit access to descendants. Create/revoke audit logging was not found in the inspected methods. Recommend customer-facing share links remain disabled/deferred at launch until explicit scope, expiry and audit policy is implemented.
+- This is a source review only. It does not prove live settings or runtime tenant isolation.
+
+### Customer and resource architecture — proposed
+
+Preserve Traccar's existing users, groups, devices and permission links as the tracking/resource engine. Add a minimal TRAKL business layer that records customer identity, memberships, explicit resource assignments, asset ownership, service entitlement and reusable templates.
+
+Conceptual entities:
+1. `trakl_customers`: stable customer ID, customer type (retail/commercial/family), display/legal identity, lifecycle status and timestamps.
+2. `trakl_memberships`: customer ID, Traccar user ID, TRAKL business role, membership status and lifecycle timestamps. A user can have multiple customer memberships only if the product explicitly permits it.
+3. `trakl_resource_assignments`: membership (or user) ID, resource type, Traccar resource ID, assignment scope/status and timestamps. Define whether a customer-level group assignment or individual device assignment is appropriate for each role; do not silently widen scope.
+4. `trakl_asset_ownership`: customer/owner identity, Traccar device ID, ownership status, acquisition/transfer dates and evidence/reference metadata. This records legal hardware ownership, not tracking permission.
+5. `trakl_entitlements`: customer ID, service/product type, entitlement state, effective start/end, renewal/suspension history and audit metadata. It must not be reduced to Traccar user/device expiration fields.
+6. `trakl_templates`: template type, version, configuration, activation status and timestamps. Initial templates: Retail, Commercial Fleet and Family Household. Templates are definitions, never dummy customer/user/device rows.
+7. `trakl_provisioning_operations` (operational/idempotency record): idempotency key, operation/template/customer reference, status, result metadata, failure/recovery state and audit timestamps. Assess whether this should be a permanent table or an existing job/audit facility can safely provide the same guarantees before implementation.
+
+Use foreign keys to TRAKL customer/membership records and stable Traccar numeric IDs where appropriate. Avoid duplicating Traccar user/device/group core attributes. Define uniqueness constraints, deletion behavior, indexes, retention and migration rollback before writing the migration. Customer and membership records should generally be deactivated/soft-retired rather than hard-deleted when financial, ownership or audit history depends on them.
+
+### Customer isolation and Traccar group rules
+
+- Every actual customer gets a distinct customer-specific Traccar group/security boundary.
+- Retail, Commercial and Family category/template names are organizational classifications only. Never grant a normal customer permission to a shared category parent.
+- Traccar group permission inheritance includes descendant groups/devices. A permission to a customer-specific root group may intentionally expose that customer's descendants; it must never expose another customer's resources.
+- Commercial subgroups may exist beneath the company's own root group. Only the company's authorized memberships may receive that root permission.
+- For roles requiring narrower access, use explicit resource assignments rather than broad group permission.
+- Group/device assignment is access/organization metadata, not proof of legal ownership.
+
+### Initial role/capability direction
+
+- TRAKL platform administrator: global administration; tightly controlled.
+- Internal support/operator: non-admin identity, explicit least-privilege and time/scoped access, auditable; no manager or impersonation by default.
+- Retail customer: standard Traccar user scoped to that customer's resources; no user management.
+- Commercial owner/admin: TRAKL business role. No broad Traccar manager privileges by default. Staff invitations/user creation remain TRAKL-controlled initially; future self-service invitations must be narrowly scoped and audited.
+- Fleet dispatcher/operator: standard user with explicitly assigned fleet resources and role-specific operational restrictions.
+- Family parent/guardian: ordinary authenticated user, never manager merely by being an adult; household membership plus explicit child-device/resource assignments. Initial invitation and revocation handled by TRAKL-controlled provisioning.
+- Child phone/tracker: device record associated with household; no elevated child login required for tracking.
+
+The capability matrix must separately define viewing devices/positions, reports/exports, commands, device configuration, geofence/notification management, user invitations, resource assignment, billing/account history and sharing. UI capabilities must be backed by server-side checks.
+
+### Provisioning workflow requirements
+
+One controlled backend provisioning service should select a versioned template, validate actual customer data, preview intended resources and permissions, require explicit confirmation, then create/reconcile customer, customer-specific group, authenticated users, memberships, resource links, ownership and initial entitlement records.
+
+Required properties:
+- Idempotency: retrying the same operation does not duplicate customers, users, groups, memberships or permission links.
+- Dry-run/preview and validation before writes.
+- Explicit confirmation for provisioning.
+- Per-step result and audit trail.
+- Recoverable failure handling; do not report success until all expected links and invariants are verified.
+- Safe add/remove user and device operations without rebuilding the customer or mutating unrelated access.
+- Permission reconciliation to detect unexpected, missing or cross-customer links.
+- No seeded fake customers or placeholder production users/devices.
+
+### Security acceptance tests required before customer onboarding
+
+At minimum, test backend APIs directly:
+- Customer A cannot enumerate, read, modify or delete Customer B's users, groups, devices, positions, events, reports, exports, geofences, maintenance records or other related resources.
+- A customer cannot grant itself access to another customer's resource or create manager/admin privileges.
+- A family guardian cannot access an unassigned child device or another household's device.
+- A fleet operator cannot access an unassigned vehicle; a fleet business role cannot acquire global user-management/impersonation authority.
+- Revoked membership/resource assignment immediately stops subsequent API access and token/session behavior is understood.
+- Parent-group permissions never cross customer boundaries, including descendant inheritance.
+- Saved and custom command restrictions are consistent with the approved role policy.
+- Sharing is unavailable unless its separate scope, expiry, revocation and audit tests pass.
+- Expired/suspended entitlement follows the approved tracking-versus-account-history policy without deleting ownership or billing history.
+- Provisioning retries are idempotent and partial failures can be reconciled safely.
+- Positive tests prove each legitimate customer can access only its intended resources.
+
+No dedicated focused API permission test suite was identified in the earlier source-tree review; tests must be added/located and run before implementation is considered safe.
+
+### Recommended implementation sequence
+
+1. Close remaining authorization edge cases and settle command, share, support-access and post-expiry history policy.
+2. Finalize exact entity relationships, uniqueness constraints, foreign keys, deletion/retention rules and indexes.
+3. Review Traccar storage conventions and Liquibase migration/rollback approach.
+4. Implement backend customer/membership/resource-assignment services and deny-by-default authorization integration.
+5. Add negative and positive tenant-isolation tests; run them against a controlled test database.
+6. Implement idempotent provisioning and reconciliation.
+7. Build customer onboarding and management UI using backend capability responses.
+8. Implement entitlement/renewal enforcement as a separate lifecycle feature.
+9. Complete the approved ad-free launch cleanup and verify no ad scripts or requests remain.
+
+### Approval boundary and status
+
+This is a proposed design checkpoint only. No database migration, schema change, production data change, permission modification, customer provisioning, billing change, source-code change, advertising change or deployment was made as part of this audit/design step. Obtain explicit owner approval of the detailed schema and authorization policy before implementing them.
+
+Family location/tracking tuning remains paused; camera work remains deferred; iOS push delivery remains bypassed/deferred pending Apple Developer access. This customer architecture work does not authorize changes to those paused workstreams.
