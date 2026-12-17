@@ -716,3 +716,27 @@ Findings and remaining cautions:
 - Command authorization: **PARTIALLY REVIEWED**; saved-command limitCommands behavior requires a deliberate policy decision and focused tests.
 - Public share links: **SOURCE-REVIEWED**; group inheritance and auditability need explicit product policy.
 - No automated permission tests were run or added. No production settings, data, access rules, ad scripts or deployments were changed.
+### Entitlement-related platform expiry behavior — 2026-12-16
+
+Further source inspection traced expiration behavior through LoginService, Disableable, DeviceLookupService, ConnectionManager, TaskExpirations and report providers.
+
+- User expiration is enforced through Disableable.checkDisabled(), which rejects disabled or expired users. LoginService calls this when authenticating/resolving a user session. AsyncSocketServlet also caps the WebSocket lifetime at the earlier of the access-token expiration and the user's expirationTime.
+- Device expiration is independently enforced through DeviceLookupService and ConnectionManager.checkDeviceSession(), which call Device.checkDisabled(). An expired/disabled hardware device is rejected during device lookup and checked again for an existing connection session.
+- TaskExpirations runs hourly and sends configured user/device expiry notification emails at the expiration moment or reminder offset. It does not create a billing record, payment state, grace period, renewal event, or customer lifecycle record.
+- The platform's expirationTime fields are therefore meaningful enforcement controls, but they are not a complete TRAKL entitlement system. User expiry blocks the user account's authentication path; Device expiry blocks the tracker connection path. They do not represent legal hardware ownership, subscription history, partial payments, service reinstatement, grace-period policy or audit-ready commercial transactions.
+- Do not set both user and device expiry blindly during onboarding/renewal. The intended behavior must be designed: for example, a customer may own hardware while the service entitlement expires, and an authorized user may need access to account/billing history after tracking service suspension. The correct control may require a TRAKL entitlement layer rather than overloading both Traccar expiry fields.
+
+### Report-provider isolation review completed
+
+- Combined, trips, events, geofence and device report providers were inspected. The providers use DeviceUtil.getAccessibleDevices() or equivalent user-scoped device permission queries before retrieving report data.
+- ReportUtils.getObject() resolves related objects such as geofences and maintenance records through a user-scoped Permission condition.
+- This confirms source-level tenant filtering for the reviewed report-provider paths. Runtime cross-customer export tests remain outstanding.
+
+### Additional product/security policy items to resolve in design
+
+1. Define whether customer-facing share links are allowed at launch. They are a separate temporary-user/token access path, and group shares inherit to descendants. If retained, restrict shareable scope, require explicit expiry policy, and add auditable create/revoke events.
+2. Resolve the saved-command authorization question: limitCommands is not checked in the existing saved-command branch of CommandResource.send(). Establish the intended rule for all command types and add tests before assigning no-command roles.
+3. Decide whether expired customers may retain read-only access to historical reports, invoices and account information. Current Traccar expiry controls are account/device connection gates, not a complete commercial service-state policy.
+4. Confirm live server registration and device-sharing settings from the deployed server record before onboarding. Source defaults or old scripts are not evidence of live values.
+
+**No tests were run, and no production or application changes were made during this additional source review.**
