@@ -57,7 +57,6 @@ public class CustomerAuthorizationServiceTest {
                     INSERT INTO trakl_customer_resources (id, customer_id, resource_type, status) VALUES
                     (1001, 1, 'DEVICE', 'ACTIVE'),
                     (2001, 2, 'DEVICE', 'ACTIVE'),
-                    (2001, 2, 'DEVICE', 'ACTIVE'),
                     (2002, 2, 'GROUP', 'ACTIVE'),
                     (3001, 3, 'DEVICE', 'ACTIVE')
                     """);
