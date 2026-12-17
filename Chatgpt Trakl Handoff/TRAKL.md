@@ -587,3 +587,99 @@ The historic master-group/onboarding scripts are proposals, not evidence of exec
 - **Launch decision:** ad-free product; no Pro tier solely for ad removal.
 - **No changes made:** no production DB/schema, customer records, permissions, billing, app source, camera, or deployment changes in this workstream.
 - **Do not resume from stale Family FCM checklist as the immediate priority.** The current backend customer/security audit takes precedence; Family runtime work resumes only after the owner can retest and explicitly returns to it.
+---
+
+## 13 — Read-only customer and authorization audit checkpoint (2026-12-16)
+
+**Audit scope:** backend authorization/resource paths, group inheritance SQL, user/device models, frontend management surfaces, ad injection path, and historical onboarding examples. This was source inspection only; no code, runtime, database or production state was changed.
+
+### Backend authorization behavior confirmed
+
+Source reviewed on trakl-production:
+- src/main/java/org/traccar/api/security/PermissionsService.java
+- src/main/java/org/traccar/api/resource/UserResource.java
+- src/main/java/org/traccar/api/resource/DeviceResource.java
+- src/main/java/org/traccar/api/resource/GroupResource.java
+- src/main/java/org/traccar/api/resource/PermissionsResource.java
+- src/main/java/org/traccar/api/resource/SessionResource.java
+- src/main/java/org/traccar/api/BaseObjectResource.java
+- src/main/java/org/traccar/api/SimpleObjectResource.java
+- src/main/java/org/traccar/api/ExtendedObjectResource.java
+- src/main/java/org/traccar/model/User.java
+- src/main/java/org/traccar/model/Device.java
+- src/main/java/org/traccar/model/Group.java
+- src/main/java/org/traccar/model/GroupedModel.java
+- src/main/java/org/traccar/model/Permission.java
+- src/main/java/org/traccar/storage/query/Condition.java
+- src/main/java/org/traccar/storage/DatabaseStorage.java
+- src/main/java/org/traccar/storage/Storage.java
+
+Findings:
+- Administrator is a global bypass in the core permission checks. Do not use administrator accounts as ordinary customer or support identities.
+- A user is considered a manager when userLimit is non-zero. A positive userLimit caps managed-user creation; a negative non-zero value is effectively uncapped in the reviewed creation path. Manager is a Traccar capability, not a TRAKL business role.
+- Manager-created users receive an explicit User-to-ManagedUser permission link. Manager access to another user is checked against that relationship. The session endpoint also uses this check for login-as-user; the frontend exposes that action to managers and the backend logs the login event. Manager status therefore carries account-management and impersonation capability and must not be assigned casually to support staff.
+- Sensitive user fields including administrator, temporary, deviceLimit, userLimit and login are administrator-restricted in checkUserUpdate. Other managed-user restriction fields have separate manager checks. Managers cannot simply promote their managed users to administrators or managers through the ordinary update path.
+- UserResource creation has two distinct paths: manager-created managed users, or public/self-registration when server registration is enabled. The current live registration setting has not been verified. Verify it before customer onboarding; do not infer it from historical scripts.
+- DeviceResource and the generic object resources apply server-side permission conditions. Device lookup/listing is permission-filtered; a frontend-hidden item is not the security boundary.
+- PermissionsResource allows administrators to read raw permission links. Link/unlink operations also support non-admin actors when they can access both endpoint objects and are not blocked by read-only restrictions. Link/unlink operations are action-logged and permission caches are invalidated. This is generic object-sharing behavior, not a TRAKL role policy.
+- GroupResource is a thin SimpleObjectResource over the generic base CRUD implementation. Group creation, updates and deletion use the shared permission checks and audit logging; there is no separate TRAKL customer/fleet policy in this resource.
+
+### Group inheritance — security-critical confirmed behavior
+
+- Group and device are GroupedModel types. Condition.Permission includes group expansion when either side of the permission relationship is a GroupedModel, unless the caller explicitly requests excludeGroups().
+- DatabaseStorage builds the inherited permission query from a group, its direct child groups and its grandchild groups. Storage.MAX_GROUP_DEPTH is 3, and BaseObjectResource rejects group trees deeper than that.
+- A user granted access to a parent group can therefore inherit access to descendant groups and devices assigned within that descendant hierarchy. This is intentional Traccar behavior, not a speculative risk.
+- Some API list operations deliberately use excludeGroups() when showing direct links; do not confuse those direct-link screens with the effective inherited access set.
+- Design consequence: never grant an ordinary customer a shared Retail, Commercial or Family category parent. Use a customer-specific group boundary. A broad parent permission can expose multiple customers beneath it. Internal staff access must be deliberately scoped and audited.
+- A workable maximum-depth pattern may be business-line category → customer group → optional customer sub-group, with devices assigned at the customer or sub-group level. A customer should receive permission only to its own customer group, not the business-line parent. Validate the final structure against every API query before implementation.
+
+### Existing model limits — ownership and entitlement are not complete
+
+- User has expiry, disabled, deviceLimit, userLimit and operational restriction fields. Device independently has expiry and disabled fields and belongs to a group through groupId.
+- The reviewed User and Device models do not provide a complete TRAKL customer/company/family entity, legal hardware ownership record, paid-service ledger, renewal history, grace-period state, or auditable subscription lifecycle.
+- User expiration and Device expiration are separate platform fields. Neither should be assumed to implement the commercial prepaid service lifecycle without tracing the actual enforcement behavior and renewal workflow.
+- Device group membership is organizational/access metadata, not proof of legal ownership of the physical tracker or vehicle.
+- Preserve the distinction between customer/account, person/login, resource access, physical asset ownership and service entitlement in the target design.
+
+### Frontend management and advertising audit
+
+Frontend repository inspected: nicheTV/TRAKL-web, branch trakl-production.
+
+Management UI findings:
+- Existing generic screens include UsersPage/UserPage, GroupsPage/GroupPage, DevicesPage/DevicePage and user/group/device connection pages.
+- The user editor exposes platform fields such as expirationTime, deviceLimit, userLimit, disabled and restriction flags. Group and device pages expose group assignment and standard connection management.
+- These are generic Traccar administration screens. No complete TRAKL customer onboarding, fleet-company record, guardian relationship, hardware ownership or prepaid entitlement workflow was identified in the inspected screens.
+- Frontend permission hooks determine which controls are shown, but server-side PermissionsService/resource checks remain authoritative.
+
+Advertising findings:
+- index.html loads /trakl-ads.js as a page-level script before the React application entry point.
+- public/trakl-ads.js injects the Social Bar external script immediately, before any Pro check. Its own comment says it appears on login and dashboard pages.
+- The script separately checks /api/session and only uses the Pro flag to suppress the native banner. A missing expirationTime is treated as an active subscription for that check. This does not suppress the Social Bar.
+- The native banner and its external script are injected later by timers when the user is not considered Pro and is not on the login page. The banner includes an external pause-ad link and browser localStorage state.
+- Therefore the historic Pro logic does not provide an ad-free experience. The approved ad-free launch requires removal/disablement of the page-level ad loading path and verification that no other ad injection or external ad requests remain. No ad code was changed in this audit.
+
+### Historical onboarding examples — DO NOT EXECUTE
+
+The continuation transcript contains proposed browser-console scripts that create global business-line groups, a sample fleet group and a sample Android device; modify global server settings including registration; and provide a reusable retail onboarding script.
+
+Risks identified:
+- The business-line parent-group design would be unsafe if customer permissions were granted at that broad parent level because group access inherits to descendant groups/devices.
+- The scripts mix platform setup, global server configuration, sample-device creation, customer creation, device creation and permission linking in one operation.
+- The reusable example includes hardcoded sample identity/credential/device values and a Pro attribute, and assumes a fixed 97-day expiry/grace rule. These are historical examples, not approved current customer data or commercial policy.
+- The examples do not provide safe idempotency, reliable duplicate detection, transactional rollback, a dry-run plan, or a reconciliation report. One helper does not consistently check HTTP success before continuing.
+- The test device identifier used in the example remains unverified as a live device.
+- Do not run, copy, or adapt these scripts. Build a reviewed, idempotent onboarding workflow only after the permission matrix and lifecycle design are approved.
+
+### Test coverage and verification limits
+
+- The recursive source tree review did not identify dedicated API/resource authorization tests under src/test/java/org/traccar/api, nor focused PermissionsService/UserResource/GroupResource/DeviceResource permission tests. The visible test suite is heavily oriented toward protocol decoders, handlers and supporting utilities.
+- No automated tests or builds were run as part of this read-only checkpoint. This is a source audit, not a proof of runtime authorization correctness.
+- Live database contents/schema, live registration state, current customer/device assignments, effective production permission rows, and production runtime behavior remain unverified.
+
+### Next audit tasks
+
+1. Complete a focused review of remaining API endpoints that expose users, devices, positions, reports, commands, exports and media, identifying where tenant isolation depends on shared permission helpers versus custom endpoint logic.
+2. Review frontend permission hooks and all ad-related references/entry points, then prepare a complete ad-free implementation change list without modifying code yet.
+3. Prepare the first TRAKL role/resource permission matrix and onboarding lifecycle proposal. Keep customer group permissions isolated; distinguish fleet owner/admin, limited operator, retail owner, Family owner/guardian and internal staff capabilities.
+4. Define negative authorization test cases before implementation: customer A cannot enumerate/read/export/control customer B resources; a category parent grant is never accidentally assigned to customers; users cannot elevate their own limits/roles; and expired/suspended service cannot silently be treated as active entitlement.
+5. Present the design and implementation sequence for owner approval before any schema, access-control, customer-data, billing, ad-loading or deployment changes.
