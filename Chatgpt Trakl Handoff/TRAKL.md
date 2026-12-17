@@ -2168,3 +2168,28 @@ The service is not yet wired into API request filters/resources, so existing Tra
 
 ### D. 100 MB/day operational interpretation refinement
 The owner clarified that normal vehicle tracker traffic should be engineered to remain comfortably below the SIM-plan economic target, but routine per-device 100 MB/day monitoring is not a launch requirement. The architecture should achieve the target through sensible protocol/configuration/reporting choices rather than adding a complicated monitoring or enforcement subsystem. No customer-facing quota, warning, throttle, suspension, disconnection or tracking-quality compromise. Family tracking remains entirely outside this vehicle-SIM target as specified in Section 28.
+
+
+### E. Idempotent provisioning-operation foundation
+Added:
+- TraklProvisioningState
+- TraklProvisioningOperation
+- ProvisioningOperationRepository
+- ProvisioningService
+- ProvisioningServiceTest
+
+Initial behavior:
+- Begins a durable PENDING operation with request payload and SHA-256 request hash.
+- Idempotency keys are hashed and scoped by customer, or by actor for customer-less operations; the same scoped key and same request returns the original operation.
+- Reusing a scoped key for a different operation/request is rejected.
+- State transitions are allowlisted and persisted with compare-and-set semantics (expected prior state in the UPDATE), preventing two workers from both successfully claiming the same PENDING operation.
+- Supported initial transitions: PENDING to RUNNING/CANCELLED; RUNNING to RECONCILE_REQUIRED/COMPLETED/FAILED; RECONCILE_REQUIRED to RUNNING/FAILED/CANCELLED. Terminal states cannot restart.
+- Request/result payloads are size-limited to the current schema column capacity.
+
+This is an operation-ledger foundation only. It does not yet create Traccar users/groups/devices or execute provisioning side effects. Step-level operation execution, recovery/reconciliation workers, transactionally safe retail/fleet resource assignment and Traccar permission reconciliation remain to be implemented.
+
+### F. Latest CI status
+- The clean PostgreSQL 16 migration test passed in workflow run 50017191767.
+- The customer authorization code passed Gradle build, tests and Checkstyle in workflow run 50017902711 (source commit ecba3fda71ee7a0ff1db27eb37c0ea5a6669cdb8).
+- Provisioning classes and tests were added afterward. The initial provisioning CI run identified two Checkstyle-only issues (import grouping and a fully qualified Connection type); both were corrected.
+- The latest branch-head workflow run after those corrections must complete successfully before the combined authorization/provisioning source state is marked validated. Do not infer success from earlier commit runs.
