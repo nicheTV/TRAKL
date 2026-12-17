@@ -10,6 +10,7 @@ import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ProvisioningStepRepositoryTest {
@@ -110,7 +111,7 @@ public class ProvisioningStepRepositoryTest {
         var restarted = repository.findStep(operationId, "CREATE_ROOT_GROUP").orElseThrow();
         assertEquals(TraklProvisioningStepState.RUNNING, restarted.state());
         assertEquals(2, restarted.attemptCount());
-        assertEquals(null, restarted.errorCode());
+        assertNull(restarted.errorCode());
     }
 
     @Test
