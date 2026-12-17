@@ -98,6 +98,22 @@ public class ProvisioningStepRepositoryTest {
     }
 
     @Test
+    public void reconciliationRequiresExplicitRestart() {
+        var step = repository.ensureStep(operationId, "CREATE_ROOT_GROUP");
+
+        assertTrue(repository.start(step.id()));
+        assertTrue(repository.requireReconciliation(step.id(), "REMOTE_RESULT_UNKNOWN", "Remote outcome is unknown"));
+        assertFalse(repository.start(step.id()));
+        assertTrue(repository.startReconciliation(step.id()));
+        assertFalse(repository.startReconciliation(step.id()));
+
+        var restarted = repository.findStep(operationId, "CREATE_ROOT_GROUP").orElseThrow();
+        assertEquals(TraklProvisioningStepState.RUNNING, restarted.state());
+        assertEquals(2, restarted.attemptCount());
+        assertEquals(null, restarted.errorCode());
+    }
+
+    @Test
     public void knownFailureIsPersistedSeparatelyFromUncertainOutcome() {
         var step = repository.ensureStep(operationId, "CREATE_ROOT_GROUP");
 
