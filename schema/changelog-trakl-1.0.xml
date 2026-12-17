@@ -1,0 +1,422 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd"
+  logicalFilePath="changelog-trakl-1.0">
+
+  <changeSet author="trakl" id="trakl-1.0-domain-foundation">
+    <createTable tableName="trakl_customers">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_type" type="VARCHAR(16)">
+        <constraints nullable="false" />
+      </column>
+      <column name="status" type="VARCHAR(24)">
+        <constraints nullable="false" />
+      </column>
+      <column name="external_ref" type="VARCHAR(64)">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="root_group_id" type="INT" />
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+
+    <addForeignKeyConstraint baseTableName="trakl_customers" baseColumnNames="root_group_id"
+      constraintName="fk_trakl_customers_root_group" referencedTableName="tc_groups"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+
+    <createTable tableName="trakl_memberships">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="traccar_user_id" type="INT">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="role" type="VARCHAR(32)">
+        <constraints nullable="false" />
+      </column>
+      <column name="status" type="VARCHAR(24)">
+        <constraints nullable="false" />
+      </column>
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="revoked_at" type="TIMESTAMP" />
+    </createTable>
+    <addUniqueConstraint tableName="trakl_memberships" columnNames="id, customer_id"
+      constraintName="uq_trakl_memberships_id_customer" />
+    <addForeignKeyConstraint baseTableName="trakl_memberships" baseColumnNames="customer_id"
+      constraintName="fk_trakl_memberships_customer" referencedTableName="trakl_customers"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_memberships" baseColumnNames="traccar_user_id"
+      constraintName="fk_trakl_memberships_user" referencedTableName="tc_users"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+
+    <createTable tableName="trakl_customer_resources">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="resource_type" type="VARCHAR(16)">
+        <constraints nullable="false" />
+      </column>
+      <column name="device_id" type="INT" />
+      <column name="group_id" type="INT" />
+      <column name="status" type="VARCHAR(16)">
+        <constraints nullable="false" />
+      </column>
+      <column name="assigned_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="retired_at" type="TIMESTAMP" />
+    </createTable>
+    <addUniqueConstraint tableName="trakl_customer_resources" columnNames="id, customer_id"
+      constraintName="uq_trakl_resources_id_customer" />
+    <addForeignKeyConstraint baseTableName="trakl_customer_resources" baseColumnNames="customer_id"
+      constraintName="fk_trakl_resources_customer" referencedTableName="trakl_customers"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_customer_resources" baseColumnNames="device_id"
+      constraintName="fk_trakl_resources_device" referencedTableName="tc_devices"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_customer_resources" baseColumnNames="group_id"
+      constraintName="fk_trakl_resources_group" referencedTableName="tc_groups"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+
+    <createTable tableName="trakl_membership_resource_grants">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="membership_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="resource_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="granted_by_user_id" type="INT" />
+      <column name="granted_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="revoked_at" type="TIMESTAMP" />
+      <column name="reason" type="VARCHAR(1000)" />
+    </createTable>
+    <addForeignKeyConstraint baseTableName="trakl_membership_resource_grants"
+      baseColumnNames="customer_id, membership_id" constraintName="fk_trakl_grants_membership_customer"
+      referencedTableName="trakl_memberships" referencedColumnNames="customer_id, id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_membership_resource_grants"
+      baseColumnNames="resource_id, customer_id" constraintName="fk_trakl_grants_resource_customer"
+      referencedTableName="trakl_customer_resources" referencedColumnNames="id, customer_id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_membership_resource_grants"
+      baseColumnNames="granted_by_user_id" constraintName="fk_trakl_grants_actor"
+      referencedTableName="tc_users" referencedColumnNames="id" onDelete="SET NULL" />
+
+    <createTable tableName="trakl_entitlements">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="product_code" type="VARCHAR(64)">
+        <constraints nullable="false" />
+      </column>
+      <column name="status" type="VARCHAR(24)">
+        <constraints nullable="false" />
+      </column>
+      <column name="starts_at" type="TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="ends_at" type="TIMESTAMP" />
+      <column name="vehicle_limit" type="INT" />
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <addForeignKeyConstraint baseTableName="trakl_entitlements" baseColumnNames="customer_id"
+      constraintName="fk_trakl_entitlements_customer" referencedTableName="trakl_customers"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+
+    <createTable tableName="trakl_templates">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="template_key" type="VARCHAR(64)">
+        <constraints nullable="false" />
+      </column>
+      <column name="customer_type" type="VARCHAR(16)">
+        <constraints nullable="false" />
+      </column>
+      <column name="version" type="INT">
+        <constraints nullable="false" />
+      </column>
+      <column name="status" type="VARCHAR(16)">
+        <constraints nullable="false" />
+      </column>
+      <column name="definition" type="VARCHAR(8000)">
+        <constraints nullable="false" />
+      </column>
+      <column name="created_by_user_id" type="INT" />
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <addUniqueConstraint tableName="trakl_templates" columnNames="template_key, version"
+      constraintName="uq_trakl_templates_key_version" />
+    <addForeignKeyConstraint baseTableName="trakl_templates" baseColumnNames="created_by_user_id"
+      constraintName="fk_trakl_templates_creator" referencedTableName="tc_users"
+      referencedColumnNames="id" onDelete="SET NULL" />
+
+    <createTable tableName="trakl_provisioning_operations">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_id" type="BIGINT" />
+      <column name="initiated_by_user_id" type="INT" />
+      <column name="operation_type" type="VARCHAR(48)">
+        <constraints nullable="false" />
+      </column>
+      <column name="idempotency_key" type="VARCHAR(128)">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="request_hash" type="CHAR(64)">
+        <constraints nullable="false" />
+      </column>
+      <column name="state" type="VARCHAR(24)">
+        <constraints nullable="false" />
+      </column>
+      <column name="request_payload" type="VARCHAR(8000)">
+        <constraints nullable="false" />
+      </column>
+      <column name="result_payload" type="VARCHAR(8000)" />
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="completed_at" type="TIMESTAMP" />
+    </createTable>
+    <addForeignKeyConstraint baseTableName="trakl_provisioning_operations" baseColumnNames="customer_id"
+      constraintName="fk_trakl_provisioning_customer" referencedTableName="trakl_customers"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_provisioning_operations" baseColumnNames="initiated_by_user_id"
+      constraintName="fk_trakl_provisioning_actor" referencedTableName="tc_users"
+      referencedColumnNames="id" onDelete="SET NULL" />
+
+    <createTable tableName="trakl_provisioning_steps">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="operation_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="step_key" type="VARCHAR(64)">
+        <constraints nullable="false" />
+      </column>
+      <column name="state" type="VARCHAR(24)">
+        <constraints nullable="false" />
+      </column>
+      <column name="attempt_count" type="INT" defaultValueNumeric="0">
+        <constraints nullable="false" />
+      </column>
+      <column name="target_type" type="VARCHAR(32)" />
+      <column name="target_id" type="VARCHAR(128)" />
+      <column name="error_code" type="VARCHAR(64)" />
+      <column name="error_message" type="VARCHAR(1000)" />
+      <column name="started_at" type="TIMESTAMP" />
+      <column name="completed_at" type="TIMESTAMP" />
+    </createTable>
+    <addUniqueConstraint tableName="trakl_provisioning_steps" columnNames="operation_id, step_key"
+      constraintName="uq_trakl_provisioning_step" />
+    <addForeignKeyConstraint baseTableName="trakl_provisioning_steps" baseColumnNames="operation_id"
+      constraintName="fk_trakl_steps_operation" referencedTableName="trakl_provisioning_operations"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+
+    <createTable tableName="trakl_asset_ownership">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="owner_customer_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="device_id" type="INT" />
+      <column name="hardware_identifier" type="VARCHAR(128)" />
+      <column name="ownership_status" type="VARCHAR(24)">
+        <constraints nullable="false" />
+      </column>
+      <column name="acquired_at" type="TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="transferred_at" type="TIMESTAMP" />
+      <column name="recorded_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <addForeignKeyConstraint baseTableName="trakl_asset_ownership" baseColumnNames="owner_customer_id"
+      constraintName="fk_trakl_asset_owner" referencedTableName="trakl_customers"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_asset_ownership" baseColumnNames="device_id"
+      constraintName="fk_trakl_asset_device" referencedTableName="tc_devices"
+      referencedColumnNames="id" onDelete="SET NULL" />
+
+    <createTable tableName="trakl_command_operations">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="resource_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="device_id" type="INT">
+        <constraints nullable="false" />
+      </column>
+      <column name="actor_user_id" type="INT">
+        <constraints nullable="false" />
+      </column>
+      <column name="command_type" type="VARCHAR(32)">
+        <constraints nullable="false" />
+      </column>
+      <column name="idempotency_key" type="VARCHAR(128)">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="status" type="VARCHAR(32)">
+        <constraints nullable="false" />
+      </column>
+      <column name="confirmed_at" type="TIMESTAMP" />
+      <column name="safety_evidence" type="VARCHAR(4000)" />
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="dispatched_at" type="TIMESTAMP" />
+      <column name="device_result_at" type="TIMESTAMP" />
+      <column name="completed_at" type="TIMESTAMP" />
+      <column name="failure_code" type="VARCHAR(64)" />
+      <column name="failure_detail" type="VARCHAR(1000)" />
+    </createTable>
+    <addForeignKeyConstraint baseTableName="trakl_command_operations"
+      baseColumnNames="resource_id, customer_id" constraintName="fk_trakl_command_resource_customer"
+      referencedTableName="trakl_customer_resources" referencedColumnNames="id, customer_id"
+      onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_command_operations" baseColumnNames="device_id"
+      constraintName="fk_trakl_command_device" referencedTableName="tc_devices"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_command_operations" baseColumnNames="actor_user_id"
+      constraintName="fk_trakl_command_actor" referencedTableName="tc_users"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+
+    <createTable tableName="trakl_audit_events">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_id" type="BIGINT" />
+      <column name="actor_user_id" type="INT" />
+      <column name="event_type" type="VARCHAR(64)">
+        <constraints nullable="false" />
+      </column>
+      <column name="target_type" type="VARCHAR(32)" />
+      <column name="target_id" type="VARCHAR(128)" />
+      <column name="reason" type="VARCHAR(1000)" />
+      <column name="correlation_id" type="VARCHAR(128)" />
+      <column name="details" type="VARCHAR(8000)" />
+      <column name="occurred_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <addForeignKeyConstraint baseTableName="trakl_audit_events" baseColumnNames="customer_id"
+      constraintName="fk_trakl_audit_customer" referencedTableName="trakl_customers"
+      referencedColumnNames="id" onDelete="SET NULL" />
+    <addForeignKeyConstraint baseTableName="trakl_audit_events" baseColumnNames="actor_user_id"
+      constraintName="fk_trakl_audit_actor" referencedTableName="tc_users"
+      referencedColumnNames="id" onDelete="SET NULL" />
+
+  </changeSet>
+
+  <changeSet author="trakl" id="trakl-1.0-integrity-postgresql" dbms="postgresql">
+    <sql>
+      ALTER TABLE trakl_customers
+        ADD CONSTRAINT chk_trakl_customer_type
+        CHECK (customer_type IN ('RETAIL', 'FLEET', 'FAMILY'));
+      ALTER TABLE trakl_customers
+        ADD CONSTRAINT chk_trakl_customer_status
+        CHECK (status IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'CLOSED'));
+      ALTER TABLE trakl_memberships
+        ADD CONSTRAINT chk_trakl_membership_role
+        CHECK (role IN ('RETAIL_OWNER', 'FLEET_OWNER', 'FLEET_OPERATOR', 'FAMILY_GUARDIAN'));
+      ALTER TABLE trakl_memberships
+        ADD CONSTRAINT chk_trakl_membership_status
+        CHECK (status IN ('ACTIVE', 'SUSPENDED', 'REVOKED'));
+      ALTER TABLE trakl_customer_resources
+        ADD CONSTRAINT chk_trakl_resource_shape
+        CHECK (
+          (resource_type = 'DEVICE' AND device_id IS NOT NULL AND group_id IS NULL)
+          OR (resource_type = 'GROUP' AND group_id IS NOT NULL AND device_id IS NULL)
+        );
+      ALTER TABLE trakl_customer_resources
+        ADD CONSTRAINT chk_trakl_resource_status
+        CHECK (status IN ('ACTIVE', 'RETIRED'));
+      ALTER TABLE trakl_membership_resource_grants
+        ADD CONSTRAINT chk_trakl_grant_interval
+        CHECK (revoked_at IS NULL OR revoked_at >= granted_at);
+      ALTER TABLE trakl_entitlements
+        ADD CONSTRAINT chk_trakl_entitlement_interval
+        CHECK (ends_at IS NULL OR ends_at >= starts_at);
+      ALTER TABLE trakl_provisioning_operations
+        ADD CONSTRAINT chk_trakl_provisioning_state
+        CHECK (state IN ('PENDING', 'RUNNING', 'RECONCILE_REQUIRED', 'COMPLETED', 'FAILED', 'CANCELLED'));
+      ALTER TABLE trakl_command_operations
+        ADD CONSTRAINT chk_trakl_command_type
+        CHECK (command_type IN ('engineStop', 'engineResume'));
+      ALTER TABLE trakl_command_operations
+        ADD CONSTRAINT chk_trakl_command_status
+        CHECK (status IN ('REQUESTED', 'QUEUED', 'DISPATCHED', 'PROTOCOL_ACKNOWLEDGED', 'DEVICE_REPORTED', 'FAILED', 'TIMED_OUT', 'INDETERMINATE'));
+    </sql>
+
+    <sql>
+      CREATE UNIQUE INDEX uq_trakl_current_device_customer
+        ON trakl_customer_resources (device_id)
+        WHERE status = 'ACTIVE' AND device_id IS NOT NULL;
+      CREATE UNIQUE INDEX uq_trakl_current_group_customer
+        ON trakl_customer_resources (group_id)
+        WHERE status = 'ACTIVE' AND group_id IS NOT NULL;
+      CREATE UNIQUE INDEX uq_trakl_active_membership_resource_grant
+        ON trakl_membership_resource_grants (membership_id, resource_id)
+        WHERE revoked_at IS NULL;
+      CREATE UNIQUE INDEX uq_trakl_current_device_asset_owner
+        ON trakl_asset_ownership (device_id)
+        WHERE transferred_at IS NULL AND device_id IS NOT NULL;
+      CREATE INDEX idx_trakl_memberships_customer_status
+        ON trakl_memberships (customer_id, status);
+      CREATE INDEX idx_trakl_resources_customer_status
+        ON trakl_customer_resources (customer_id, status);
+      CREATE INDEX idx_trakl_entitlements_customer_status
+        ON trakl_entitlements (customer_id, status, starts_at, ends_at);
+      CREATE INDEX idx_trakl_provisioning_state_created
+        ON trakl_provisioning_operations (state, created_at);
+      CREATE INDEX idx_trakl_audit_customer_time
+        ON trakl_audit_events (customer_id, occurred_at);
+      CREATE INDEX idx_trakl_commands_customer_time
+        ON trakl_command_operations (customer_id, created_at);
+    </sql>
+  </changeSet>
+
+</databaseChangeLog>
