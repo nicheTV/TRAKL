@@ -16,7 +16,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,11 +30,11 @@ public class TraklSchemaMigrationTest {
         String password = System.getenv("TRAKL_TEST_POSTGRES_PASSWORD");
         Path changelogDirectory = Path.of("schema").toAbsolutePath();
 
-        try (var resourceAccessor = new DirectoryResourceAccessor(changelogDirectory);
-                Database database = DatabaseFactory.getInstance().openDatabase(
-                        url, username, password, "org.postgresql.Driver",
-                        null, null, null, resourceAccessor);
-                Liquibase liquibase = new Liquibase("changelog-master.xml", resourceAccessor, database)) {
+        var resourceAccessor = new DirectoryResourceAccessor(changelogDirectory);
+        Database database = DatabaseFactory.getInstance().openDatabase(
+                url, username, password, "org.postgresql.Driver",
+                null, null, null, resourceAccessor);
+        try (Liquibase liquibase = new Liquibase("changelog-master.xml", resourceAccessor, database)) {
             liquibase.update(new Contexts());
         }
 
