@@ -1461,3 +1461,44 @@ Start Phase 0 as a read-only investigation: inspect all command dispatch routes 
 
 Do not create the migration, enable command permissions, alter customer data or deploy until Phase 0 evidence and the Phase 1 schema/API design have been reviewed. The 100 MB/day figure is an acceptance target to measure, not a claim about current usage.
 
+---
+
+## 21 — Phase 0 read-only findings: command and GT06/Jimi path (2026-12-17)
+
+**Status: PARTIAL SOURCE REVIEW.** This is a read-only source inspection on branch trakl-production. It is not a hardware compatibility certification, physical test or production behavior verification.
+
+### Confirmed in current source
+
+- Command.java defines the generic command types engineStop and engineResume.
+- Gt06Protocol advertises engineStop and engineResume as supported data commands, alongside custom.
+- Gt06ProtocolEncoder contains both command encoders:
+  - engineStop: G109 model uses DYD#; the alternative protocol setting uses DYD,<password>#; otherwise it emits Relay,1#.
+  - engineResume: G109 model uses HFYD#; the alternative protocol setting uses HFYD,<password>#; otherwise it emits Relay,0#.
+- Gt06ProtocolEncoderTest currently contains an engine-stop encoding test for the default Relay,1# form. The inspected test file does not contain a corresponding engine-resume test or model/alternative-variant coverage.
+- Gt06ProtocolDecoder.decodeGps records speed and, when the relevant status flags are present, ignition state. This is a potential input to a stationary-state policy, not proof that every device sends fresh/reliable ignition and speed data.
+- The GT06 decoder includes VL103 in its VL model family set. That is a model-family parsing classification, not a guarantee of engine cut-off wiring, relay installation, firmware behavior or correct command configuration.
+- CommandResource.send has separate saved-command and new/custom-command paths. The saved-command branch does not apply the same limitCommands restriction used in the custom-command branch. Group dispatch is also implemented in the same resource and must be denied to customer command requests by the TRAKL policy layer.
+- CommandResource.get(types) and get(send) can expose protocol-supported commands. The customer frontend must use a TRAKL-filtered capability response, and the backend must independently reject disallowed commands.
+
+### What this proves — and what it does not
+
+The repository has a GT06 command encoding path for engine stop and engine resume. This is a credible implementation starting point for compatible GT06/Jimi-family devices.
+
+It does **not** prove that every Jimi VL103, GT06-labelled unit or other tracker variant supports remote engine control. The output command string changes with model and protocol-alternative configuration. Physical relay wiring, vehicle electrical installation, device firmware, SIM/network reachability and device acknowledgement behavior remain to be verified for each supported hardware configuration.
+
+The single existing encoder test proves only that the default engine-stop command is encoded into the expected frame in that test fixture. It does not prove a live device receives or executes the command, and it does not test engine restore.
+
+### Required Phase 0 follow-up
+
+1. Inspect the complete GT06 encoder/decoder behavior for command responses and acknowledgement correlation.
+2. Add test cases for engineResume and every supported model/alternative encoding branch before enabling commands.
+3. Identify the actual model, firmware, protocol selection and alternative-command setting for each Jimi unit TRAKL intends to support.
+4. Verify relay output wiring and installation records; do not infer them from device model alone.
+5. Establish whether the latest position's fix time, server receive time, speed and ignition are populated consistently enough for a fail-closed stationary check. Missing or stale telemetry must block shutdown.
+6. Confirm whether the live tracker configuration uses the GT06 protocol path and inspect current device attributes without exposing passwords or other secrets.
+7. Perform physical command/acknowledgement testing only on a controlled stationary test vehicle or bench setup with a safe relay load; do not conduct moving-vehicle cut-off tests.
+
+### Scope and change record
+
+No source code, tests, protocol configuration, device record, relay configuration, customer permission, database schema or production deployment was changed during this inspection. The next work remains Phase 0 evidence gathering, followed by a review of the schema/API design before any implementation.
+
