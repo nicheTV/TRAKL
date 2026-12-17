@@ -2,7 +2,7 @@ name: Build Project
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, trakl-production, trakl-phase1-domain-foundation ]
   pull_request:
     branches: [ master ]
 
