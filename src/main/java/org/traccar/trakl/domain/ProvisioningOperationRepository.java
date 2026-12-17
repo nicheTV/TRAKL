@@ -1,6 +1,7 @@
 package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.Optional;
@@ -123,7 +124,7 @@ public final class ProvisioningOperationRepository {
     }
 
     private static Optional<TraklProvisioningOperation> findByKey(
-            java.sql.Connection connection, String idempotencyKey) throws SQLException {
+            Connection connection, String idempotencyKey) throws SQLException {
         try (var statement = connection.prepareStatement(FIND_BY_KEY)) {
             statement.setString(1, idempotencyKey);
             try (var resultSet = statement.executeQuery()) {
