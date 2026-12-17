@@ -683,3 +683,36 @@ Risks identified:
 3. Prepare the first TRAKL role/resource permission matrix and onboarding lifecycle proposal. Keep customer group permissions isolated; distinguish fleet owner/admin, limited operator, retail owner, Family owner/guardian and internal staff capabilities.
 4. Define negative authorization test cases before implementation: customer A cannot enumerate/read/export/control customer B resources; a category parent grant is never accidentally assigned to customers; users cannot elevate their own limits/roles; and expired/suspended service cannot silently be treated as active entitlement.
 5. Present the design and implementation sequence for owner approval before any schema, access-control, customer-data, billing, ad-loading or deployment changes.
+### Extended API boundary review — 2026-12-16
+
+Additional endpoints inspected after the initial checkpoint:
+- PositionResource.java
+- ReportResource.java
+- CommandResource.java
+- EventResource.java
+- AuditResource.java
+- VideoStreamResource.java
+- ShareResource.java
+- StatisticsResource.java
+- helper/model/DeviceUtil.java
+- api/signature/TokenManager.java
+
+Findings and remaining cautions:
+- Position endpoints check access to the relevant device before returning or mutating position-related data; position exports also apply report restrictions and device permission checks.
+- Report endpoints pass the authenticated user ID and selected device/group IDs to report providers and enforce the disableReports restriction. The provider-level filtering should still be traced before declaring report/export tenant isolation fully audited.
+- Event lookup checks permission to the event's device. Video stream playlist and segment endpoints also check permission to the target device.
+- Audit and statistics endpoints inspected require administrator access.
+- Group-wide command dispatch checks access to the selected group and uses DeviceUtil.getAccessibleDevices(), which first obtains devices accessible to the current user and then narrows them to the selected group hierarchy. This is an important server-side boundary to preserve.
+- CommandResource.send applies the limitCommands restriction in the branch that submits a new/custom command (entity id <= 0). In the branch that sends an existing saved command (entity id > 0), the inspected method checks permission to the saved command but does not call the same limitCommands restriction. Treat this as an unresolved authorization-policy question; do not rely on limitCommands alone to block every command path until its intended semantics are confirmed and focused tests cover both branches.
+- ShareResource creates temporary, read-only share users with a permission to a device or group. A group share can inherit access to descendant groups/devices, so sharing a broad category parent would expose the resources below it. Share links are separately signed access tokens; TokenManager applies a default seven-day expiry when no explicit expiry is supplied. The share feature also has a server-level disable setting, whose live value has not been verified.
+- ShareResource does not call LogAction for share creation/removal in the inspected implementation, unlike the explicit permission-link/unlink paths. Verify whether another audit mechanism captures share lifecycle events before using sharing for customer-facing workflows or support access.
+- The ShareResource's temporary share account is marked read-only and has command/report restrictions derived from the source user's restrictions and server configuration. This is a separate access path from normal customer accounts and must be included in the future threat model.
+
+### Revised audit status
+
+- Core user/device/group permission and inheritance behavior: **SOURCE-REVIEWED**; runtime/customer-isolation acceptance remains unverified.
+- Position, event and video stream access checks: **SOURCE-REVIEWED** at the endpoint level.
+- Report/export provider filtering: **PARTIALLY REVIEWED**; provider internals remain to be traced.
+- Command authorization: **PARTIALLY REVIEWED**; saved-command limitCommands behavior requires a deliberate policy decision and focused tests.
+- Public share links: **SOURCE-REVIEWED**; group inheritance and auditability need explicit product policy.
+- No automated permission tests were run or added. No production settings, data, access rules, ad scripts or deployments were changed.
