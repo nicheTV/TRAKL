@@ -65,6 +65,7 @@ public class TraklSchemaMigrationTest {
 
             assertTrue(firstResourceId > 0);
             verifyConcurrentRetailDeviceLimit(connection, url, username, password);
+            verifyRootGroupRegistration(connection, url, username, password);
         }
     }
 
@@ -108,6 +109,48 @@ public class TraklSchemaMigrationTest {
             assertEquals(1, successfulAssignments);
         } finally {
             executor.shutdownNow();
+        }
+    }
+
+    private static void verifyRootGroupRegistration(
+            Connection connection, String url, String username, String password) throws Exception {
+        long customerId = createCustomer(connection, "pg-root-group-registration-customer");
+        int rootGroupId = createGroup(connection, "pg-root-group-registration-root");
+        PGSimpleDataSource dataSource = new PGSimpleDataSource();
+        dataSource.setUrl(url);
+        dataSource.setUser(username);
+        dataSource.setPassword(password);
+        CustomerRootGroupRepository repository = new CustomerRootGroupRepository(dataSource);
+
+        int registeredId = repository.ensureRootGroup(customerId, existingId -> {
+            assertEquals(null, existingId);
+            return rootGroupId;
+        });
+        assertEquals(rootGroupId, registeredId);
+
+        int reusedId = repository.ensureRootGroup(customerId, existingId -> {
+            assertEquals(rootGroupId, existingId);
+            return rootGroupId;
+        });
+        assertEquals(rootGroupId, reusedId);
+
+        int conflictingGroupId = createGroup(connection, "pg-root-group-registration-conflict");
+        assertThrows(SecurityException.class,
+                () -> repository.ensureRootGroup(customerId, existingId -> conflictingGroupId));
+
+        assertThrows(SecurityException.class,
+                () -> repository.ensureRootGroup(Long.MAX_VALUE, existingId -> rootGroupId));
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT root_group_id
+                FROM trakl_customers
+                WHERE id = ?
+                """)) {
+            statement.setLong(1, customerId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertTrue(resultSet.next());
+                assertEquals(rootGroupId, resultSet.getInt("root_group_id"));
+            }
         }
     }
 
