@@ -2429,7 +2429,10 @@ This is the internal invitation-issuance foundation, not a public invitation end
 - No email is sent yet. Delivery must use a configured mail workflow and must not expose tokens in logs or API responses to unrelated users.
 - No public invitation-preview or acceptance endpoint exists yet.
 - No Traccar user is created or activated by invitation issuance.
-- No TRAKL membership is activated yet, and no Traccar permission link is created.
+- `CustomerInvitationRepository.acceptInvitation` now provides an atomic database activation operation for an already-created Traccar account: it locks the pending unexpired invitation, rechecks customer/root-group/entitlement status, verifies exact account email and rejects administrator, manager and disabled accounts, creates one active TRAKL membership, copies only the invitation's still-active same-customer device grants, and marks the invitation accepted in the same transaction.
+- The activation operation is single-use. A second attempt with the same token is rejected.
+- No Traccar permission link is created; TRAKL's explicit membership and resource-grant records remain the authorization source.
+- New Traccar account creation, authenticated linking of an existing account, and the public activation endpoint are not implemented yet.
 - The service currently trusts its internal caller. Any future API must derive the inviter from the authenticated server principal, enforce TRAKL staff authorization, and never trust a client-supplied actor ID.
 - Activation must verify token hash, pending status and expiry atomically; bind the verified email to the account; create/link a non-admin, non-manager Traccar user; and activate the membership plus all explicit grants transactionally. Cross-system user creation must use the durable provisioning ledger and safe reconciliation.
 - Existing Traccar accounts require a separate authenticated-linking path; they must not be silently taken over by an email-only invitation.
@@ -2437,5 +2440,5 @@ This is the internal invitation-issuance foundation, not a public invitation end
 ### D. Validation
 
 - Added PostgreSQL migration assertions for both invitation tables.
-- Added H2 repository tests for normalized email, one-way token storage, role/customer compatibility, active entitlement/root-group requirements, explicit same-customer device grants, and expiry/email validation.
+- Added H2 repository tests for normalized email, one-way token storage, role/customer compatibility, active entitlement/root-group requirements, explicit same-customer device grants, expiry/email validation, and atomic membership activation with one-time token use.
 - Latest GitHub Actions validation is pending. No production migration, invitation email, customer account, membership, Traccar user, permission link or deployment has been created.
