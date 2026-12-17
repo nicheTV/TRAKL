@@ -6,6 +6,7 @@ import org.traccar.model.Group;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
+import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
 
 import java.util.ArrayList;
@@ -73,8 +74,12 @@ public final class CustomerRootGroupService {
         if (createdId <= 0 || createdId > Integer.MAX_VALUE) {
             throw new IllegalStateException("Traccar returned an invalid customer root group ID");
         }
-        group.setId(createdId);
-        verifyOwnedRootGroup(group, customerId);
+        Group persistedGroup = storage.getObject(Group.class, new Request(
+                new Columns.All(), new Condition.Equals("id", createdId)));
+        if (persistedGroup == null) {
+            throw new IllegalStateException("Created TRAKL customer root group could not be reloaded");
+        }
+        verifyOwnedRootGroup(persistedGroup, customerId);
         return (int) createdId;
     }
 
