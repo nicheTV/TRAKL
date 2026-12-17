@@ -78,45 +78,33 @@ public class CustomerResourceAssignmentServiceTest {
 
     @Test
     public void retailCustomerIsLimitedToOneVehicleEvenIfEntitlementSaysMore() {
-        var context = new TraklCustomerContext(
-                1, 101, 11, TraklCustomerType.RETAIL, TraklRole.RETAIL_OWNER);
-
-        long first = assignmentService.assignDevice(context, 1001);
-        assertEquals(first, assignmentService.assignDevice(context, 1001));
-        assertThrows(SecurityException.class, () -> assignmentService.assignDevice(context, 1002));
+        long first = assignmentService.assignDevice(1, 1001);
+        assertEquals(first, assignmentService.assignDevice(1, 1001));
+        assertThrows(SecurityException.class, () -> assignmentService.assignDevice(1, 1002));
     }
 
     @Test
     public void fleetCustomerCanAssignUpToItsEntitledVehicleLimit() {
-        var context = new TraklCustomerContext(
-                2, 201, 21, TraklCustomerType.FLEET, TraklRole.FLEET_OWNER);
-
-        assignmentService.assignDevice(context, 2001);
-        assignmentService.assignDevice(context, 2002);
-        assertThrows(SecurityException.class, () -> assignmentService.assignDevice(context, 2003));
+        assignmentService.assignDevice(2, 2001);
+        assignmentService.assignDevice(2, 2002);
+        assertThrows(SecurityException.class, () -> assignmentService.assignDevice(2, 2003));
     }
 
     @Test
     public void familyResourcesAreNotSubjectToVehicleSimLimit() {
-        long first = assignmentRepository.assignDevice(3, 3001);
-        long second = assignmentRepository.assignDevice(3, 3002);
+        long first = assignmentService.assignDevice(3, 3001);
+        long second = assignmentService.assignDevice(3, 3002);
 
         assertTrue(second > first);
     }
 
     @Test
     public void inactiveCustomerCannotReceiveDeviceAssignment() {
-        var context = new TraklCustomerContext(
-                4, 401, 41, TraklCustomerType.RETAIL, TraklRole.RETAIL_OWNER);
-
-        assertThrows(SecurityException.class, () -> assignmentService.assignDevice(context, 4001));
+        assertThrows(SecurityException.class, () -> assignmentService.assignDevice(4, 4001));
     }
 
     @Test
     public void ownerCannotAssignDeviceForAnotherCustomer() {
-        var context = new TraklCustomerContext(
-                1, 101, 11, TraklCustomerType.RETAIL, TraklRole.RETAIL_OWNER);
-
-        assertThrows(SecurityException.class, () -> assignmentService.assignDevice(context, 2001));
+        assertThrows(SecurityException.class, () -> assignmentService.assignDevice(1, 2001));
     }
 }
