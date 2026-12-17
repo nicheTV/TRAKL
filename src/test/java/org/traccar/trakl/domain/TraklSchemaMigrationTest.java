@@ -6,6 +6,7 @@ import liquibase.database.Database;
 import liquibase.database.DatabaseFactory;
 import liquibase.resource.DirectoryResourceAccessor;
 import org.junit.jupiter.api.Assumptions;
+import org.postgresql.ds.PGSimpleDataSource;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -15,7 +16,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -59,6 +64,80 @@ public class TraklSchemaMigrationTest {
                     () -> createCrossCustomerGrant(connection, firstCustomerId, membershipId, secondResourceId));
 
             assertTrue(firstResourceId > 0);
+            verifyConcurrentRetailDeviceLimit(connection, url, username, password);
+        }
+    }
+
+    private static void verifyConcurrentRetailDeviceLimit(
+            Connection connection, String url, String username, String password) throws Exception {
+        long customerId = createCustomer(connection, "pg-retail-concurrency-customer");
+        int rootGroupId = createGroup(connection, "pg-retail-concurrency-root");
+        try (PreparedStatement statement = connection.prepareStatement("""
+                UPDATE trakl_customers
+                SET status = 'ACTIVE', root_group_id = ?
+                WHERE id = ?
+                """)) {
+            statement.setInt(1, rootGroupId);
+            statement.setLong(2, customerId);
+            statement.executeUpdate();
+        }
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO trakl_entitlements (customer_id, product_code, status, starts_at, vehicle_limit)
+                VALUES (?, 'RETAIL', 'ACTIVE', CURRENT_TIMESTAMP, 1)
+                """)) {
+            statement.setLong(1, customerId);
+            statement.executeUpdate();
+        }
+
+        int firstDeviceId = createDevice(connection, "trakl-pg-retail-concurrent-device-1");
+        int secondDeviceId = createDevice(connection, "trakl-pg-retail-concurrent-device-2");
+        PGSimpleDataSource dataSource = new PGSimpleDataSource();
+        dataSource.setUrl(url);
+        dataSource.setUser(username);
+        dataSource.setPassword(password);
+        CustomerResourceAssignmentRepository repository = new CustomerResourceAssignmentRepository(dataSource);
+
+        CountDownLatch start = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(() -> tryAssign(repository, customerId, firstDeviceId, start));
+            var second = executor.submit(() -> tryAssign(repository, customerId, secondDeviceId, start));
+            start.countDown();
+            int successfulAssignments = (first.get(30, TimeUnit.SECONDS) ? 1 : 0)
+                    + (second.get(30, TimeUnit.SECONDS) ? 1 : 0);
+            assertEquals(1, successfulAssignments);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private static boolean tryAssign(
+            CustomerResourceAssignmentRepository repository,
+            long customerId,
+            int deviceId,
+            CountDownLatch start) throws InterruptedException {
+        if (!start.await(10, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Concurrent assignment test did not start");
+        }
+        try {
+            repository.assignDevice(customerId, deviceId);
+            return true;
+        } catch (SecurityException expected) {
+            return false;
+        }
+    }
+
+    private static int createGroup(Connection connection, String name) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO tc_groups (name)
+                VALUES (?)
+                """, Statement.RETURN_GENERATED_KEYS)) {
+            statement.setString(1, name);
+            statement.executeUpdate();
+            try (ResultSet resultSet = statement.getGeneratedKeys()) {
+                assertTrue(resultSet.next());
+                return resultSet.getInt(1);
+            }
         }
     }
 
