@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd"
+  logicalFilePath="changelog-trakl-1.1">
+
+  <changeSet author="trakl" id="trakl-1.1-invitations">
+    <createTable tableName="trakl_invitations">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="email" type="VARCHAR(320)">
+        <constraints nullable="false" />
+      </column>
+      <column name="role" type="VARCHAR(32)">
+        <constraints nullable="false" />
+      </column>
+      <column name="status" type="VARCHAR(24)">
+        <constraints nullable="false" />
+      </column>
+      <column name="token_hash" type="CHAR(64)">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="invited_by_user_id" type="INT" />
+      <column name="expires_at" type="TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="accepted_at" type="TIMESTAMP" />
+      <column name="accepted_by_user_id" type="INT" />
+      <column name="revoked_at" type="TIMESTAMP" />
+    </createTable>
+    <addUniqueConstraint tableName="trakl_invitations" columnNames="id, customer_id"
+      constraintName="uq_trakl_invitation_customer_id" />
+    <addForeignKeyConstraint baseTableName="trakl_invitations" baseColumnNames="customer_id"
+      constraintName="fk_trakl_invitation_customer" referencedTableName="trakl_customers"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_invitations" baseColumnNames="invited_by_user_id"
+      constraintName="fk_trakl_invitation_actor" referencedTableName="tc_users"
+      referencedColumnNames="id" onDelete="SET NULL" />
+    <addForeignKeyConstraint baseTableName="trakl_invitations" baseColumnNames="accepted_by_user_id"
+      constraintName="fk_trakl_invitation_accepted_user" referencedTableName="tc_users"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+
+    <createTable tableName="trakl_invitation_resource_grants">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="customer_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="invitation_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="resource_id" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <addUniqueConstraint tableName="trakl_invitation_resource_grants"
+      columnNames="invitation_id, resource_id" constraintName="uq_trakl_invitation_resource_grant" />
+    <addForeignKeyConstraint baseTableName="trakl_invitation_resource_grants"
+      baseColumnNames="customer_id, invitation_id"
+      constraintName="fk_trakl_invite_grant_invitation_customer"
+      referencedTableName="trakl_invitations" referencedColumnNames="customer_id, id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_invitation_resource_grants"
+      baseColumnNames="resource_id, customer_id"
+      constraintName="fk_trakl_invite_grant_resource_customer"
+      referencedTableName="trakl_customer_resources" referencedColumnNames="id, customer_id" onDelete="RESTRICT" />
+  </changeSet>
+
+  <changeSet author="trakl" id="trakl-1.1-invitation-pending-index" dbms="postgresql">
+    <sql>
+      CREATE INDEX idx_trakl_invitations_customer_status
+        ON trakl_invitations (customer_id, status, expires_at);
+      CREATE INDEX idx_trakl_invitation_grants_invitation
+        ON trakl_invitation_resource_grants (invitation_id);
+      CREATE UNIQUE INDEX uq_trakl_pending_invitation_email
+        ON trakl_invitations (customer_id, email)
+        WHERE status = 'PENDING';
+    </sql>
+  </changeSet>
+
+</databaseChangeLog>
