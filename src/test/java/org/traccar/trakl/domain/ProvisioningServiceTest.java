@@ -64,8 +64,8 @@ public class ProvisioningServiceTest {
 
     @Test
     public void sameIdempotencyKeyCanBeUsedByDifferentCustomers() {
-        var first = provisioningService.begin(10L, 7, "CREATE_RETAIL", "request-key-0005", "{\\"vehicle\\":1}");
-        var second = provisioningService.begin(11L, 8, "CREATE_RETAIL", "request-key-0005", "{\\"vehicle\\":1}");
+        var first = provisioningService.begin(10L, 7, "CREATE_RETAIL", "request-key-0005", "{\"vehicle\":1}");
+        var second = provisioningService.begin(11L, 8, "CREATE_RETAIL", "request-key-0005", "{\"vehicle\":1}");
 
         assertNotEquals(first.id(), second.id());
     }
