@@ -3,6 +3,7 @@ package org.traccar.trakl.domain;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
+
 import org.traccar.model.Group;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
