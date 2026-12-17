@@ -57,8 +57,9 @@ public class CustomerAuthorizationServiceTest {
                     INSERT INTO trakl_customer_resources (id, customer_id, resource_type, status) VALUES
                     (1001, 1, 'DEVICE', 'ACTIVE'),
                     (2001, 2, 'DEVICE', 'ACTIVE'),
-                    (3001, 3, 'DEVICE', 'ACTIVE'),
-                    (3002, 3, 'GROUP', 'ACTIVE')
+                    (2001, 2, 'DEVICE', 'ACTIVE'),
+                    (2002, 2, 'GROUP', 'ACTIVE'),
+                    (3001, 3, 'DEVICE', 'ACTIVE')
                     """);
             statement.execute("""
                     INSERT INTO trakl_entitlements (customer_id, status, starts_at)
@@ -134,12 +135,12 @@ public class CustomerAuthorizationServiceTest {
     }
 
     @Test
-    public void ownerCannotSendVehicleCommandToGroupResource() {
+    public void fleetOwnerCannotSendVehicleCommandToGroupResource() {
         var context = new TraklCustomerContext(
-                3, 303, 33, TraklCustomerType.FAMILY, TraklRole.FAMILY_GUARDIAN);
+                2, 201, 21, TraklCustomerType.FLEET, TraklRole.FLEET_OWNER);
 
         assertThrows(SecurityException.class,
-                () -> authorizationService.authorize(context, 3002, TraklAction.ENGINE_STOP));
+                () -> authorizationService.authorize(context, 2002, TraklAction.ENGINE_STOP));
     }
 
     @Test
