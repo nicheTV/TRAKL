@@ -106,6 +106,166 @@ public final class CustomerInvitationRepository {
         }
     }
 
+    public long acceptInvitation(String tokenHash, int traccarUserId) {
+        if (tokenHash == null || !tokenHash.matches("[0-9a-f]{64}") || traccarUserId <= 0) {
+            throw new IllegalArgumentException("Invalid TRAKL invitation acceptance request");
+        }
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                InvitationAcceptance invitation = lockPendingInvitation(connection, tokenHash);
+                String customerType = lockEligibleCustomer(connection, invitation.customerId());
+                validateRole(customerType, invitation.role(), loadInvitationResourceIds(connection, invitation.id()));
+                verifyInvitedUser(connection, traccarUserId, invitation.email());
+
+                long membershipId = insertMembership(connection, invitation, traccarUserId);
+                copyInvitationGrants(connection, invitation, membershipId);
+                markInvitationAccepted(connection, invitation.id(), traccarUserId);
+                connection.commit();
+                return membershipId;
+            } catch (SQLException | RuntimeException error) {
+                connection.rollback();
+                throw error;
+            }
+        } catch (SQLException error) {
+            if ("23505".equals(error.getSQLState())) {
+                throw new SecurityException("Traccar account is already linked to a TRAKL customer", error);
+            }
+            throw new IllegalStateException("Failed to activate TRAKL invitation", error);
+        }
+    }
+
+    private static InvitationAcceptance lockPendingInvitation(Connection connection, String tokenHash)
+            throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                SELECT id, customer_id, email, role, invited_by_user_id
+                FROM trakl_invitations
+                WHERE token_hash = ? AND status = 'PENDING'
+                  AND expires_at > CURRENT_TIMESTAMP
+                FOR UPDATE
+                """)) {
+            statement.setString(1, tokenHash);
+            try (var resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    throw new SecurityException("Invitation is invalid, expired or already used");
+                }
+                int inviterId = resultSet.getInt("invited_by_user_id");
+                Integer invitedByUserId = resultSet.wasNull() ? null : inviterId;
+                return new InvitationAcceptance(
+                        resultSet.getLong("id"),
+                        resultSet.getLong("customer_id"),
+                        resultSet.getString("email"),
+                        TraklRole.valueOf(resultSet.getString("role")),
+                        invitedByUserId);
+            }
+        }
+    }
+
+    private static void verifyInvitedUser(Connection connection, int traccarUserId, String email)
+            throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                SELECT email, administrator, user_limit, disabled
+                FROM tc_users
+                WHERE id = ?
+                FOR UPDATE
+                """)) {
+            statement.setInt(1, traccarUserId);
+            try (var resultSet = statement.executeQuery()) {
+                if (!resultSet.next()
+                        || !email.equals(resultSet.getString("email"))
+                        || resultSet.getBoolean("administrator")
+                        || resultSet.getInt("user_limit") != 0
+                        || resultSet.getBoolean("disabled")) {
+                    throw new SecurityException(
+                            "Invitation email does not match an eligible non-manager TRAKL account");
+                }
+            }
+        }
+    }
+
+    private static Set<Long> loadInvitationResourceIds(Connection connection, long invitationId)
+            throws SQLException {
+        Set<Long> resourceIds = new HashSet<>();
+        try (var statement = connection.prepareStatement("""
+                SELECT resource_id
+                FROM trakl_invitation_resource_grants
+                WHERE invitation_id = ?
+                """)) {
+            statement.setLong(1, invitationId);
+            try (var resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    resourceIds.add(resultSet.getLong("resource_id"));
+                }
+            }
+        }
+        return resourceIds;
+    }
+
+    private static long insertMembership(
+            Connection connection, InvitationAcceptance invitation, int traccarUserId) throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                INSERT INTO trakl_memberships (customer_id, traccar_user_id, role, status)
+                VALUES (?, ?, ?, 'ACTIVE')
+                """, Statement.RETURN_GENERATED_KEYS)) {
+            statement.setLong(1, invitation.customerId());
+            statement.setInt(2, traccarUserId);
+            statement.setString(3, invitation.role().name());
+            statement.executeUpdate();
+            try (var keys = statement.getGeneratedKeys()) {
+                if (!keys.next()) {
+                    throw new SQLException("Membership insert returned no generated ID");
+                }
+                return keys.getLong(1);
+            }
+        }
+    }
+
+    private static void copyInvitationGrants(
+            Connection connection, InvitationAcceptance invitation, long membershipId) throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                INSERT INTO trakl_membership_resource_grants (
+                    customer_id, membership_id, resource_id, granted_by_user_id
+                )
+                SELECT g.customer_id, ?, g.resource_id, ?
+                FROM trakl_invitation_resource_grants g
+                INNER JOIN trakl_customer_resources r
+                    ON r.id = g.resource_id AND r.customer_id = g.customer_id
+                WHERE g.invitation_id = ? AND r.status = 'ACTIVE' AND r.resource_type = 'DEVICE'
+                """)) {
+            statement.setLong(1, membershipId);
+            if (invitation.invitedByUserId() == null) {
+                statement.setNull(2, Types.INTEGER);
+            } else {
+                statement.setInt(2, invitation.invitedByUserId());
+            }
+            statement.setLong(3, invitation.id());
+            int copied = statement.executeUpdate();
+            Set<Long> expected = loadInvitationResourceIds(connection, invitation.id());
+            if (copied != expected.size()) {
+                throw new SecurityException("One or more invited resources are no longer active");
+            }
+        }
+    }
+
+    private static void markInvitationAccepted(Connection connection, long invitationId, int traccarUserId)
+            throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                UPDATE trakl_invitations
+                SET status = 'ACCEPTED', accepted_at = CURRENT_TIMESTAMP, accepted_by_user_id = ?
+                WHERE id = ? AND status = 'PENDING' AND expires_at > CURRENT_TIMESTAMP
+                """)) {
+            statement.setInt(1, traccarUserId);
+            statement.setLong(2, invitationId);
+            if (statement.executeUpdate() != 1) {
+                throw new SecurityException("Invitation state changed during activation");
+            }
+        }
+    }
+
+    private record InvitationAcceptance(
+            long id, long customerId, String email, TraklRole role, Integer invitedByUserId) {
+    }
+
     private static String lockEligibleCustomer(Connection connection, long customerId) throws SQLException {
         try (var statement = connection.prepareStatement("""
                 SELECT customer_type, status, root_group_id
