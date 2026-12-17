@@ -2273,3 +2273,38 @@ The current implementation is a durable step ledger and state-transition reposit
 ### D. Next implementation stage
 
 Build the controlled workflow executor and Traccar provisioning adapters. The executor will run named steps in a defined order, persist each result, stop safely on failure/uncertain outcomes, and resume only after reconciliation. Traccar group/user creation, device group assignment and permission-link creation must each be independently idempotent and tested before any customer API is enabled.
+
+
+---
+
+## Section 34 — Traccar provisioning integration review (2026-12-17)
+
+### A. Source-level integration findings
+
+Reviewed the Traccar 6.18.1 APIs used for groups, users, devices and permissions:
+- `Storage` is the supported internal abstraction for creating/updating Traccar models and permission links.
+- `Group` is a `GroupedModel`; a customer root group must have no parent group (`groupId = 0`).
+- Traccar permission conditions include group descendants for grouped models unless explicitly excluded. This supports a customer-specific root group with devices placed beneath it, but actual positive/negative authorization tests are still required.
+- The generic `GroupResource` inherits unrestricted object CRUD patterns from `SimpleObjectResource`; customer-facing group creation must not be exposed through that route.
+- The generic `UserResource` has special registration and manager logic. TRAKL must create customer users through an internal provisioning service, never by granting customers Traccar manager status or user administration.
+- Permission links are represented by Traccar `Permission` objects and are written through `Storage.addPermission`; raw customer access to `PermissionsResource` remains prohibited.
+- A customer root group can be granted to a customer user so group-descendant resource access is available through Traccar's existing permission mechanism. This must be reconciled against the TRAKL registry and tested for cross-tenant isolation.
+
+### B. Identity and recovery safeguards
+
+- Customer user creation needs a deliberate invitation/credential activation flow. Do not generate or log a plaintext password, and do not silently enable an account with an unknown credential.
+- Traccar user records must remain ordinary non-administrator, non-manager identities. The TRAKL role/membership tables remain the authoritative business-role source.
+- Group creation, customer root-group registration, membership/user creation, permission linking and device group assignment are separate external/database side effects. Each must have a durable provisioning step and a reconciliation rule.
+- An uncertain create/link result must be inspected before retry; deterministic customer markers and exact target checks are required to avoid adopting an unrelated pre-existing Traccar object.
+- Traccar `Storage` methods and TRAKL JDBC repositories do not expose one shared transaction. The workflow therefore uses a recoverable sequence with explicit reconciliation, not a false claim of cross-system atomicity.
+
+### C. CI correction
+
+- Workflow run `50022884661` reached Java compilation and test execution; tests ran, but Checkstyle failed on indentation and an unnecessary fully-qualified type in `ProvisioningStepRepository`.
+- Those Checkstyle issues were corrected in commit `2e49a0f5eb47b8ebe96adaed87568dd58cd2a861`.
+- Workflow run `50023456499` for that corrected source commit was still running when this section was recorded. Do not mark the latest step-repository code verified until its run succeeds.
+- No Traccar user, group, device, permission, production database or deployment has been changed by this source review.
+
+### D. Next implementation slice
+
+Implement the internal customer root-group adapter first, including deterministic ownership markers, duplicate detection, safe registration into `trakl_customers.root_group_id`, and reconciliation tests. Then add user invitation/activation and permission linking. Device group assignment must be integrated with the existing customer-resource assignment rules and verified against group inheritance before enabling customer tracking routes.
