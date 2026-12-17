@@ -50,6 +50,13 @@ public final class CustomerInvitationService {
         return new TraklCreatedInvitation(invitationId, normalizedEmail, token, expiresAt);
     }
 
+    public long acceptInvitation(String token, int traccarUserId) {
+        if (token == null || token.length() != 43 || traccarUserId <= 0) {
+            throw new IllegalArgumentException("Invalid TRAKL invitation acceptance request");
+        }
+        return repository.acceptInvitation(sha256(token), traccarUserId);
+    }
+
     static String normalizeEmail(String email) {
         if (email == null) {
             throw new IllegalArgumentException("Invitation email is required");
