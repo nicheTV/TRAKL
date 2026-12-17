@@ -46,6 +46,8 @@ public class TraklSchemaMigrationTest {
         try (Connection connection = DriverManager.getConnection(url, username, password)) {
             assertTableExists(connection, "trakl_customers");
             assertTableExists(connection, "trakl_command_operations");
+            assertTableExists(connection, "trakl_invitations");
+            assertTableExists(connection, "trakl_invitation_resource_grants");
 
             long firstCustomerId = createCustomer(connection, "pg-test-customer-1");
             long secondCustomerId = createCustomer(connection, "pg-test-customer-2");
