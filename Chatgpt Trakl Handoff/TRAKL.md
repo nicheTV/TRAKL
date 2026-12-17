@@ -1130,3 +1130,120 @@ When the schema is approved:
 
 Repository source and migration conventions were inspected. The schema above is a proposal only. No migration file, Java model, API, test, database object, production record, permission, deployment or customer data was changed. The next engineering checkpoint is owner review of this relationship model and the listed policy decisions; only then should implementation planning become an approved migration.
 
+
+
+---
+
+## 17 — Recommended resolution of outstanding customer policy decisions (2026-12-16)
+
+The following are proposed launch defaults to close the eight policy questions in Section 16. They are intentionally conservative. They do not constitute owner approval or authorize implementation.
+
+### 1. Traccar login identity boundary
+
+**Recommendation: one ordinary Traccar login belongs to exactly one TRAKL customer.**
+
+- Enforce one active customer membership per Traccar user.
+- Do not use one login to combine unrelated retail, fleet and family customers.
+- Internal staff/support identities are not ordinary customer memberships; access is through separately recorded, time-bounded support grants.
+- If a person legitimately owns more than one customer account, use separate login identities initially. Revisit unified identity only with an explicit cross-customer authorization design.
+
+Reason: Traccar permissions are cumulative. A shared login across customer boundaries creates a high-risk permission-union problem.
+
+### 2. Retail reports and exports
+
+**Recommendation: allow scoped reports for the customer's own registered devices; disable bulk export initially.**
+
+- Permit only reports whose device scope is enforced server-side from the customer's active grants.
+- Do not allow arbitrary device IDs, group IDs or report parameters to bypass the scope.
+- Initially disable bulk CSV/Excel export and scheduled report delivery until their complete authorization paths are tested.
+- Re-enable specific export formats only after negative cross-customer tests prove the same scope as on-screen reports.
+- Historical tracking visibility after service expiry is governed separately by decision 6.
+
+### 3. Device commands
+
+**Recommendation: deny all customer-originated device commands at initial launch.**
+
+- This includes saved commands and custom commands.
+- The backend must enforce denial consistently in both command paths; frontend hiding is not security.
+- Do not expose immobilization, engine cut-off, output control, reboot, configuration, SMS or other remote-control actions to ordinary customer roles at launch.
+- A later allowlist requires command-by-command risk review, device/protocol compatibility checks, confirmation UX, audit records and runtime authorization tests.
+- Staff command access, if operationally necessary, must be a separate privileged workflow with explicit authorization and audit.
+
+### 4. Device configuration, geofences and notifications
+
+**Recommendation: keep device configuration TRAKL-controlled; permit only narrow customer-owned geofence and notification workflows after endpoint audit.**
+
+- Device configuration and remote settings changes: TRAKL-controlled; customer read-only access to safe display metadata.
+- Geofences: fleet owner may create/update/delete geofences registered to that same customer only, once all API paths and object relationships are tenant-checked. Fleet operators and family guardians receive view/use only. Retail geofence editing can be enabled only if the same checks are proven.
+- Notifications: customers may manage only notification preferences/objects that belong to their own customer and are explicitly assigned. They may not administer notification delivery to other users or use manager-only endpoints.
+- Until the relevant backend checks and tests exist, these capabilities remain disabled rather than relying on UI restrictions.
+
+### 5. Internal support access
+
+**Recommendation: explicit, ticket/reason-bound, time-limited, least-privilege access.**
+
+- Support staff remain non-admin and have no Traccar manager status or login-as-user capability.
+- Each grant names the customer, specific resources, permitted read/operation capabilities, reason/ticket reference, granting staff actor and expiry.
+- Default maximum grant duration: 60 minutes; extensions require a new recorded approval.
+- Initial policy: a designated support supervisor or TRAKL administrator authorizes the grant; the support operator cannot self-approve.
+- Access automatically expires and revocation immediately removes derived Traccar permission links and invalidates/restricts active sessions/tokens as technically required.
+- Record grant, use, extension, expiry and revocation events. Do not expose passwords or impersonate the customer.
+- Start with read-only access. Any support command or device configuration capability requires separate explicit approval and audit design.
+
+### 6. Service expiry and historical/account access
+
+**Recommendation: separate service entitlement from customer account and hardware ownership.**
+
+- On service expiry, suspend live tracking service and device command capability according to the agreed service terms; do not delete the customer, Traccar history, ownership evidence, invoices or entitlement history.
+- Preserve customer login for account, receipts, payment and hardware ownership information.
+- Default expired account access to read-only account/history views; no new device activation, command, configuration, user invitation or resource assignment until entitlement is active.
+- Do not automatically set Traccar `tc_users.expirationTime` or `tc_devices.expirationTime` from entitlement dates. Those fields can block access at a lower layer and may unintentionally remove access to billing/ownership history.
+- Historical location retention and customer visibility must follow an explicit privacy/contract retention schedule. No arbitrary retention period is introduced in this proposal.
+- Grace period, if offered, is a commercial policy and must be represented explicitly in entitlement state and service terms; do not silently infer it from Traccar expiry behavior.
+
+### 7. Customer share links
+
+**Recommendation: disabled for all customer roles at initial launch.**
+
+- Do not expose ShareResource or public share-token creation in customer workflows.
+- Do not rely only on a frontend feature flag; enforce denial server-side.
+- Revisit only after explicit scope, recipient, expiry, revocation, audit and data-minimization requirements are implemented and tested.
+- Existing Traccar share behavior includes group inheritance and default token expiry behavior; it is not an adequate TRAKL customer sharing policy by itself.
+
+### 8. Database portability
+
+**Recommendation: treat Neon PostgreSQL as the initial TRAKL production target, while avoiding unnecessary PostgreSQL-only schema features.**
+
+- Design standard TRAKL table DDL and constraints to remain portable where practical.
+- Use PostgreSQL-specific features only when they materially improve integrity and have an explicit alternative or accepted portability decision.
+- Before adding any Liquibase migration, verify the backend's supported database matrix and test the new changelog against the actual required targets. The current repository includes Traccar's generic migration machinery; the fact that production uses Neon does not by itself prove other targets have been dropped.
+- Do not introduce PostgreSQL-only JSONB, partial indexes, triggers or procedural functions into the first schema unless their value and portability impact are explicitly accepted.
+
+### Combined launch policy
+
+The resulting recommended launch posture is:
+
+- One customer boundary per ordinary login.
+- Customer-scoped read access to assigned devices and positions.
+- Scoped reports, with bulk export initially disabled.
+- No customer device commands or device configuration.
+- Narrow geofence/notification management only after endpoint-level tests pass.
+- No customer user provisioning or resource assignment; TRAKL controls onboarding initially.
+- Time-limited, supervisor-approved, read-only support access.
+- Expired customers retain account, ownership and billing history; tracking entitlement is suspended independently.
+- Customer share links disabled.
+- Neon PostgreSQL is the initial production target; migration remains portable where practical.
+
+### Approval checkpoint
+
+Owner approval is still required for these policy defaults before implementation. In particular, the owner should confirm:
+1. one login per customer;
+2. reports allowed but bulk exports initially disabled;
+3. all customer device commands denied at launch;
+4. device configuration controlled by TRAKL, with geofence/notification controls enabled only after audit;
+5. 60-minute supervisor-approved support grants;
+6. expired accounts retain read-only account/ownership/billing history, with tracking history governed by a separately approved retention schedule;
+7. share links disabled;
+8. Neon PostgreSQL as the initial target while preserving practical portability.
+
+No migration, schema, Java source, API, test, production data, permission, deployment or customer onboarding changes have been made by this policy proposal.
