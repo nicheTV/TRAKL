@@ -364,7 +364,7 @@
         CHECK (status IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'CLOSED'));
       ALTER TABLE trakl_customers
         ADD CONSTRAINT chk_trakl_active_customer_root
-        CHECK (status <> 'ACTIVE' OR root_group_id IS NOT NULL);
+        CHECK (status &lt;&gt; 'ACTIVE' OR root_group_id IS NOT NULL);
       ALTER TABLE trakl_memberships
         ADD CONSTRAINT chk_trakl_membership_role
         CHECK (role IN ('RETAIL_OWNER', 'FLEET_OWNER', 'FLEET_OPERATOR', 'FAMILY_GUARDIAN'));
