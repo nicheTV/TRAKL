@@ -6,8 +6,8 @@ import liquibase.database.Database;
 import liquibase.database.DatabaseFactory;
 import liquibase.resource.DirectoryResourceAccessor;
 import org.junit.jupiter.api.Assumptions;
-import org.postgresql.ds.PGSimpleDataSource;
 import org.junit.jupiter.api.Test;
+import org.postgresql.ds.PGSimpleDataSource;
 
 import java.nio.file.Path;
 import java.sql.Connection;
