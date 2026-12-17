@@ -2068,3 +2068,61 @@ Schema consequence: TRAKL-owned primary keys may use BIGINT, but every direct FK
 - Phase 1 work branch created: trakl-phase1-domain-foundation.
 - Branch base: the then-current trakl-production head containing Sections 27–28 and the owner-approved Phase 1 go-ahead.
 - All implementation changes in this phase are isolated to the working branch until reviewed and separately released.
+
+
+---
+
+## Section 30 — Phase 1 initial domain foundation implementation (2026-12-17)
+
+All changes below are isolated to branch trakl-phase1-domain-foundation. No production Neon database, production Fly app, live customer record, live permission, billing record or physical tracker was changed.
+
+### A. Additive Liquibase foundation drafted
+- Added schema/changelog-trakl-1.0.xml.
+- Added the new include after changelog-6.18.0.xml in schema/changelog-master.xml on the working branch only.
+- Initial domain tables:
+  - trakl_customers
+  - trakl_memberships
+  - trakl_customer_resources
+  - trakl_membership_resource_grants
+  - trakl_entitlements
+  - trakl_templates
+  - trakl_provisioning_operations
+  - trakl_provisioning_steps
+  - trakl_asset_ownership
+  - trakl_command_operations
+  - trakl_audit_events
+- TRAKL-owned primary keys use BIGINT. Direct Traccar references use the inspected INT type.
+- Customer-resource rows use explicit device/group reference columns and a shape check; partial unique indexes are PostgreSQL-specific and enforce one current tenant assignment per device/group.
+- Composite foreign keys enforce that membership grants and command operations refer to resources/memberships in the same customer. Command-operation resource FK also ties the target device ID to the registered device resource.
+- Customer, role, resource, provisioning and command state checks are included in a PostgreSQL-specific Liquibase changeset.
+- SIM usage ingestion table intentionally not included until the SIM provider's measured usage source and billing-day semantics are known.
+- Dedicated support-access grant table remains a subsequent schema step after the internal staff identity mapping is finalized.
+
+### B. Initial Java domain context
+Added:
+- org.traccar.trakl.domain.TraklCustomerType
+- org.traccar.trakl.domain.TraklRole
+- org.traccar.trakl.domain.TraklCustomerContext
+- org.traccar.trakl.domain.CustomerContextRepository
+
+The repository uses the existing injected JDBC DataSource, resolves the authenticated Traccar user ID to exactly one active TRAKL membership/customer, returns no context for missing/inactive membership/customer, and throws on ambiguous active membership rather than selecting one. It is not yet wired into API request authorization and does not expose customer endpoints.
+
+Added H2/JUnit tests for active resolution, missing membership, ambiguous membership and suspended customer behavior.
+
+### C. CI and validation status
+- Updated the Gradle workflow on this working branch to run on trakl-phase1-domain-foundation pushes (and retained the existing master trigger). This does not change production deployment workflow.
+- GitHub Actions build run for the latest branch commit was observed in progress at this checkpoint. Do not treat compilation, tests or Checkstyle as passed until a completed successful run is fetched.
+- No local Gradle execution was possible in the current environment because GitHub network access was unavailable to the local container.
+- The Liquibase changeset has not yet been executed against PostgreSQL. H2 unit tests, even if they pass, do not validate PostgreSQL partial indexes, composite FK creation, Liquibase SQL splitting, or migration from the current production schema.
+- The migration must be rehearsed on a disposable PostgreSQL database before any production release decision.
+
+### D. Next Phase 1 work
+1. Fetch final GitHub Actions result and resolve any compile/test/Checkstyle failures.
+2. Validate the Liquibase XML and run it against a disposable PostgreSQL 16/Neon-compatible database, including FK/index/check constraints.
+3. Add PostgreSQL integration tests for migration, tenant constraints, concurrent retail device assignment and idempotent provisioning.
+4. Implement transaction-aware repositories and services for customer context, authorization, resource registry and provisioning.
+5. Add staff/support grant model after internal staff identity mapping.
+6. Continue API integration tests before any customer route is enabled.
+
+### Status
+This is the first Phase 1 implementation slice, not a completed or production-ready tenant authorization system. The schema and Java context resolver are on an isolated branch; API enforcement, provisioning execution, support access, full authorization, PostgreSQL migration validation and release gates remain outstanding.
