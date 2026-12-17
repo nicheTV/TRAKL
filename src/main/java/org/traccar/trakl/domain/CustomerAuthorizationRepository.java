@@ -1,7 +1,6 @@
 package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
-
 import java.sql.SQLException;
 import javax.sql.DataSource;
 
