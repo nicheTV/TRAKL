@@ -1,7 +1,9 @@
 package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Types;
 import javax.sql.DataSource;
 
@@ -61,7 +63,7 @@ public final class CustomerResourceAssignmentRepository {
         }
     }
 
-    private static TraklCustomerType lockActiveCustomer(java.sql.Connection connection, long customerId)
+    private static TraklCustomerType lockActiveCustomer(Connection connection, long customerId)
             throws SQLException {
         try (var statement = connection.prepareStatement("""
                 SELECT customer_type
@@ -79,7 +81,7 @@ public final class CustomerResourceAssignmentRepository {
         }
     }
 
-    private static Long findCurrentResource(java.sql.Connection connection, long customerId, int deviceId)
+    private static Long findCurrentResource(Connection connection, long customerId, int deviceId)
             throws SQLException {
         try (var statement = connection.prepareStatement("""
                 SELECT id
@@ -94,7 +96,7 @@ public final class CustomerResourceAssignmentRepository {
         }
     }
 
-    private static boolean isAssignedToAnotherCustomer(java.sql.Connection connection, int deviceId)
+    private static boolean isAssignedToAnotherCustomer(Connection connection, int deviceId)
             throws SQLException {
         try (var statement = connection.prepareStatement("""
                 SELECT 1
@@ -108,7 +110,7 @@ public final class CustomerResourceAssignmentRepository {
         }
     }
 
-    private static boolean hasActiveEntitlement(java.sql.Connection connection, long customerId)
+    private static boolean hasActiveEntitlement(Connection connection, long customerId)
             throws SQLException {
         try (var statement = connection.prepareStatement("""
                 SELECT 1
@@ -125,7 +127,7 @@ public final class CustomerResourceAssignmentRepository {
         }
     }
 
-    private static Integer findActiveVehicleLimit(java.sql.Connection connection, long customerId)
+    private static Integer findActiveVehicleLimit(Connection connection, long customerId)
             throws SQLException {
         try (var statement = connection.prepareStatement("""
                 SELECT MAX(vehicle_limit) AS vehicle_limit
@@ -146,7 +148,7 @@ public final class CustomerResourceAssignmentRepository {
         }
     }
 
-    private static int countActiveDevices(java.sql.Connection connection, long customerId) throws SQLException {
+    private static int countActiveDevices(Connection connection, long customerId) throws SQLException {
         try (var statement = connection.prepareStatement("""
                 SELECT COUNT(*) AS active_device_count
                 FROM trakl_customer_resources
@@ -162,12 +164,12 @@ public final class CustomerResourceAssignmentRepository {
         }
     }
 
-    private static long insertDeviceResource(java.sql.Connection connection, long customerId, int deviceId)
+    private static long insertDeviceResource(Connection connection, long customerId, int deviceId)
             throws SQLException {
         try (var statement = connection.prepareStatement("""
                 INSERT INTO trakl_customer_resources (customer_id, resource_type, device_id, status)
                 VALUES (?, 'DEVICE', ?, 'ACTIVE')
-                """, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+                """, Statement.RETURN_GENERATED_KEYS)) {
             statement.setLong(1, customerId);
             statement.setInt(2, deviceId);
             statement.executeUpdate();
