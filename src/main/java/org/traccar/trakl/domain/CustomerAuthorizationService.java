@@ -12,16 +12,17 @@ public final class CustomerAuthorizationService {
     }
 
     public void authorize(TraklCustomerContext context, long resourceId, TraklAction action) {
-        if (context == null || action == null) {
-            throw new SecurityException("A valid TRAKL customer context and action are required");
+        if (context == null || action == null || resourceId <= 0) {
+            throw new SecurityException("A valid TRAKL customer context, resource and action are required");
         }
 
-        String resourceType = repository.findActiveResourceType(context.customerId(), resourceId);
-        if (resourceType == null) {
+        CustomerAuthorizationSnapshot snapshot = repository.findSnapshot(
+                context.membershipId(), context.customerId(), resourceId);
+        if (snapshot == null) {
             throw new SecurityException("Resource is not active within this TRAKL customer");
         }
 
-        if (!repository.hasActiveEntitlement(context.customerId())) {
+        if (!snapshot.activeEntitlement()) {
             throw new SecurityException("Customer does not have an active TRAKL entitlement");
         }
 
@@ -37,8 +38,7 @@ public final class CustomerAuthorizationService {
             throw new SecurityException("TRAKL member role does not match customer type");
         }
 
-        if (viewOnlyRole && !repository.hasActiveGrant(
-                context.membershipId(), context.customerId(), resourceId)) {
+        if (viewOnlyRole && !snapshot.activeGrant()) {
             throw new SecurityException("Member does not have an active grant for this resource");
         }
 
@@ -50,7 +50,7 @@ public final class CustomerAuthorizationService {
             throw new SecurityException("TRAKL action is not permitted");
         }
 
-        if (!owner || !"DEVICE".equals(resourceType)) {
+        if (!owner || !"DEVICE".equals(snapshot.resourceType())) {
             throw new SecurityException("Only retail and fleet owners may command their own devices");
         }
     }
