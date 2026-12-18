@@ -106,8 +106,8 @@ import org.traccar.speedlimit.OverpassSpeedLimitProvider;
 import org.traccar.speedlimit.SpeedLimitProvider;
 import org.traccar.storage.DatabaseStorage;
 import org.traccar.storage.MemoryStorage;
-import org.traccar.trakl.domain.TraklCommandDispatchPolicy;
 import org.traccar.storage.Storage;
+import org.traccar.trakl.domain.TraklCommandDispatchPolicy;
 import org.traccar.web.WebServer;
 
 import jakarta.annotation.Nullable;
