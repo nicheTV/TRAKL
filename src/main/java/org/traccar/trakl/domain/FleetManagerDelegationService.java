@@ -3,15 +3,22 @@ package org.traccar.trakl.domain;
 import jakarta.inject.Inject;
 
 public final class FleetManagerDelegationService {
-    private final FleetManagerDelegationRepository repository;
-    @Inject public FleetManagerDelegationService(FleetManagerDelegationRepository repository) { this.repository = repository; }
 
-    public void setOperatorAdministration(TraklCustomerContext actor, long managerMembershipId, boolean enabled, String reason) {
+    private final FleetManagerDelegationRepository repository;
+
+    @Inject
+    public FleetManagerDelegationService(FleetManagerDelegationRepository repository) {
+        this.repository = repository;
+    }
+
+    public void setOperatorAdministration(
+            TraklCustomerContext actor, long managerMembershipId, boolean enabled, String reason) {
         validateOwner(actor, managerMembershipId, reason);
         repository.setOperatorAdministration(actor, managerMembershipId, enabled, reason.trim());
     }
 
-    public void setVehicleCommandAuthority(TraklCustomerContext actor, long managerMembershipId, boolean enabled, String reason) {
+    public void setVehicleCommandAuthority(
+            TraklCustomerContext actor, long managerMembershipId, boolean enabled, String reason) {
         validateOwner(actor, managerMembershipId, reason);
         repository.setVehicleCommandAuthority(actor, managerMembershipId, enabled, reason.trim());
     }

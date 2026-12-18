@@ -195,7 +195,7 @@ public class TraklSchemaMigrationTest {
     private static void verifyManagerDelegationConstraint(Connection connection, long membershipId)
             throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT operator_admin_enabled
+                SELECT operator_admin_enabled, vehicle_command_enabled
                 FROM trakl_memberships
                 WHERE id = ?
                 """)) {

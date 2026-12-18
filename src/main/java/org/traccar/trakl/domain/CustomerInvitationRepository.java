@@ -40,7 +40,8 @@ public final class CustomerInvitationRepository {
             connection.setAutoCommit(false);
             try {
                 String customerType = lockEligibleCustomer(connection, customerId);
-                validateRole(connection, customerId, customerType, role, resources, invitedByUserId, vehicleCommandEnabled);
+                validateRole(connection, customerId, customerType, role, resources, invitedByUserId,
+                vehicleCommandEnabled);
                 verifyActiveResources(connection, customerId, resources);
 
                 try (var statement = connection.prepareStatement("""
