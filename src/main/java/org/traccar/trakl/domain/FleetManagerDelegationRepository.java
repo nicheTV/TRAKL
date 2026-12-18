@@ -19,8 +19,8 @@ public final class FleetManagerDelegationRepository {
     public List<TraklFleetManagerSummary> findActiveManagers(long customerId) {
         try (var connection = dataSource.getConnection();
                 var statement = connection.prepareStatement("""
-                        SELECT m.id AS membership_id, m.traccar_user_id,
-                               u.name, u.email, m.operator_admin_enabled, m.vehicle_command_enabled
+                        SELECT m.id AS membership_id, u.name, u.email,
+                               m.operator_admin_enabled, m.vehicle_command_enabled
                         FROM trakl_memberships m
                         INNER JOIN tc_users u ON u.id = m.traccar_user_id
                         WHERE m.customer_id = ? AND m.role = 'FLEET_MANAGER' AND m.status = 'ACTIVE'
@@ -67,6 +67,9 @@ public final class FleetManagerDelegationRepository {
             try {
                 verifyFleetOwner(connection, actor);
                 verifyActiveManager(connection, actor.customerId(), managerMembershipId);
+                if (enabled) {
+                    verifyActiveEntitlement(connection, actor.customerId());
+                }
 
                 String updateSql = "UPDATE trakl_memberships SET " + column
                         + " = ? WHERE id = ? AND customer_id = ?"
@@ -118,6 +121,24 @@ public final class FleetManagerDelegationRepository {
             try (var resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {
                     throw new SecurityException("Only the active fleet owner may delegate manager capabilities");
+                }
+            }
+        }
+    }
+
+    private static void verifyActiveEntitlement(Connection connection, long customerId) throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                SELECT 1
+                FROM trakl_entitlements
+                WHERE customer_id = ? AND status = 'ACTIVE'
+                  AND starts_at <= CURRENT_TIMESTAMP
+                  AND (ends_at IS NULL OR ends_at > CURRENT_TIMESTAMP)
+                LIMIT 1
+                """)) {
+            statement.setLong(1, customerId);
+            try (var resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    throw new SecurityException("An active TRAKL entitlement is required to grant manager authority");
                 }
             }
         }
