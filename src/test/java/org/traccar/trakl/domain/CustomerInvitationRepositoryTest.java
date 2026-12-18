@@ -273,23 +273,36 @@ public class CustomerInvitationRepositoryTest {
 
     @Test
     public void managerInvitationCarriesOwnerSelectedCommandPermissionIntoMembership() throws Exception {
-        TraklCreatedInvitation invitation = service.createInvitation(2, "command-manager@example.com",
-                TraklRole.FLEET_MANAGER, Set.of(), 21, true, Duration.ofDays(2));
-        try (Connection c = dataSource.getConnection(); Statement st = c.createStatement()) {
-            st.execute("INSERT INTO tc_users (id,email,administrator,user_limit,disabled) VALUES (81,'command-manager@example.com',FALSE,0,FALSE)");
+        TraklCreatedInvitation invitation = service.createInvitation(
+                2, "command-manager@example.com", TraklRole.FLEET_MANAGER,
+                Set.of(), 21, true, Duration.ofDays(2));
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    INSERT INTO tc_users (id, email, administrator, user_limit, disabled)
+                    VALUES (81, 'command-manager@example.com', FALSE, 0, FALSE)
+                    """);
         }
         long membershipId = service.acceptInvitation(invitation.token(), 81);
-        try (Connection c = dataSource.getConnection(); var st = c.prepareStatement(
-                "SELECT vehicle_command_enabled FROM trakl_memberships WHERE id = ?")) {
-            st.setLong(1, membershipId);
-            try (var rs = st.executeQuery()) { assertTrue(rs.next()); assertTrue(rs.getBoolean(1)); }
+        try (Connection connection = dataSource.getConnection();
+                var statement = connection.prepareStatement("""
+                        SELECT vehicle_command_enabled
+                        FROM trakl_memberships
+                        WHERE id = ?
+                        """)) {
+            statement.setLong(1, membershipId);
+            try (var resultSet = statement.executeQuery()) {
+                assertTrue(resultSet.next());
+                assertTrue(resultSet.getBoolean(1));
+            }
         }
     }
 
     @Test
     public void nonManagerInvitationCannotCarryCommandPermission() {
-        assertThrows(SecurityException.class, () -> service.createInvitation(1, "guardian@example.com",
-                TraklRole.FAMILY_GUARDIAN, Set.of(101L), null, true, Duration.ofDays(2)));
+        assertThrows(SecurityException.class, () -> service.createInvitation(
+                1, "guardian@example.com", TraklRole.FAMILY_GUARDIAN,
+                Set.of(101L), null, true, Duration.ofDays(2)));
     }
 
     @Test
