@@ -74,7 +74,8 @@ public class CustomerInvitationRepositoryTest {
                         traccar_user_id INT NOT NULL UNIQUE,
                         role VARCHAR(32) NOT NULL,
                         status VARCHAR(24) NOT NULL,
-                        operator_admin_enabled BOOLEAN NOT NULL DEFAULT FALSE
+                        operator_admin_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                        vehicle_command_enabled BOOLEAN NOT NULL DEFAULT FALSE
                     )
                     """);
             statement.execute("""
@@ -100,6 +101,7 @@ public class CustomerInvitationRepositoryTest {
                         accepted_at TIMESTAMP,
                         accepted_by_user_id INT,
                         revoked_at TIMESTAMP,
+                        vehicle_command_enabled BOOLEAN NOT NULL DEFAULT FALSE,
                         CONSTRAINT uq_trakl_pending_invitation_email UNIQUE (customer_id, email, status)
                     )
                     """);
@@ -267,6 +269,27 @@ public class CustomerInvitationRepositoryTest {
         assertThrows(SecurityException.class, () -> service.createInvitation(
                 2, "another-manager@example.com", TraklRole.FLEET_MANAGER,
                 Set.of(), 23, Duration.ofDays(2)));
+    }
+
+    @Test
+    public void managerInvitationCarriesOwnerSelectedCommandPermissionIntoMembership() throws Exception {
+        TraklCreatedInvitation invitation = service.createInvitation(2, "command-manager@example.com",
+                TraklRole.FLEET_MANAGER, Set.of(), 21, true, Duration.ofDays(2));
+        try (Connection c = dataSource.getConnection(); Statement st = c.createStatement()) {
+            st.execute("INSERT INTO tc_users (id,email,administrator,user_limit,disabled) VALUES (81,'command-manager@example.com',FALSE,0,FALSE)");
+        }
+        long membershipId = service.acceptInvitation(invitation.token(), 81);
+        try (Connection c = dataSource.getConnection(); var st = c.prepareStatement(
+                "SELECT vehicle_command_enabled FROM trakl_memberships WHERE id = ?")) {
+            st.setLong(1, membershipId);
+            try (var rs = st.executeQuery()) { assertTrue(rs.next()); assertTrue(rs.getBoolean(1)); }
+        }
+    }
+
+    @Test
+    public void nonManagerInvitationCannotCarryCommandPermission() {
+        assertThrows(SecurityException.class, () -> service.createInvitation(1, "guardian@example.com",
+                TraklRole.FAMILY_GUARDIAN, Set.of(101L), null, true, Duration.ofDays(2)));
     }
 
     @Test

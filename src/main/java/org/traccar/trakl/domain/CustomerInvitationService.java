@@ -25,13 +25,13 @@ public final class CustomerInvitationService {
         this.repository = repository;
     }
 
-    public TraklCreatedInvitation createInvitation(
-            long customerId,
-            String email,
-            TraklRole role,
-            Set<Long> resourceIds,
-            Integer invitedByUserId,
-            Duration lifetime) {
+    public TraklCreatedInvitation createInvitation(long customerId, String email, TraklRole role,
+            Set<Long> resourceIds, Integer invitedByUserId, Duration lifetime) {
+        return createInvitation(customerId, email, role, resourceIds, invitedByUserId, false, lifetime);
+    }
+
+    public TraklCreatedInvitation createInvitation(long customerId, String email, TraklRole role,
+            Set<Long> resourceIds, Integer invitedByUserId, boolean vehicleCommandEnabled, Duration lifetime) {
         String normalizedEmail = normalizeEmail(email);
         if (role == null || lifetime == null
                 || lifetime.compareTo(MINIMUM_LIFETIME) < 0
@@ -46,7 +46,8 @@ public final class CustomerInvitationService {
         String tokenHash = sha256(token);
         Instant expiresAt = Instant.now().plus(lifetime);
         long invitationId = repository.createInvitation(
-                customerId, normalizedEmail, role, tokenHash, invitedByUserId, expiresAt, resourceIds);
+                customerId, normalizedEmail, role, tokenHash, invitedByUserId, expiresAt, resourceIds,
+                vehicleCommandEnabled);
         return new TraklCreatedInvitation(invitationId, normalizedEmail, token, expiresAt);
     }
 
