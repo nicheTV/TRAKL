@@ -34,6 +34,7 @@ import org.traccar.broadcast.BroadcastService;
 import org.traccar.broadcast.MulticastBroadcastService;
 import org.traccar.broadcast.NullBroadcastService;
 import org.traccar.broadcast.RedisBroadcastService;
+import org.traccar.command.CommandDispatchPolicy;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 import org.traccar.database.LdapProvider;
@@ -105,6 +106,7 @@ import org.traccar.speedlimit.OverpassSpeedLimitProvider;
 import org.traccar.speedlimit.SpeedLimitProvider;
 import org.traccar.storage.DatabaseStorage;
 import org.traccar.storage.MemoryStorage;
+import org.traccar.trakl.domain.TraklCommandDispatchPolicy;
 import org.traccar.storage.Storage;
 import org.traccar.web.WebServer;
 
