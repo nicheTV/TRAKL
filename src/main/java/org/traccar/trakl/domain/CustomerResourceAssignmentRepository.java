@@ -15,6 +15,23 @@ public final class CustomerResourceAssignmentRepository {
         this.dataSource = dataSource;
     }
 
+    public boolean isTraklDevice(int deviceId) {
+        try (var connection = dataSource.getConnection();
+                var statement = connection.prepareStatement("""
+                        SELECT 1
+                        FROM trakl_customer_resources
+                        WHERE device_id = ?
+                        LIMIT 1
+                        """)) {
+            statement.setInt(1, deviceId);
+            try (var resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        } catch (SQLException error) {
+            throw new IllegalStateException("Failed to resolve TRAKL device assignment", error);
+        }
+    }
+
     public long assignDevice(long customerId, int deviceId) {
         try (var connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);

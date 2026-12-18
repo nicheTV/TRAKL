@@ -23,6 +23,7 @@ import org.traccar.BaseProtocol;
 import org.traccar.ServerManager;
 import org.traccar.api.ExtendedObjectResource;
 import org.traccar.command.CommandSender;
+import org.traccar.command.CommandDispatchPolicy;
 import org.traccar.command.CommandSenderManager;
 import org.traccar.database.CommandsManager;
 import org.traccar.helper.LogAction;
@@ -68,6 +69,9 @@ public class CommandResource extends ExtendedObjectResource<Command> {
 
     @Inject
     private CommandsManager commandsManager;
+
+    @Inject
+    private CommandDispatchPolicy commandDispatchPolicy;
 
     @Inject
     private ServerManager serverManager;
@@ -135,6 +139,7 @@ public class CommandResource extends ExtendedObjectResource<Command> {
         if (groupId > 0) {
             permissionsService.checkPermission(Group.class, getUserId(), groupId);
             var devices = DeviceUtil.getAccessibleDevices(storage, getUserId(), List.of(), List.of(groupId));
+            devices.forEach(device -> commandDispatchPolicy.checkDispatchAllowed(device.getId()));
             List<QueuedCommand> queuedCommands = new ArrayList<>();
             for (Device device : devices) {
                 Command command = QueuedCommand.fromCommand(entity).toCommand();
@@ -149,6 +154,7 @@ public class CommandResource extends ExtendedObjectResource<Command> {
             }
         } else {
             permissionsService.checkPermission(Device.class, getUserId(), entity.getDeviceId());
+            commandDispatchPolicy.checkDispatchAllowed(entity.getDeviceId());
             QueuedCommand queuedCommand = commandsManager.sendCommand(entity);
             if (queuedCommand != null) {
                 return Response.accepted(queuedCommand).build();

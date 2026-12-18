@@ -21,6 +21,7 @@ import org.traccar.ServerManager;
 import org.traccar.broadcast.BroadcastInterface;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.command.CommandSender;
+import org.traccar.command.CommandDispatchPolicy;
 import org.traccar.command.CommandSenderManager;
 import org.traccar.model.Command;
 import org.traccar.model.Device;
@@ -57,13 +58,14 @@ public class CommandsManager implements BroadcastInterface {
     private final NotificationManager notificationManager;
     private final CacheManager cacheManager;
     private final CommandSenderManager commandSenderManager;
+    private final CommandDispatchPolicy commandDispatchPolicy;
 
     @Inject
     public CommandsManager(
             Storage storage, ServerManager serverManager, @Nullable SmsManager smsManager,
             ConnectionManager connectionManager, BroadcastService broadcastService,
             NotificationManager notificationManager, CacheManager cacheManager,
-            CommandSenderManager commandSenderManager) {
+            CommandSenderManager commandSenderManager, CommandDispatchPolicy commandDispatchPolicy) {
         this.storage = storage;
         this.serverManager = serverManager;
         this.smsManager = smsManager;
@@ -72,11 +74,13 @@ public class CommandsManager implements BroadcastInterface {
         this.notificationManager = notificationManager;
         this.cacheManager = cacheManager;
         this.commandSenderManager = commandSenderManager;
+        this.commandDispatchPolicy = commandDispatchPolicy;
         broadcastService.registerListener(this);
     }
 
     public QueuedCommand sendCommand(Command command) throws Exception {
         long deviceId = command.getDeviceId();
+        commandDispatchPolicy.checkDispatchAllowed(deviceId);
         Device device = storage.getObject(Device.class, new Request(
                 new Columns.All(), new Condition.Equals("id", deviceId)));
         String data = command.getString(Command.KEY_DATA);
@@ -131,6 +135,7 @@ public class CommandsManager implements BroadcastInterface {
                     new Columns.All(),
                     new Condition.Equals("deviceId", deviceId),
                     new Order("id", false, count)));
+            commands.forEach(command -> commandDispatchPolicy.checkDispatchAllowed(command.getDeviceId()));
             Map<Event, Position> events = new HashMap<>();
             for (var command : commands) {
                 storage.removeObject(QueuedCommand.class, new Request(

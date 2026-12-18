@@ -128,6 +128,7 @@ public class MainModule extends AbstractModule {
 
     @Override
     protected void configure() {
+        bind(CommandDispatchPolicy.class).to(TraklCommandDispatchPolicy.class).in(Scopes.SINGLETON);
         bindConstant().annotatedWith(Names.named("configFile")).to(configFile);
         bind(Config.class).asEagerSingleton();
         bind(Timer.class).toProvider(() -> new HashedWheelTimer(
