@@ -27,10 +27,11 @@ public final class CustomerAuthorizationService {
         }
 
         boolean owner = context.role() == TraklRole.RETAIL_OWNER || context.role() == TraklRole.FLEET_OWNER;
+        boolean fleetManager = context.role() == TraklRole.FLEET_MANAGER;
         boolean fleetOperator = context.role() == TraklRole.FLEET_OPERATOR;
-        boolean viewOnlyRole = context.role() == TraklRole.FAMILY_GUARDIAN;
+        boolean familyGuardian = context.role() == TraklRole.FAMILY_GUARDIAN;
 
-        if (!owner && !viewOnlyRole && !fleetOperator) {
+        if (!owner && !fleetManager && !fleetOperator && !familyGuardian) {
             throw new SecurityException("TRAKL membership role is not authorized");
         }
 
@@ -38,21 +39,29 @@ public final class CustomerAuthorizationService {
             throw new SecurityException("TRAKL owner role does not match customer type");
         }
 
-        if (viewOnlyRole && !isGrantRequiredRoleValidForCustomerType(context)) {
-            throw new SecurityException("TRAKL member role does not match customer type");
+        if ((fleetManager || fleetOperator) && context.customerType() != TraklCustomerType.FLEET) {
+            throw new SecurityException("Fleet membership role does not match customer type");
         }
 
-        if (fleetOperator && (context.customerType() != TraklCustomerType.FLEET
-                || !snapshot.traklApprovedOperatorTracking())) {
-            throw new SecurityException("Fleet operator tracking visibility requires TRAKL approval");
+        if (familyGuardian && context.customerType() != TraklCustomerType.FAMILY) {
+            throw new SecurityException("Family guardian role does not match customer type");
         }
 
-        if (viewOnlyRole && !snapshot.activeGrant()) {
-            throw new SecurityException("Member does not have an active grant for this resource");
+        if (fleetOperator && !snapshot.activeOperatorService()) {
+            throw new SecurityException(
+                    "Fleet operator visibility requires an active operator-service entitlement covering the fleet");
+        }
+
+        if (familyGuardian && !snapshot.activeGrant()) {
+            throw new SecurityException("Family guardian does not have an active grant for this resource");
         }
 
         if (action == TraklAction.VIEW_TRACKING) {
             return;
+        }
+
+        if (fleetManager || fleetOperator || familyGuardian) {
+            throw new SecurityException("This TRAKL membership is read-only");
         }
 
         if (action != TraklAction.ENGINE_STOP && action != TraklAction.ENGINE_RESUME) {
@@ -69,12 +78,5 @@ public final class CustomerAuthorizationService {
                 && context.role() == TraklRole.RETAIL_OWNER)
                 || (context.customerType() == TraklCustomerType.FLEET
                 && context.role() == TraklRole.FLEET_OWNER);
-    }
-
-    private static boolean isGrantRequiredRoleValidForCustomerType(TraklCustomerContext context) {
-        return (context.customerType() == TraklCustomerType.FLEET
-                && context.role() == TraklRole.FLEET_OPERATOR)
-                || (context.customerType() == TraklCustomerType.FAMILY
-                && context.role() == TraklRole.FAMILY_GUARDIAN);
     }
 }
