@@ -41,7 +41,7 @@ public final class CustomerInvitationRepository {
             try {
                 String customerType = lockEligibleCustomer(connection, customerId);
                 validateRole(connection, customerId, customerType, role, resources, invitedByUserId,
-                vehicleCommandEnabled);
+                        vehicleCommandEnabled);
                 verifyActiveResources(connection, customerId, resources);
 
                 try (var statement = connection.prepareStatement("""
