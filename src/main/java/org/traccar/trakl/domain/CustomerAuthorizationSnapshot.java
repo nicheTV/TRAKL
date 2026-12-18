@@ -4,5 +4,5 @@ public record CustomerAuthorizationSnapshot(
         String resourceType,
         boolean activeEntitlement,
         boolean activeGrant,
-        boolean traklApprovedOperatorTracking) {
+        boolean activeOperatorService) {
 }
