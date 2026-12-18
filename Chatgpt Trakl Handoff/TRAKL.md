@@ -2700,3 +2700,12 @@ This is an approved product/security design decision. The invitation checkbox an
 The manager delegation foundation commit `fb648501579590eac5a6a7f09cda661ccc7c5541` passed GitHub Actions Build Project run `50275447562` on 2026-12-18. That CI result verifies the code present in that commit, not this newly approved command-delegation feature.
 
 No production migration, deployment, invitation, permission grant, or production command authorization change is authorized by this decision. Implement and test the distinct capability on the development branch, then update this handoff with exact code and CI evidence.
+
+
+### Section 41 implementation progress — development branch (2026-12-18)
+
+- Development commit `66b7a20db46820b901520adf5767846d587d9a99` adds Liquibase migration 1.4, a separate `vehicle_command_enabled` capability on manager memberships and invitations, and backend command authorization lookup. Both database flags default false and are constrained to fleet-manager records.
+- Development commit `a4f963782bbd285a36cbb88f4c259b67d27384de` adds owner-controlled grant/revoke service and repository behavior. The owner is revalidated against the database; the target must be an active manager in the same fleet; the permission update and audit event are transactional.
+- Development commit `e63b13bb1d18c20bab625a0cc983bb395867b5ef` carries the owner's optional command-authority choice through manager invitation creation and acceptance into the manager membership. Existing invitation callers default to false. Non-manager invitations cannot carry this capability.
+- Authorization and delegation tests cover default denial, grant, revocation and audit. Invitation tests cover transfer of the selected flag during activation and reject non-manager delegation. PostgreSQL migration assertions are being expanded. GitHub Actions run 50363865647 was pending at the time of this note; do not treat the changes as build-verified until it completes successfully.
+- No production migration, deployment, manager invitation or production permission change has occurred. The user-facing checkbox and subsequent manager-management control still require frontend integration.

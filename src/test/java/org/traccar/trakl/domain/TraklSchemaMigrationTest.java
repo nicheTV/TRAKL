@@ -51,6 +51,8 @@ public class TraklSchemaMigrationTest {
             assertTableExists(connection, "trakl_invitation_resource_grants");
             assertTableExists(connection, "trakl_operator_tracking_grants");
             assertColumnExists(connection, "trakl_memberships", "operator_admin_enabled");
+            assertColumnExists(connection, "trakl_memberships", "vehicle_command_enabled");
+            assertColumnExists(connection, "trakl_invitations", "vehicle_command_enabled");
 
             long firstCustomerId = createCustomer(connection, "pg-test-customer-1");
             long secondCustomerId = createCustomer(connection, "pg-test-customer-2");
@@ -201,6 +203,7 @@ public class TraklSchemaMigrationTest {
             try (ResultSet resultSet = statement.executeQuery()) {
                 assertTrue(resultSet.next());
                 assertFalse(resultSet.getBoolean("operator_admin_enabled"));
+                assertFalse(resultSet.getBoolean("vehicle_command_enabled"));
             }
         }
 
@@ -215,10 +218,26 @@ public class TraklSchemaMigrationTest {
             }
         });
 
+        assertThrows(SQLException.class, () -> {
+            try (PreparedStatement statement = connection.prepareStatement("""
+                    UPDATE trakl_memberships SET vehicle_command_enabled = TRUE WHERE id = ?
+                    """)) {
+                statement.setLong(1, membershipId);
+                statement.executeUpdate();
+            }
+        });
+
         try (PreparedStatement statement = connection.prepareStatement("""
                 UPDATE trakl_memberships
                 SET role = 'FLEET_MANAGER', operator_admin_enabled = TRUE
                 WHERE id = ?
+                """)) {
+            statement.setLong(1, membershipId);
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+                UPDATE trakl_memberships SET vehicle_command_enabled = TRUE WHERE id = ?
                 """)) {
             statement.setLong(1, membershipId);
             assertEquals(1, statement.executeUpdate());
