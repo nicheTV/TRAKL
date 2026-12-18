@@ -35,7 +35,7 @@ public final class CustomerInvitationRepository {
             connection.setAutoCommit(false);
             try {
                 String customerType = lockEligibleCustomer(connection, customerId);
-                validateRole(customerType, role, resources);
+                validateRole(connection, customerId, customerType, role, resources, invitedByUserId);
                 verifyActiveResources(connection, customerId, resources);
 
                 try (var statement = connection.prepareStatement("""
@@ -115,7 +115,8 @@ public final class CustomerInvitationRepository {
             try {
                 InvitationAcceptance invitation = lockPendingInvitation(connection, tokenHash);
                 String customerType = lockEligibleCustomer(connection, invitation.customerId());
-                validateRole(customerType, invitation.role(), loadInvitationResourceIds(connection, invitation.id()));
+                validateRole(connection, invitation.customerId(), customerType, invitation.role(),
+                        loadInvitationResourceIds(connection, invitation.id()), invitation.invitedByUserId());
                 verifyInvitedUser(connection, traccarUserId, invitation.email());
 
                 long membershipId = insertMembership(connection, invitation, traccarUserId);
@@ -299,16 +300,87 @@ public final class CustomerInvitationRepository {
         }
     }
 
-    private static void validateRole(String customerType, TraklRole role, Set<Long> resourceIds) {
+    private static void validateRole(
+            Connection connection, long customerId, String customerType, TraklRole role,
+            Set<Long> resourceIds, Integer invitedByUserId) throws SQLException {
         boolean valid = switch (role) {
-            case RETAIL_OWNER -> "RETAIL".equals(customerType) && resourceIds.isEmpty();
-            case FLEET_OWNER -> "FLEET".equals(customerType) && resourceIds.isEmpty();
-            case FLEET_MANAGER -> "FLEET".equals(customerType) && resourceIds.isEmpty();
-            case FLEET_OPERATOR -> "FLEET".equals(customerType) && resourceIds.isEmpty();
+            case RETAIL_OWNER, FLEET_OWNER -> false;
+            case FLEET_MANAGER -> "FLEET".equals(customerType) && resourceIds.isEmpty()
+                    && isActiveFleetOwner(connection, customerId, invitedByUserId);
+            case FLEET_OPERATOR -> "FLEET".equals(customerType) && resourceIds.isEmpty()
+                    && hasActiveOperatorService(connection, customerId)
+                    && isAuthorizedOperatorInviter(connection, customerId, invitedByUserId);
             case FAMILY_GUARDIAN -> "FAMILY".equals(customerType) && !resourceIds.isEmpty();
         };
         if (!valid) {
-            throw new SecurityException("Invitation role or resource scope does not match customer type");
+            throw new SecurityException("Invitation role, inviter authority or service entitlement is invalid");
+        }
+    }
+
+    private static boolean isActiveFleetOwner(
+            Connection connection, long customerId, Integer invitedByUserId) throws SQLException {
+        if (invitedByUserId == null) {
+            return false;
+        }
+        try (var statement = connection.prepareStatement("""
+                SELECT 1 FROM trakl_memberships
+                WHERE customer_id = ? AND traccar_user_id = ?
+                  AND role = 'FLEET_OWNER' AND status = 'ACTIVE'
+                """)) {
+            statement.setLong(1, customerId);
+            statement.setInt(2, invitedByUserId);
+            try (var resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
+    private static boolean isAuthorizedOperatorInviter(
+            Connection connection, long customerId, Integer invitedByUserId) throws SQLException {
+        if (invitedByUserId == null) {
+            return false;
+        }
+        try (var statement = connection.prepareStatement("""
+                SELECT 1 FROM trakl_memberships
+                WHERE customer_id = ? AND traccar_user_id = ? AND status = 'ACTIVE'
+                  AND (role = 'FLEET_OWNER'
+                       OR (role = 'FLEET_MANAGER' AND operator_admin_enabled = TRUE))
+                """)) {
+            statement.setLong(1, customerId);
+            statement.setInt(2, invitedByUserId);
+            try (var resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
+    private static boolean hasActiveOperatorService(Connection connection, long customerId) throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                SELECT 1
+                FROM trakl_entitlements e
+                WHERE e.customer_id = ? AND e.product_code = 'FLEET_OPERATOR_SERVICE'
+                  AND e.status = 'ACTIVE'
+                  AND e.starts_at <= CURRENT_TIMESTAMP
+                  AND (e.ends_at IS NULL OR e.ends_at > CURRENT_TIMESTAMP)
+                  AND e.vehicle_limit > 0
+                  AND e.vehicle_limit >= (
+                      SELECT COUNT(*) FROM trakl_customer_resources r
+                      WHERE r.customer_id = e.customer_id
+                        AND r.status = 'ACTIVE' AND r.resource_type = 'DEVICE'
+                  )
+                  AND (
+                      SELECT COUNT(*) FROM trakl_entitlements active_operator
+                      WHERE active_operator.customer_id = e.customer_id
+                        AND active_operator.product_code = 'FLEET_OPERATOR_SERVICE'
+                        AND active_operator.status = 'ACTIVE'
+                        AND active_operator.starts_at <= CURRENT_TIMESTAMP
+                        AND (active_operator.ends_at IS NULL OR active_operator.ends_at > CURRENT_TIMESTAMP)
+                  ) = 1
+                """)) {
+            statement.setLong(1, customerId);
+            try (var resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
         }
     }
 
