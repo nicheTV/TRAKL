@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd" logicalFilePath="changelog-trakl-1.4">
+  <changeSet author="trakl" id="trakl-1.4-fleet-manager-command-delegation">
+    <addColumn tableName="trakl_memberships"><column name="vehicle_command_enabled" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false" /></column></addColumn>
+    <addColumn tableName="trakl_invitations"><column name="vehicle_command_enabled" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false" /></column></addColumn>
+    <sql>ALTER TABLE trakl_memberships ADD CONSTRAINT ck_trakl_vehicle_command_fleet_manager CHECK (vehicle_command_enabled = FALSE OR role = 'FLEET_MANAGER'); ALTER TABLE trakl_invitations ADD CONSTRAINT ck_trakl_invitation_vehicle_command_manager CHECK (vehicle_command_enabled = FALSE OR role = 'FLEET_MANAGER');</sql>
+  </changeSet>
+</databaseChangeLog>
