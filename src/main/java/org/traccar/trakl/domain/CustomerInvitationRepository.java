@@ -303,7 +303,7 @@ public final class CustomerInvitationRepository {
         boolean valid = switch (role) {
             case RETAIL_OWNER -> "RETAIL".equals(customerType) && resourceIds.isEmpty();
             case FLEET_OWNER -> "FLEET".equals(customerType) && resourceIds.isEmpty();
-            case FLEET_OPERATOR -> "FLEET".equals(customerType) && !resourceIds.isEmpty();
+            case FLEET_OPERATOR -> "FLEET".equals(customerType) && resourceIds.isEmpty();
             case FAMILY_GUARDIAN -> "FAMILY".equals(customerType) && !resourceIds.isEmpty();
         };
         if (!valid) {
