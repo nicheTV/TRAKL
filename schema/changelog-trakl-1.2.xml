@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd"
+ logicalFilePath="changelog-trakl-1.2">
+ <changeSet author="trakl" id="trakl-1.2-operator-tracking-approval">
+  <createTable tableName="trakl_operator_tracking_grants">
+   <column name="id" type="BIGINT" autoIncrement="true"><constraints primaryKey="true" nullable="false" /></column>
+   <column name="customer_id" type="BIGINT"><constraints nullable="false" /></column>
+   <column name="membership_id" type="BIGINT"><constraints nullable="false" /></column>
+   <column name="resource_id" type="BIGINT"><constraints nullable="false" /></column>
+   <column name="status" type="VARCHAR(16)"><constraints nullable="false" /></column>
+   <column name="approved_by_user_id" type="INT"><constraints nullable="false" /></column>
+   <column name="approval_reason" type="VARCHAR(1000)"><constraints nullable="false" /></column>
+   <column name="granted_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"><constraints nullable="false" /></column>
+   <column name="revoked_at" type="TIMESTAMP" />
+  </createTable>
+  <addForeignKeyConstraint baseTableName="trakl_operator_tracking_grants" baseColumnNames="customer_id, membership_id"
+   constraintName="fk_trakl_operator_tracking_membership" referencedTableName="trakl_memberships"
+   referencedColumnNames="customer_id, id" onDelete="RESTRICT" />
+  <addForeignKeyConstraint baseTableName="trakl_operator_tracking_grants" baseColumnNames="resource_id, customer_id"
+   constraintName="fk_trakl_operator_tracking_resource" referencedTableName="trakl_customer_resources"
+   referencedColumnNames="id, customer_id" onDelete="RESTRICT" />
+  <addForeignKeyConstraint baseTableName="trakl_operator_tracking_grants" baseColumnNames="approved_by_user_id"
+   constraintName="fk_trakl_operator_tracking_approver" referencedTableName="tc_users"
+   referencedColumnNames="id" onDelete="RESTRICT" />
+  <createIndex tableName="trakl_operator_tracking_grants" indexName="idx_trakl_operator_tracking_active">
+   <column name="membership_id" /><column name="resource_id" /><column name="status" /><column name="revoked_at" />
+  </createIndex>
+ </changeSet>
+</databaseChangeLog>
