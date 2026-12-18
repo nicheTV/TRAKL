@@ -2442,3 +2442,84 @@ This is the internal invitation-issuance foundation, not a public invitation end
 - Added PostgreSQL migration assertions for both invitation tables.
 - Added H2 repository tests for normalized email, one-way token storage, role/customer compatibility, active entitlement/root-group requirements, explicit same-customer device grants, expiry/email validation, and atomic membership activation with one-time token use.
 - Latest GitHub Actions validation is pending. No production migration, invitation email, customer account, membership, Traccar user, permission link or deployment has been created.
+
+
+---
+
+## Section 38 — Customer roles, delegated management and controlled tracking visibility (2026-12-17)
+
+### A. Approved operating model
+
+The customer access model distinguishes account ownership, delegated business management, vehicle operation, tracking visibility and TRAKL-provided management. These are separate concepts and must not be collapsed into Traccar administrator/manager flags.
+
+#### Fleet customer
+
+- **Fleet owner** is the ultimate customer-side authority for the business account and its fleet. The owner can appoint and remove business managers, subject to TRAKL policy and the purchased service.
+- **Business manager** receives delegated fleet-management authority. A manager cannot appoint/remove other managers, transfer ownership, remove the owner, or elevate their own privileges. The owner may separately authorize a manager to invite/remove fleet operators; that authority is not automatic and must be represented explicitly.
+- **Fleet operator** has no vehicle-location visibility by default and has no invitation ability. Vehicle operators normally report theft, loss or operational incidents to appointed management. Management uses TRAKL to locate vehicles and take any separately authorized action.
+- **Exceptional operator tracking visibility** is permitted only where an operational use case requires it (for example, taxi fleets coordinating nearby vehicles). It is read-only and must be explicitly approved and assigned by TRAKL. A customer owner or manager may request this capability but cannot grant it themselves. An operator cannot grant it to another operator.
+- Operator tracking visibility must be limited to explicit device resources, never inherited from a customer root group or broad category group. It does not include commands, configuration, user management or invitation rights.
+
+#### TRAKL-provided paid management
+
+- Paid management is a separate commercial service/entitlement, not a transfer of customer ownership and not an ordinary customer membership role.
+- Authorized TRAKL personnel receive an internal staff identity and a separately recorded, customer-scoped management assignment appropriate to the purchased service and staff authority level.
+- Staff access must be named, scoped, audited and least-privilege. Support remains read-only by default and ticket/reason-bound under the existing support-access policy. No unrestricted impersonation.
+- Internal staff invitations/assignments use an internal authorization workflow, not the customer invitation workflow.
+
+#### Retail customer
+
+- Retail is a single-vehicle customer model. No ordinary customer invitation or delegated management capability is required at launch.
+- Exceptional additional access, if ever needed, is handled by TRAKL rather than exposed as a retail self-service invitation feature.
+
+#### Family customer
+
+- The subscribing/initial parent is the **primary guardian** and remains the household authority.
+- At launch, the primary guardian receives one complimentary additional-guardian invitation as a promotional entitlement.
+- The additional guardian receives the same approved household tracking visibility as the primary guardian, but cannot invite or revoke guardians, manage the subscription, or change the primary guardian.
+- Only the primary guardian may revoke the additional guardian. Replacing/reinstating the complimentary guardian or obtaining further guardian access requires TRAKL assistance/authorization.
+- The primary guardian role must remain explicitly identifiable and must not transfer automatically if that membership is revoked or becomes inactive.
+- The complimentary invitation allowance is a one-time promotional entitlement, separate from customer identity and tracking-resource authorization.
+
+### B. Invitation policy
+
+| Customer / role | Who may initiate | Invitation scope |
+|---|---|---|
+| Retail owner | TRAKL-controlled onboarding | No ordinary customer invitations |
+| Fleet owner | Owner | Business manager; fleet operator |
+| Fleet manager | Only when owner has explicitly enabled operator administration | Fleet operator only; never another manager |
+| Fleet operator | Nobody acting as operator | No invitation capability |
+| Family primary guardian | Primary guardian | One complimentary additional guardian |
+| Family additional guardian | Nobody acting as additional guardian | No invitation capability |
+| TRAKL internal staff | Authorized TRAKL approver | Separate internal staff/customer assignment workflow |
+
+A customer invitation is an access offer; membership activation establishes the actual customer relationship. Neither is a commercial trial. Trials and paid service periods remain customer entitlements and are independent of invitations and membership roles.
+
+### C. Authorization implementation requirements
+
+The current Phase 1 implementation has only the initial roles `RETAIL_OWNER`, `FLEET_OWNER`, `FLEET_OPERATOR`, and `FAMILY_GUARDIAN`. The current authorization service permits an operator to view a device when any active membership resource grant exists. That is not sufficient for the newly approved policy: an ordinary owner-issued operator invitation must not create tracking visibility.
+
+Before customer-facing endpoints are enabled, the domain model/schema must be extended to distinguish at least:
+- Fleet owner and fleet manager.
+- Fleet operator membership from separately TRAKL-approved operator tracking visibility.
+- Family primary guardian and additional guardian.
+- Manager capabilities for operator administration, explicitly enabled by the owner.
+- TRAKL internal staff identities and customer-scoped staff assignments, separate from customer memberships.
+- The one-time family additional-guardian promotional allowance.
+- Commercial management-service entitlements, separate from roles and identity.
+
+Operator location access must be fail-closed unless an active, explicit, TRAKL-authorized visibility grant exists for the exact device. Invitation acceptance alone must never create that exceptional grant. Owner/manager authority to manage business users must be enforced server-side and must not be inferred from UI visibility or Traccar `userLimit`.
+
+Do not implement staff roles by assigning Traccar administrator/manager flags. Do not create broad Traccar permission links as a substitute for TRAKL membership, capability and resource authorization.
+
+### D. Scope and implementation sequence
+
+1. Extend the role and capability model, preserving the existing customer/resource tenant boundary.
+2. Add explicit grant provenance/authority so TRAKL-approved operator visibility cannot be created through customer invitations.
+3. Add primary/additional guardian identity and the one-time promotional allowance with revocation rules.
+4. Add owner-controlled manager capabilities, including operator administration, without manager-of-manager authority.
+5. Design the separate internal staff/customer assignment and paid-management entitlement model.
+6. Add repository and authorization tests, including negative tests proving that customer-issued invitations cannot enable operator tracking.
+7. Only then implement invitation actor authorization, Traccar account creation/linking, email delivery and public activation endpoints.
+
+No pricing tiers are being finalized in this phase. No production migration, deployment, customer account, staff assignment, membership, Traccar permission link or live tracking visibility has been created by this decision record.
