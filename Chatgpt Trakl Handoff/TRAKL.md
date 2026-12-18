@@ -2523,3 +2523,48 @@ Do not implement staff roles by assigning Traccar administrator/manager flags. D
 7. Only then implement invitation actor authorization, Traccar account creation/linking, email delivery and public activation endpoints.
 
 No pricing tiers are being finalized in this phase. No production migration, deployment, customer account, staff assignment, membership, Traccar permission link or live tracking visibility has been created by this decision record.
+
+
+---
+
+## Section 39 — Default-deny fleet operator tracking visibility (2026-12-17)
+
+### A. Authorization behavior changed
+
+The customer authorization path now distinguishes ordinary membership resource grants from the exceptional TRAKL-approved operator tracking grant.
+
+- A fleet operator cannot view vehicle locations merely because a customer invitation or ordinary membership resource grant references a device.
+- Fleet operator `VIEW_TRACKING` requires a matching active row in `trakl_operator_tracking_grants` for the exact membership, customer and device.
+- The grant must be active, not revoked, and have a grant timestamp no later than the current time.
+- Operator commands remain denied, including when the exceptional tracking grant exists.
+- Family guardian access continues to use the ordinary explicit membership resource grant.
+- Fleet owner and retail owner command rules remain unchanged.
+
+### B. Invitation behavior tightened
+
+A customer-issued `FLEET_OPERATOR` invitation must contain no tracking resource grants. It can establish the operator membership identity, but it cannot grant location visibility. Any employment/vehicle assignment record and any exceptional tracking authorization are separate concepts.
+
+### C. Additive database migration
+
+Added `changelog-trakl-1.2.xml`, included after TRAKL 1.1. It creates `trakl_operator_tracking_grants` with:
+- Customer, membership and exact resource identity.
+- Active/revoked lifecycle.
+- Required approver Traccar user ID and non-empty approval reason.
+- Grant timestamp and revocation timestamp.
+- Composite foreign keys that ensure membership and resource belong to the same customer.
+- An index for membership/resource/status/revocation lookups.
+
+### D. Important limitation — staff approval is not yet enforceable
+
+The current migration records an approver user ID but does not yet prove that the approver is an authorized TRAKL staff member. No public or customer-facing method creates these rows, and no operator visibility should be enabled until the separate internal staff identity/authorization model and a staff-only grant/revocation service are implemented.
+
+The table is an authorization ledger foundation, not a completed staff approval workflow. Do not insert grants manually or expose a route for customers to create them.
+
+### E. Tests and validation status
+
+- Authorization tests now assert that ordinary customer resource grants do not enable operator tracking.
+- Positive test asserts exact matching TRAKL approval enables read-only tracking but still does not enable commands.
+- Negative test asserts approval for a different resource does not grant visibility.
+- PostgreSQL migration integration test asserts the new table exists.
+- Latest branch commits include this implementation. GitHub Actions validation must complete successfully before marking it build-verified.
+- No production database migration, customer-facing route, staff authorization workflow, operator visibility grant or deployment has been created.
