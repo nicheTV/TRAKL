@@ -1,7 +1,8 @@
 package org.traccar.trakl.domain;
 
-import jakarta.inject.Inject;
 import org.traccar.command.CommandDispatchPolicy;
+
+import jakarta.inject.Inject;
 
 public final class TraklCommandDispatchPolicy implements CommandDispatchPolicy {
 
