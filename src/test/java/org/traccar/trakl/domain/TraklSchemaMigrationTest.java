@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,6 +50,7 @@ public class TraklSchemaMigrationTest {
             assertTableExists(connection, "trakl_invitations");
             assertTableExists(connection, "trakl_invitation_resource_grants");
             assertTableExists(connection, "trakl_operator_tracking_grants");
+            assertColumnExists(connection, "trakl_memberships", "operator_admin_enabled");
 
             long firstCustomerId = createCustomer(connection, "pg-test-customer-1");
             long secondCustomerId = createCustomer(connection, "pg-test-customer-2");
@@ -60,6 +62,7 @@ public class TraklSchemaMigrationTest {
 
             int userId = createUser(connection);
             long membershipId = createMembership(connection, firstCustomerId, userId);
+            verifyManagerDelegationConstraint(connection, membershipId);
             long secondResourceId = createDeviceResource(connection, secondCustomerId, createDevice(
                     connection, "trakl-pg-test-device-2"));
 
@@ -183,6 +186,67 @@ public class TraklSchemaMigrationTest {
             try (ResultSet resultSet = statement.getGeneratedKeys()) {
                 assertTrue(resultSet.next());
                 return resultSet.getInt(1);
+            }
+        }
+    }
+
+    private static void verifyManagerDelegationConstraint(Connection connection, long membershipId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT operator_admin_enabled
+                FROM trakl_memberships
+                WHERE id = ?
+                """)) {
+            statement.setLong(1, membershipId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertTrue(resultSet.next());
+                assertFalse(resultSet.getBoolean("operator_admin_enabled"));
+            }
+        }
+
+        assertThrows(SQLException.class, () -> {
+            try (PreparedStatement statement = connection.prepareStatement("""
+                    UPDATE trakl_memberships
+                    SET operator_admin_enabled = TRUE
+                    WHERE id = ?
+                    """)) {
+                statement.setLong(1, membershipId);
+                statement.executeUpdate();
+            }
+        });
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+                UPDATE trakl_memberships
+                SET role = 'FLEET_MANAGER', operator_admin_enabled = TRUE
+                WHERE id = ?
+                """)) {
+            statement.setLong(1, membershipId);
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        assertThrows(SQLException.class, () -> {
+            try (PreparedStatement statement = connection.prepareStatement("""
+                    UPDATE trakl_memberships
+                    SET role = 'FLEET_OPERATOR'
+                    WHERE id = ?
+                    """)) {
+                statement.setLong(1, membershipId);
+                statement.executeUpdate();
+            }
+        });
+    }
+
+    private static void assertColumnExists(Connection connection, String tableName, String columnName)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = ? AND column_name = ?
+                """)) {
+            statement.setString(1, tableName);
+            statement.setString(2, columnName);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertTrue(resultSet.next());
             }
         }
     }
