@@ -16,6 +16,8 @@
  */
 package org.traccar.database;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.traccar.BaseProtocol;
 import org.traccar.ServerManager;
 import org.traccar.broadcast.BroadcastInterface;
@@ -43,12 +45,15 @@ import org.traccar.storage.query.Request;
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
 @Singleton
 public class CommandsManager implements BroadcastInterface {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(CommandsManager.class);
 
     private final Storage storage;
     private final ServerManager serverManager;
@@ -135,9 +140,19 @@ public class CommandsManager implements BroadcastInterface {
                     new Columns.All(),
                     new Condition.Equals("deviceId", deviceId),
                     new Order("id", false, count)));
-            commands.forEach(command -> commandDispatchPolicy.checkDispatchAllowed(command.getDeviceId()));
-            Map<Event, Position> events = new HashMap<>();
+            var dispatchableCommands = new ArrayList<QueuedCommand>();
             for (var command : commands) {
+                try {
+                    commandDispatchPolicy.checkDispatchAllowed(command.getDeviceId());
+                    dispatchableCommands.add(command);
+                } catch (SecurityException error) {
+                    LOGGER.warn("Discarding queued command for TRAKL-managed device {}", command.getDeviceId());
+                    storage.removeObject(QueuedCommand.class, new Request(
+                            new Condition.Equals("id", command.getId())));
+                }
+            }
+            Map<Event, Position> events = new HashMap<>();
+            for (var command : dispatchableCommands) {
                 storage.removeObject(QueuedCommand.class, new Request(
                         new Condition.Equals("id", command.getId())));
 
@@ -146,7 +161,7 @@ public class CommandsManager implements BroadcastInterface {
                 events.put(event, null);
             }
             notificationManager.updateEvents(events);
-            return commands.stream().map(QueuedCommand::toCommand).toList();
+            return dispatchableCommands.stream().map(QueuedCommand::toCommand).toList();
         } catch (StorageException e) {
             throw new RuntimeException(e);
         }

@@ -32,7 +32,6 @@ public final class FleetManagerDelegationRepository {
                 while (resultSet.next()) {
                     managers.add(new TraklFleetManagerSummary(
                             resultSet.getLong("membership_id"),
-                            resultSet.getInt("traccar_user_id"),
                             resultSet.getString("name"),
                             resultSet.getString("email"),
                             resultSet.getBoolean("operator_admin_enabled"),
