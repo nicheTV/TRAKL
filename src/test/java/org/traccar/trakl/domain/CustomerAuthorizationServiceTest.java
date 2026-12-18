@@ -114,6 +114,42 @@ public class CustomerAuthorizationServiceTest {
                 () -> authorizationService.authorize(context, 2001, TraklAction.ENGINE_STOP));
     }
 
+
+    @Test
+    public void fleetOperatorCanViewOnlyWhenTraklApprovalExistsAndStillCannotCommand() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                var statement = connection.prepareStatement("""
+                        INSERT INTO trakl_operator_tracking_grants
+                            (membership_id, customer_id, resource_id, status, granted_at)
+                        VALUES (202, 2, 2001, 'ACTIVE', CURRENT_TIMESTAMP)
+                        """)) {
+            statement.executeUpdate();
+        }
+
+        var context = new TraklCustomerContext(
+                2, 202, 22, TraklCustomerType.FLEET, TraklRole.FLEET_OPERATOR);
+        assertDoesNotThrow(() -> authorizationService.authorize(context, 2001, TraklAction.VIEW_TRACKING));
+        assertThrows(SecurityException.class,
+                () -> authorizationService.authorize(context, 2001, TraklAction.ENGINE_STOP));
+    }
+
+    @Test
+    public void operatorApprovalForAnotherResourceDoesNotGrantVisibility() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                var statement = connection.prepareStatement("""
+                        INSERT INTO trakl_operator_tracking_grants
+                            (membership_id, customer_id, resource_id, status, granted_at)
+                        VALUES (202, 2, 2999, 'ACTIVE', CURRENT_TIMESTAMP)
+                        """)) {
+            statement.executeUpdate();
+        }
+
+        var context = new TraklCustomerContext(
+                2, 202, 22, TraklCustomerType.FLEET, TraklRole.FLEET_OPERATOR);
+        assertThrows(SecurityException.class,
+                () -> authorizationService.authorize(context, 2001, TraklAction.VIEW_TRACKING));
+    }
+
     @Test
     public void familyGuardianCanViewGrantedDeviceButCannotCommand() {
         var context = new TraklCustomerContext(
