@@ -27,7 +27,15 @@ public class CustomerAuthorizationServiceTest {
                 Statement statement = connection.createStatement()) {
             statement.execute("DROP TABLE IF EXISTS trakl_membership_resource_grants");
             statement.execute("DROP TABLE IF EXISTS trakl_customer_resources");
+            statement.execute("DROP TABLE IF EXISTS trakl_operator_tracking_grants");
             statement.execute("DROP TABLE IF EXISTS trakl_entitlements");
+            statement.execute("""
+                    CREATE TABLE trakl_operator_tracking_grants (
+                        membership_id BIGINT NOT NULL, customer_id BIGINT NOT NULL,
+                        resource_id BIGINT NOT NULL, status VARCHAR(16) NOT NULL,
+                        granted_at TIMESTAMP NOT NULL, revoked_at TIMESTAMP
+                    )
+                    """);
             statement.execute("""
                     CREATE TABLE trakl_customer_resources (
                         id BIGINT PRIMARY KEY,
@@ -96,11 +104,12 @@ public class CustomerAuthorizationServiceTest {
     }
 
     @Test
-    public void fleetOperatorCanViewGrantedDeviceButCannotCommand() {
+    public void fleetOperatorCannotViewDeviceWithoutTraklApproval() {
         var context = new TraklCustomerContext(
                 2, 202, 22, TraklCustomerType.FLEET, TraklRole.FLEET_OPERATOR);
 
-        assertDoesNotThrow(() -> authorizationService.authorize(context, 2001, TraklAction.VIEW_TRACKING));
+        assertThrows(SecurityException.class,
+                () -> authorizationService.authorize(context, 2001, TraklAction.VIEW_TRACKING));
         assertThrows(SecurityException.class,
                 () -> authorizationService.authorize(context, 2001, TraklAction.ENGINE_STOP));
     }
