@@ -2652,3 +2652,51 @@ This is an approved product/security decision, not a claim that the feature is i
 - The current generic `validateRole` allows `RETAIL_OWNER` invitations. That is inconsistent with Section 38's retail no-invitations launch rule. Correct the policy in the invitation service/repository layer and add a negative regression test.
 - Family guardian invitations must retain their existing explicit resource grants and primary/additional guardian distinction; do not broaden family authorization while implementing fleet operator access.
 - No code or migration was changed in this follow-up audit. These are verified source-level requirements for the implementation sequence.
+
+---
+
+## Section 41 — Owner-delegated fleet manager vehicle-command authority (2026-12-18)
+
+**This section refines the fleet manager command policy in earlier sections.** Fleet owner authority remains ultimate. A fleet manager does not receive vehicle-command capability merely by being appointed; the owner may explicitly delegate that capability to an individual manager.
+
+### A. Manager invitation choice
+
+- During the fleet owner's manager invitation workflow, present an optional, unchecked-by-default checkbox: "Allow this manager to issue authorized vehicle commands."
+- If selected by the owner, the permission is attached to that specific manager membership when the invitation is accepted/activated.
+- If not selected, the manager receives the ordinary delegated management capabilities but no vehicle-command capability.
+- Do not allow a manager to grant this permission to themselves or another manager.
+- Manager appointment and vehicle-command delegation are separate permissions. Existing operator-administration delegation is also separate and must not imply command authority.
+
+### B. Owner-controlled lifecycle
+
+- The fleet owner can later grant, revoke, or restore vehicle-command authority for each individual manager without removing the manager's membership or issuing a replacement invitation.
+- A revocation must take effect server-side for subsequent command authorization checks.
+- Re-enabling the permission requires an explicit owner action and must be audited.
+- The permission is scoped to the manager's active membership in that one fleet. It cannot be transferred across customers or memberships.
+- If the manager membership is suspended, revoked, or otherwise inactive, command authority is unavailable regardless of the stored delegation setting.
+
+### C. Command scope and safety
+
+- A fleet owner retains authorized vehicle-command capability for the fleet.
+- A fleet manager may issue only the TRAKL-allowlisted commands on individual vehicles in their own fleet when the owner has explicitly delegated command authority.
+- A manager without that delegation is denied commands. Fleet operators remain unable to issue commands, and operator-service entitlement does not confer command authority.
+- No group-wide or fleet-wide command dispatch.
+- All existing command safety requirements remain mandatory: fresh trustworthy stationary evidence before immobilization; deny when status is stale, contradictory, unavailable or untrustworthy; explicit confirmation identifying the exact vehicle and consequence; idempotency/duplicate-dispatch protection; durable audit; and truthful queued/sent/acknowledged/failed/indeterminate states.
+- Restoration remains separately allowlisted, separately confirmed, exact-device targeted and subject to safe recovery requirements.
+- Delegated authority does not expand the allowlist or bypass device compatibility, relay, firmware/protocol, acknowledgement or safe-recovery gates.
+
+### D. Backend enforcement and audit
+
+- Store command delegation as a distinct owner-controlled membership capability, default false. Do not reuse `operator_admin_enabled`; operator invitation administration and vehicle command authority are different powers.
+- Enforce the capability in the backend command authorization path for every command, not only in the user interface.
+- Derive the actor, customer and membership from trusted authenticated server context. Client-supplied IDs or checkbox values cannot establish owner authority.
+- Record the owner, target manager membership, grant/revocation action, reason where required, and timestamp in the audit trail.
+- Command audit records must continue to identify the actual manager who issued a command and the exact vehicle and command outcome.
+
+### E. Decision and implementation status
+
+This is an approved product/security design decision. The invitation checkbox and subsequent owner grant/revoke control are requirements for the eventual customer workflow. The existing manager delegation foundation currently implements the separate operator-administration capability only; it does not yet implement vehicle-command delegation. Do not treat this decision as a live feature or reuse the operator-administration flag as a shortcut.
+
+The manager delegation foundation commit `fb648501579590eac5a6a7f09cda661ccc7c5541` passed GitHub Actions Build Project run `50275447562` on 2026-12-18. That CI result verifies the code present in that commit, not this newly approved command-delegation feature.
+
+No production migration, deployment, invitation, permission grant, or production command authorization change is authorized by this decision. Implement and test the distinct capability on the development branch, then update this handoff with exact code and CI evidence.
