@@ -2630,3 +2630,13 @@ This is an approved product/security decision, not a claim that the feature is i
 5. Implement fleet-scoped, read-only operator authorization across covered fleet vehicles, with negative tenant-isolation and entitlement-expiry tests.
 6. Reconcile or replace the earlier exact-device trakl_operator_tracking_grants mechanism only after reviewing all references and migration implications.
 7. Update this record with verified implementation and CI evidence. No production migration or deployment without separate authorization.
+
+### Section 40 implementation progress — 2026-12-18
+
+- Development-branch CI checkpoint resolved: commit `86f8867c70dae56534eee1ecd423ab65736cde8c`, Build Project run `50213453052` (#111), completed successfully. The `./gradlew build --no-daemon --stacktrace` step passed.
+- Initial source review confirms the current operator authorization still relies on `trakl_operator_tracking_grants` exact-resource rows. This is superseded by the fleet-wide entitlement model in Section 40 and must not be treated as the final workflow.
+- The current invitation repository recognizes `FLEET_OPERATOR` but does not check a dedicated `FLEET_OPERATOR_SERVICE` entitlement or its covered-vehicle allowance at issuance and activation.
+- Current `TraklRole` does not yet include `FLEET_MANAGER`; no explicit owner-delegated operator-invitation capability exists in the membership model.
+- Current invitation validation also permits a `RETAIL_OWNER` invitation, which conflicts with the approved no-ordinary-retail-invitations-at-launch rule and must be corrected when invitation authorization is revised.
+- Existing family guardian resource-grant behavior is separate and must be preserved while fleet operator authorization is changed.
+- No implementation migration or production change has been made for the Section 40 model yet. The next code phase must address entitlement modeling, trusted actor authorization, manager delegation, invitation/activation gating, and fleet-wide read-only authorization with tenant-isolation tests.
