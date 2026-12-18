@@ -6,89 +6,79 @@ import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.Statement;
-import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CustomerContextRepositoryTest {
 
-    private DataSource dataSource;
     private CustomerContextRepository repository;
 
     @BeforeEach
     public void setUp() throws Exception {
-        JdbcDataSource h2 = new JdbcDataSource();
-        h2.setURL("jdbc:h2:mem:traklcontext;DB_CLOSE_DELAY=-1");
-        dataSource = h2;
+        JdbcDataSource dataSource = new JdbcDataSource();
+        dataSource.setURL("jdbc:h2:mem:traklcontext" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
         repository = new CustomerContextRepository(dataSource);
 
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
-            statement.execute("DROP TABLE IF EXISTS trakl_memberships");
-            statement.execute("DROP TABLE IF EXISTS trakl_customers");
             statement.execute("""
                     CREATE TABLE trakl_customers (
                         id BIGINT PRIMARY KEY,
-                        customer_type VARCHAR(16) NOT NULL,
-                        status VARCHAR(24) NOT NULL
+                        customer_type VARCHAR(16),
+                        status VARCHAR(24)
                     )
                     """);
             statement.execute("""
                     CREATE TABLE trakl_memberships (
                         id BIGINT PRIMARY KEY,
-                        customer_id BIGINT NOT NULL,
-                        traccar_user_id INT NOT NULL,
-                        role VARCHAR(32) NOT NULL,
-                        status VARCHAR(24) NOT NULL
+                        customer_id BIGINT,
+                        traccar_user_id INT,
+                        role VARCHAR(32),
+                        status VARCHAR(24)
                     )
                     """);
             statement.execute("""
-                    INSERT INTO trakl_customers (id, customer_type, status)
-                    VALUES (10, 'FLEET', 'ACTIVE')
+                    INSERT INTO trakl_customers VALUES
+                    (1, 'FLEET', 'ACTIVE'),
+                    (2, 'FAMILY', 'SUSPENDED')
                     """);
             statement.execute("""
-                    INSERT INTO trakl_memberships (id, customer_id, traccar_user_id, role, status)
-                    VALUES (20, 10, 7, 'FLEET_OWNER', 'ACTIVE')
+                    INSERT INTO trakl_memberships VALUES
+                    (10, 1, 100, 'FLEET_OWNER', 'ACTIVE'),
+                    (11, 1, 101, 'FLEET_MANAGER', 'REVOKED'),
+                    (12, 2, 102, 'FAMILY_GUARDIAN', 'ACTIVE'),
+                    (13, 1, 103, 'FLEET_MANAGER', 'ACTIVE'),
+                    (14, 1, 103, 'FLEET_MANAGER', 'ACTIVE')
                     """);
         }
     }
 
     @Test
-    public void resolvesExactlyOneActiveCustomerContext() {
-        var result = repository.findActiveContext(7);
-
-        assertEquals(
-                new TraklCustomerContext(10L, 20L, 7, TraklCustomerType.FLEET, TraklRole.FLEET_OWNER),
-                result.orElseThrow());
+    public void resolvesOnlyTheAuthenticatedUsersActiveMembership() {
+        var context = repository.findActiveContext(100);
+        assertTrue(context.isPresent());
+        assertEquals(1, context.get().customerId());
+        assertEquals(10, context.get().membershipId());
+        assertEquals(100, context.get().traccarUserId());
+        assertEquals(TraklCustomerType.FLEET, context.get().customerType());
+        assertEquals(TraklRole.FLEET_OWNER, context.get().role());
     }
 
     @Test
-    public void missingMembershipFailsClosed() {
-        assertTrue(repository.findActiveContext(999).isEmpty());
+    public void revokedMembershipDoesNotResolveAnActiveContext() {
+        assertFalse(repository.findActiveContext(101).isPresent());
     }
 
     @Test
-    public void ambiguousActiveMembershipFailsClosed() throws Exception {
-        try (Connection connection = dataSource.getConnection();
-                Statement statement = connection.createStatement()) {
-            statement.execute("""
-                    INSERT INTO trakl_memberships (id, customer_id, traccar_user_id, role, status)
-                    VALUES (21, 10, 7, 'FLEET_OPERATOR', 'ACTIVE')
-                    """);
-        }
-
-        assertThrows(IllegalStateException.class, () -> repository.findActiveContext(7));
+    public void suspendedCustomerDoesNotResolveAnActiveContext() {
+        assertFalse(repository.findActiveContext(102).isPresent());
     }
 
     @Test
-    public void suspendedCustomerFailsClosed() throws Exception {
-        try (Connection connection = dataSource.getConnection();
-                Statement statement = connection.createStatement()) {
-            statement.execute("UPDATE trakl_customers SET status = 'SUSPENDED' WHERE id = 10");
-        }
-
-        assertTrue(repository.findActiveContext(7).isEmpty());
+    public void ambiguousActiveMembershipFailsClosed() {
+        assertThrows(IllegalStateException.class, () -> repository.findActiveContext(103));
     }
 }

@@ -9,22 +9,33 @@ import java.sql.Statement;
 import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class FleetManagerDelegationServiceTest {
 
     private DataSource dataSource;
     private FleetManagerDelegationService service;
+    private FleetManagerDelegationRepository repository;
 
     @BeforeEach
     public void setUp() throws Exception {
         JdbcDataSource h2 = new JdbcDataSource();
         h2.setURL("jdbc:h2:mem:traklmanager" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
         dataSource = h2;
-        service = new FleetManagerDelegationService(new FleetManagerDelegationRepository(dataSource));
+        repository = new FleetManagerDelegationRepository(dataSource);
+        service = new FleetManagerDelegationService(repository);
 
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE tc_users (
+                        id INT PRIMARY KEY,
+                        name VARCHAR(128),
+                        email VARCHAR(320)
+                    )
+                    """);
             statement.execute("""
                     CREATE TABLE trakl_customers (
                         id BIGINT PRIMARY KEY,
@@ -63,6 +74,13 @@ public class FleetManagerDelegationServiceTest {
                     )
                     """);
             statement.execute("""
+                    INSERT INTO tc_users VALUES
+                    (100, 'Fleet Owner', 'owner@example.com'),
+                    (101, 'Manager Alpha', 'alpha@example.com'),
+                    (102, 'Manager Beta', 'beta@example.com'),
+                    (200, 'Other Manager', 'other@example.com')
+                    """);
+            statement.execute("""
                     INSERT INTO trakl_customers
                     VALUES (1, 'FLEET', 'ACTIVE'), (2, 'FLEET', 'ACTIVE')
                     """);
@@ -79,6 +97,25 @@ public class FleetManagerDelegationServiceTest {
                            (20, 2, 200, 'FLEET_MANAGER', 'ACTIVE', FALSE, FALSE)
                     """);
         }
+    }
+
+    @Test
+    public void managerListReturnsOnlyActiveManagersInTheOwnersFleet() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    UPDATE trakl_memberships
+                    SET vehicle_command_enabled = TRUE
+                    WHERE id = 11
+                    """);
+        }
+
+        var managers = repository.findActiveManagers(1);
+        assertEquals(1, managers.size());
+        assertEquals("Manager Alpha", managers.get(0).name());
+        assertEquals("alpha@example.com", managers.get(0).email());
+        assertTrue(managers.get(0).vehicleCommandEnabled());
+        assertFalse(managers.get(0).operatorAdministrationEnabled());
     }
 
     @Test
