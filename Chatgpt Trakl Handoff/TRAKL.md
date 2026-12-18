@@ -2568,3 +2568,65 @@ The table is an authorization ledger foundation, not a completed staff approval 
 - PostgreSQL migration integration test asserts the new table exists.
 - Latest branch commits include this implementation. GitHub Actions validation must complete successfully before marking it build-verified.
 - No production database migration, customer-facing route, staff authorization workflow, operator visibility grant or deployment has been created.
+
+
+---
+
+## Section 40 — Approved fleet operator service and fleet-wide read-only visibility (2026-12-18)
+
+**This section supersedes any conflicting operator invitation, per-operator assignment, or exceptional per-device visibility wording in Sections 38 and 39.** The default-deny security principle remains, but the approved commercial and access model is now the following.
+
+### A. Standard fleet service
+
+- The standard fleet product is designed for the owner and business management team.
+- The owner has ultimate authority. The owner may invite business managers. Managers cannot appoint/remove managers, elevate themselves, transfer ownership or override the owner.
+- Managers receive the fleet-management capabilities delegated by the owner, subject to TRAKL policy. They can oversee vehicles and operational/driver records through the business interface.
+- A business may prepare its operational setup in TRAKL, including vehicle records and internal driver/operator records or associations, without creating operator user accounts.
+- No operator invitation, operator account, or operator tracking access is included automatically in the standard fleet service.
+- Registering a driver/operator internally or associating that person with a vehicle does not create a TRAKL login or grant tracking visibility.
+
+### B. One optional fleet operator service entitlement
+
+- Operator onboarding and operator tracking are one optional, commercially enabled fleet service. There are not separate operator-account and vehicle-visibility allowances.
+- The fleet owner must request the service from TRAKL. Neither the owner nor a business manager can activate it, purchase/expand it, or bypass TRAKL's enablement controls through the customer UI.
+- TRAKL enables the service against the fleet's agreed commercial entitlement and covered-vehicle allowance.
+- The agreed vehicle allowance is the commercial capacity basis for the service. It is not a separate per-operator device-assignment counter.
+- Once TRAKL enables the service, the owner and only those managers explicitly authorized for operator administration may issue operator invitations under that service. Do not invent a separate invitation quota unless a later commercial agreement explicitly introduces one.
+- Without the entitlement, customer-side operator invitations must be denied server-side. No operator account is created merely because a driver/operator record exists.
+
+### C. Fleet-wide read-only access after activation
+
+- An operator who accepts an authorized invitation under an enabled operator service receives read-only tracking visibility across the vehicles in that operator's own fleet that are covered by the fleet's active service entitlement.
+- There is no per-operator-to-vehicle assignment workflow and no requirement for management to allocate individual vehicle viewing grants.
+- The service is for the fleet's operational tracking purpose. It does not expose vehicles belonging to another customer or another fleet.
+- The operator receives no vehicle commands, configuration access, customer/user administration, manager appointment/removal, invitation authority, billing/subscription management, or permission-granting capability.
+- The owner retains ultimate authority. Manager operator-administration capability, where enabled by the owner, is limited to issuing/removing operator invitations and cannot create managers or change the commercial entitlement.
+- Revoking an operator's membership or operator-service access removes that operator's fleet tracking visibility.
+
+### D. Commercial and authorization interpretation
+
+- Keep one operator-service entitlement and its covered-fleet-vehicle allowance as the source of truth.
+- Do not implement separate paid counters for operator accounts and operator-visible vehicle assignments.
+- Do not charge or count the same fleet vehicle differently merely because the business has a different number of operators.
+- The entitlement must be checked server-side when issuing an operator invitation, activating an operator membership, and authorizing operator tracking reads. Expired, suspended, revoked, or insufficient entitlement fails closed.
+- The backend derives the operator's customer/fleet scope from the authenticated TRAKL membership. A client-supplied customer or group ID is never authoritative.
+- Operator tracking visibility is read-only and fleet-scoped. It must not be implemented by granting a broad shared category group or by trusting frontend hiding.
+- TRAKL remains responsible for enabling, changing, suspending and commercially authorizing the service. Customer-side management only operates within the enabled entitlement and delegated capability.
+
+### E. Implementation consequences and status
+
+The existing trakl_operator_tracking_grants table and exact-device approval path are an earlier technical foundation and do not yet implement this approved fleet-wide commercial model. Do not expose or populate that mechanism as the final customer workflow. Reassess whether it should be replaced or adapted to a fleet-level operator-service entitlement and fleet-scoped read-only authorization.
+
+The existing invitation implementation must also be revised: its current FLEET_OPERATOR path is not yet a complete entitlement-gated operator onboarding workflow. Customer-issued operator invitations must be denied unless TRAKL has enabled the operator service for that fleet. Internal TRAKL enablement and the owner-authorized manager invitation capability must be represented explicitly and enforced server-side.
+
+This is an approved product/security decision, not a claim that the feature is implemented. No production migration, deployment, operator account, invitation, or tracking permission has been created by recording this decision.
+
+### F. Next implementation sequence
+
+1. Inspect and resolve current development-branch CI failures before further feature commits.
+2. Model the fleet-level operator-service entitlement and covered-vehicle allowance.
+3. Add an explicit TRAKL-controlled enablement workflow and owner-authorized manager operator-administration capability.
+4. Gate operator invitation issuance and activation on that entitlement.
+5. Implement fleet-scoped, read-only operator authorization across covered fleet vehicles, with negative tenant-isolation and entitlement-expiry tests.
+6. Reconcile or replace the earlier exact-device trakl_operator_tracking_grants mechanism only after reviewing all references and migration implications.
+7. Update this record with verified implementation and CI evidence. No production migration or deployment without separate authorization.
