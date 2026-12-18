@@ -114,7 +114,6 @@ public class CustomerAuthorizationServiceTest {
                 () -> authorizationService.authorize(context, 2001, TraklAction.ENGINE_STOP));
     }
 
-
     @Test
     public void fleetOperatorCanViewOnlyWhenTraklApprovalExistsAndStillCannotCommand() throws Exception {
         try (Connection connection = dataSource.getConnection();
