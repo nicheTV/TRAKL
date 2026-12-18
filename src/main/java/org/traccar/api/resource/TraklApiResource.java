@@ -1,0 +1,127 @@
+package org.traccar.api.resource;
+
+import org.traccar.api.BaseResource;
+import org.traccar.trakl.domain.CustomerContextRepository;
+import org.traccar.trakl.domain.CustomerInvitationService;
+import org.traccar.trakl.domain.FleetManagerDelegationRepository;
+import org.traccar.trakl.domain.FleetManagerDelegationService;
+import org.traccar.trakl.domain.TraklCreatedInvitation;
+import org.traccar.trakl.domain.TraklCustomerContext;
+import org.traccar.trakl.domain.TraklCustomerType;
+import org.traccar.trakl.domain.TraklFleetManagerSummary;
+import org.traccar.trakl.domain.TraklRole;
+
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+
+@Path("trakl")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
+public class TraklApiResource extends BaseResource {
+
+    private static final Duration MANAGER_INVITATION_LIFETIME = Duration.ofDays(7);
+
+    @Inject
+    private CustomerContextRepository customerContextRepository;
+
+    @Inject
+    private CustomerInvitationService invitationService;
+
+    @Inject
+    private FleetManagerDelegationRepository delegationRepository;
+
+    @Inject
+    private FleetManagerDelegationService delegationService;
+
+    @GET
+    @Path("context")
+    public Response getContext() {
+        TraklCustomerContext context = requireContext();
+        return Response.ok(new TraklContextResponse(context.customerType().name(), context.role().name())).build();
+    }
+
+    @GET
+    @Path("fleet/managers")
+    public List<TraklFleetManagerSummary> getFleetManagers() {
+        TraklCustomerContext context = requireFleetOwner();
+        return delegationRepository.findActiveManagers(context.customerId());
+    }
+
+    @POST
+    @Path("fleet/managers/invitations")
+    public Response createFleetManagerInvitation(CreateManagerInvitationRequest request) {
+        TraklCustomerContext context = requireFleetOwner();
+        if (request == null) {
+            throw new IllegalArgumentException("Manager invitation details are required");
+        }
+        TraklCreatedInvitation invitation = invitationService.createInvitation(
+                context.customerId(), request.email(), TraklRole.FLEET_MANAGER, Set.of(),
+                context.traccarUserId(), request.vehicleCommandEnabled(), MANAGER_INVITATION_LIFETIME);
+        return Response.status(Response.Status.CREATED).entity(invitation).build();
+    }
+
+    @PUT
+    @Path("fleet/managers/{membershipId}/vehicle-command")
+    public Response setManagerVehicleCommandAuthority(
+            @PathParam("membershipId") long membershipId, ManagerVehicleCommandRequest request) {
+        TraklCustomerContext context = requireFleetOwner();
+        if (request == null) {
+            throw new IllegalArgumentException("Manager command permission details are required");
+        }
+        delegationService.setVehicleCommandAuthority(
+                context, membershipId, request.enabled(), request.reason());
+        return Response.noContent().build();
+    }
+
+    @POST
+    @Path("invitations/accept")
+    public Response acceptInvitation(AcceptInvitationRequest request) {
+        if (getUserId() <= 0 || request == null) {
+            throw new SecurityException("An authenticated user and invitation token are required");
+        }
+        long membershipId = invitationService.acceptInvitation(request.token(), Math.toIntExact(getUserId()));
+        return Response.ok(new InvitationAcceptanceResponse(membershipId)).build();
+    }
+
+    private TraklCustomerContext requireContext() {
+        if (getUserId() <= 0) {
+            throw new SecurityException("Authentication is required");
+        }
+        return customerContextRepository.findActiveContext(Math.toIntExact(getUserId()))
+                .orElseThrow(() -> new SecurityException("No active TRAKL customer membership was found"));
+    }
+
+    private TraklCustomerContext requireFleetOwner() {
+        TraklCustomerContext context = requireContext();
+        if (context.customerType() != TraklCustomerType.FLEET || context.role() != TraklRole.FLEET_OWNER) {
+            throw new SecurityException("Only the fleet owner can manage fleet managers");
+        }
+        return context;
+    }
+
+    public record TraklContextResponse(String customerType, String role) {
+    }
+
+    public record CreateManagerInvitationRequest(String email, boolean vehicleCommandEnabled) {
+    }
+
+    public record ManagerVehicleCommandRequest(boolean enabled, String reason) {
+    }
+
+    public record AcceptInvitationRequest(String token) {
+    }
+
+    public record InvitationAcceptanceResponse(long membershipId) {
+    }
+}

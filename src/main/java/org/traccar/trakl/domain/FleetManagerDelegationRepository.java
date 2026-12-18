@@ -3,6 +3,8 @@ package org.traccar.trakl.domain;
 import jakarta.inject.Inject;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import javax.sql.DataSource;
 
 public final class FleetManagerDelegationRepository {
@@ -12,6 +14,35 @@ public final class FleetManagerDelegationRepository {
     @Inject
     public FleetManagerDelegationRepository(DataSource dataSource) {
         this.dataSource = dataSource;
+    }
+
+    public List<TraklFleetManagerSummary> findActiveManagers(long customerId) {
+        try (var connection = dataSource.getConnection();
+                var statement = connection.prepareStatement("""
+                        SELECT m.id AS membership_id, m.traccar_user_id,
+                               u.name, u.email, m.operator_admin_enabled, m.vehicle_command_enabled
+                        FROM trakl_memberships m
+                        INNER JOIN tc_users u ON u.id = m.traccar_user_id
+                        WHERE m.customer_id = ? AND m.role = 'FLEET_MANAGER' AND m.status = 'ACTIVE'
+                        ORDER BY u.name, m.id
+                        """)) {
+            statement.setLong(1, customerId);
+            try (var resultSet = statement.executeQuery()) {
+                List<TraklFleetManagerSummary> managers = new ArrayList<>();
+                while (resultSet.next()) {
+                    managers.add(new TraklFleetManagerSummary(
+                            resultSet.getLong("membership_id"),
+                            resultSet.getInt("traccar_user_id"),
+                            resultSet.getString("name"),
+                            resultSet.getString("email"),
+                            resultSet.getBoolean("operator_admin_enabled"),
+                            resultSet.getBoolean("vehicle_command_enabled")));
+                }
+                return List.copyOf(managers);
+            }
+        } catch (SQLException error) {
+            throw new IllegalStateException("Failed to list TRAKL fleet managers", error);
+        }
     }
 
     public void setOperatorAdministration(
