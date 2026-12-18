@@ -56,30 +56,32 @@ public class CustomerAuthorizationServiceTest {
             statement.execute("""
                     CREATE TABLE trakl_entitlements (
                         customer_id BIGINT NOT NULL,
+                        product_code VARCHAR(64) NOT NULL,
                         status VARCHAR(24) NOT NULL,
                         starts_at TIMESTAMP NOT NULL,
-                        ends_at TIMESTAMP
+                        ends_at TIMESTAMP,
+                        vehicle_limit INT
                     )
                     """);
             statement.execute("""
                     INSERT INTO trakl_customer_resources (id, customer_id, resource_type, status) VALUES
                     (1001, 1, 'DEVICE', 'ACTIVE'),
                     (2001, 2, 'DEVICE', 'ACTIVE'),
+                    (2003, 2, 'DEVICE', 'ACTIVE'),
                     (2002, 2, 'GROUP', 'ACTIVE'),
                     (3001, 3, 'DEVICE', 'ACTIVE')
                     """);
             statement.execute("""
-                    INSERT INTO trakl_entitlements (customer_id, status, starts_at)
+                    INSERT INTO trakl_entitlements (customer_id, product_code, status, starts_at)
                     VALUES
-                    (1, 'ACTIVE', TIMESTAMP '2020-01-01 00:00:00'),
-                    (2, 'ACTIVE', TIMESTAMP '2020-01-01 00:00:00'),
-                    (3, 'ACTIVE', TIMESTAMP '2020-01-01 00:00:00')
+                    (1, 'RETAIL_SERVICE', 'ACTIVE', TIMESTAMP '2020-01-01 00:00:00'),
+                    (2, 'FLEET_SERVICE', 'ACTIVE', TIMESTAMP '2020-01-01 00:00:00'),
+                    (3, 'FAMILY_SERVICE', 'ACTIVE', TIMESTAMP '2020-01-01 00:00:00')
                     """);
             statement.execute("""
                     INSERT INTO trakl_membership_resource_grants
                         (membership_id, customer_id, resource_id, granted_at)
                     VALUES
-                    (202, 2, 2001, CURRENT_TIMESTAMP),
                     (301, 3, 3001, CURRENT_TIMESTAMP)
                     """);
         }
@@ -104,7 +106,26 @@ public class CustomerAuthorizationServiceTest {
     }
 
     @Test
-    public void fleetOperatorCannotViewDeviceWithoutTraklApproval() {
+    public void fleetManagerCanViewFleetButCannotCommand() {
+        var context = new TraklCustomerContext(
+                2, 205, 25, TraklCustomerType.FLEET, TraklRole.FLEET_MANAGER);
+
+        assertDoesNotThrow(() -> authorizationService.authorize(context, 2001, TraklAction.VIEW_TRACKING));
+        assertThrows(SecurityException.class,
+                () -> authorizationService.authorize(context, 2001, TraklAction.ENGINE_STOP));
+    }
+
+    @Test
+    public void fleetManagerCannotViewAnotherCustomersDevice() {
+        var context = new TraklCustomerContext(
+                2, 205, 25, TraklCustomerType.FLEET, TraklRole.FLEET_MANAGER);
+
+        assertThrows(SecurityException.class,
+                () -> authorizationService.authorize(context, 1001, TraklAction.VIEW_TRACKING));
+    }
+
+    @Test
+    public void fleetOperatorCannotViewWithoutOperatorServiceEntitlement() {
         var context = new TraklCustomerContext(
                 2, 202, 22, TraklCustomerType.FLEET, TraklRole.FLEET_OPERATOR);
 
@@ -115,12 +136,12 @@ public class CustomerAuthorizationServiceTest {
     }
 
     @Test
-    public void fleetOperatorCanViewOnlyWhenTraklApprovalExistsAndStillCannotCommand() throws Exception {
+    public void fleetOperatorCanViewFleetWideWhenCoveredByOperatorService() throws Exception {
         try (Connection connection = dataSource.getConnection();
                 var statement = connection.prepareStatement("""
-                        INSERT INTO trakl_operator_tracking_grants
-                            (membership_id, customer_id, resource_id, status, granted_at)
-                        VALUES (202, 2, 2001, 'ACTIVE', CURRENT_TIMESTAMP)
+                        INSERT INTO trakl_entitlements
+                            (customer_id, product_code, status, starts_at, vehicle_limit)
+                        VALUES (2, 'FLEET_OPERATOR_SERVICE', 'ACTIVE', CURRENT_TIMESTAMP, 2)
                         """)) {
             statement.executeUpdate();
         }
@@ -128,17 +149,18 @@ public class CustomerAuthorizationServiceTest {
         var context = new TraklCustomerContext(
                 2, 202, 22, TraklCustomerType.FLEET, TraklRole.FLEET_OPERATOR);
         assertDoesNotThrow(() -> authorizationService.authorize(context, 2001, TraklAction.VIEW_TRACKING));
+        assertDoesNotThrow(() -> authorizationService.authorize(context, 2003, TraklAction.VIEW_TRACKING));
         assertThrows(SecurityException.class,
                 () -> authorizationService.authorize(context, 2001, TraklAction.ENGINE_STOP));
     }
 
     @Test
-    public void operatorApprovalForAnotherResourceDoesNotGrantVisibility() throws Exception {
+    public void operatorServiceAllowanceMustCoverAllActiveFleetDevices() throws Exception {
         try (Connection connection = dataSource.getConnection();
                 var statement = connection.prepareStatement("""
-                        INSERT INTO trakl_operator_tracking_grants
-                            (membership_id, customer_id, resource_id, status, granted_at)
-                        VALUES (202, 2, 2999, 'ACTIVE', CURRENT_TIMESTAMP)
+                        INSERT INTO trakl_entitlements
+                            (customer_id, product_code, status, starts_at, vehicle_limit)
+                        VALUES (2, 'FLEET_OPERATOR_SERVICE', 'ACTIVE', CURRENT_TIMESTAMP, 1)
                         """)) {
             statement.executeUpdate();
         }
