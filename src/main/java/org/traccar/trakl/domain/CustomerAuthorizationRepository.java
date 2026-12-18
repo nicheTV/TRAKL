@@ -25,12 +25,32 @@ public final class CustomerAuthorizationRepository {
                          AND g.revoked_at IS NULL
                          AND g.granted_at <= CURRENT_TIMESTAMP
                    ) AS has_active_grant,
-                   EXISTS (
-                       SELECT 1 FROM trakl_operator_tracking_grants og
-                       WHERE og.membership_id = ? AND og.customer_id = r.customer_id
-                         AND og.resource_id = r.id AND og.status = 'ACTIVE'
-                         AND og.revoked_at IS NULL AND og.granted_at <= CURRENT_TIMESTAMP
-                   ) AS has_trakl_approved_operator_tracking
+                   (
+                       SELECT COUNT(*)
+                       FROM trakl_entitlements oe
+                       WHERE oe.customer_id = r.customer_id
+                         AND oe.product_code = 'FLEET_OPERATOR_SERVICE'
+                         AND oe.status = 'ACTIVE'
+                         AND oe.starts_at <= CURRENT_TIMESTAMP
+                         AND (oe.ends_at IS NULL OR oe.ends_at > CURRENT_TIMESTAMP)
+                   ) = 1
+                   AND EXISTS (
+                       SELECT 1
+                       FROM trakl_entitlements oe
+                       WHERE oe.customer_id = r.customer_id
+                         AND oe.product_code = 'FLEET_OPERATOR_SERVICE'
+                         AND oe.status = 'ACTIVE'
+                         AND oe.starts_at <= CURRENT_TIMESTAMP
+                         AND (oe.ends_at IS NULL OR oe.ends_at > CURRENT_TIMESTAMP)
+                         AND oe.vehicle_limit > 0
+                         AND oe.vehicle_limit >= (
+                             SELECT COUNT(*)
+                             FROM trakl_customer_resources fleet_resource
+                             WHERE fleet_resource.customer_id = r.customer_id
+                               AND fleet_resource.status = 'ACTIVE'
+                               AND fleet_resource.resource_type = 'DEVICE'
+                         )
+                   ) AS has_active_operator_service
             FROM trakl_customer_resources r
             WHERE r.id = ?
               AND r.customer_id = ?
@@ -49,9 +69,8 @@ public final class CustomerAuthorizationRepository {
         try (var connection = dataSource.getConnection();
                 var statement = connection.prepareStatement(FIND_AUTHORIZATION_SNAPSHOT)) {
             statement.setLong(1, membershipId);
-            statement.setLong(2, membershipId);
-            statement.setLong(3, resourceId);
-            statement.setLong(4, customerId);
+            statement.setLong(2, resourceId);
+            statement.setLong(3, customerId);
             try (var resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {
                     return null;
@@ -60,7 +79,7 @@ public final class CustomerAuthorizationRepository {
                         resultSet.getString("resource_type"),
                         resultSet.getBoolean("has_active_entitlement"),
                         resultSet.getBoolean("has_active_grant"),
-                        resultSet.getBoolean("has_trakl_approved_operator_tracking"));
+                        resultSet.getBoolean("has_active_operator_service"));
             }
         } catch (SQLException error) {
             throw new IllegalStateException("Failed to resolve TRAKL authorization state", error);
