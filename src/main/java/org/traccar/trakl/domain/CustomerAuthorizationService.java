@@ -27,8 +27,8 @@ public final class CustomerAuthorizationService {
         }
 
         boolean owner = context.role() == TraklRole.RETAIL_OWNER || context.role() == TraklRole.FLEET_OWNER;
-        boolean viewOnlyRole = context.role() == TraklRole.FLEET_OPERATOR
-                || context.role() == TraklRole.FAMILY_GUARDIAN;
+        boolean fleetOperator = context.role() == TraklRole.FLEET_OPERATOR;
+        boolean viewOnlyRole = context.role() == TraklRole.FAMILY_GUARDIAN;
 
         if (!owner && !viewOnlyRole) {
             throw new SecurityException("TRAKL membership role is not authorized");
@@ -40,6 +40,11 @@ public final class CustomerAuthorizationService {
 
         if (viewOnlyRole && !isGrantRequiredRoleValidForCustomerType(context)) {
             throw new SecurityException("TRAKL member role does not match customer type");
+        }
+
+        if (fleetOperator && (context.customerType() != TraklCustomerType.FLEET
+                || !snapshot.traklApprovedOperatorTracking())) {
+            throw new SecurityException("Fleet operator tracking visibility requires TRAKL approval");
         }
 
         if (viewOnlyRole && !snapshot.activeGrant()) {
