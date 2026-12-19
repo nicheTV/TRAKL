@@ -10,6 +10,7 @@ import org.traccar.storage.query.Condition;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +24,7 @@ public class TraklOperatorPermissionQueryTest {
     @BeforeEach
     public void setUp() throws Exception {
         dataSource = new JdbcDataSource();
-        dataSource.setURL("jdbc:h2:mem:trakloperatorpermissiontest;DB_CLOSE_DELAY=-1;MODE=PostgreSQL");
+        dataSource.setURL("jdbc:h2:mem:trakloperatorpermissiontest;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;NON_KEYWORDS=ROLE");
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             statement.execute("DROP ALL OBJECTS");
@@ -92,7 +93,7 @@ public class TraklOperatorPermissionQueryTest {
                 }
                 return ids.stream().sorted().toList();
             }
-        } catch (java.sql.SQLException e) {
+        } catch (SQLException e) {
             throw new AssertionError(e.getMessage() + " SQL: " + sql, e);
         }
     }
