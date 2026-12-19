@@ -24,6 +24,7 @@ import org.traccar.model.Device;
 import org.traccar.model.Event;
 import org.traccar.model.Geofence;
 import org.traccar.model.Group;
+import org.traccar.model.User;
 import org.traccar.model.Maintenance;
 import org.traccar.model.Position;
 import org.traccar.reports.common.ReportUtils;
@@ -162,7 +163,9 @@ public class EventsReportProvider {
             sheetNames.add(WorkbookUtil.createSafeSheetName(deviceEvents.getDeviceName()));
             if (device.getGroupId() > 0) {
                 Group group = storage.getObject(Group.class, new Request(
-                        new Columns.All(), new Condition.Equals("id", device.getGroupId())));
+                        new Columns.All(), new Condition.And(
+                                new Condition.Equals("id", device.getGroupId()),
+                                new Condition.Permission(User.class, userId, Group.class))));
                 if (group != null) {
                     deviceEvents.setGroupName(group.getName());
                 }
