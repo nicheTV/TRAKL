@@ -134,6 +134,7 @@ public class PositionResource extends BaseResource {
     @Path("{id}")
     @DELETE
     public Response removeById(@PathParam("id") long positionId) throws StorageException {
+        permissionsService.checkWrite(getUserId());
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getReadonly);
 
         Request request = new Request(new Columns.All(), new Condition.Equals("id", positionId));
@@ -152,6 +153,7 @@ public class PositionResource extends BaseResource {
     public Response remove(
             @QueryParam("deviceId") long deviceId,
             @QueryParam("from") Date from, @QueryParam("to") Date to) throws StorageException {
+        permissionsService.checkWrite(getUserId());
         permissionsService.checkPermission(Device.class, getUserId(), deviceId);
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getReadonly);
 
