@@ -373,6 +373,34 @@ public class CustomerInvitationRepositoryTest {
     }
 
     @Test
+    public void managerInvitationCannotBeAcceptedAfterOperatorAdministrationIsRevoked() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    INSERT INTO trakl_entitlements
+                        (customer_id, product_code, status, starts_at, vehicle_limit)
+                    VALUES (2, 'FLEET_OPERATOR_SERVICE', 'ACTIVE', CURRENT_TIMESTAMP, 1)
+                    """);
+        }
+        TraklCreatedInvitation invitation = service.createInvitation(
+                2, "manager-invited-operator@example.com", TraklRole.FLEET_OPERATOR,
+                Set.of(), 23, Duration.ofDays(2));
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    UPDATE trakl_memberships SET operator_admin_enabled = FALSE
+                    WHERE customer_id = 2 AND traccar_user_id = 23
+                    """);
+            statement.execute("""
+                    INSERT INTO tc_users (id, email, administrator, user_limit, disabled)
+                    VALUES (84, 'manager-invited-operator@example.com', FALSE, 0, FALSE)
+                    """);
+        }
+
+        assertThrows(SecurityException.class, () -> service.acceptInvitation(invitation.token(), 84));
+    }
+
+    @Test
     public void operatorInvitationCreationAndAcceptanceAreAudited() throws Exception {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
