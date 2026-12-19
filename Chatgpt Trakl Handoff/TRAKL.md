@@ -7,10 +7,11 @@
 - **Record status:** Initial baseline created 2026-12-15
 - **Canonical repository:** `nicheTV/TRAKL` (backend / deployment repository)
 - **Documentation path:** `Chatgpt Trakl Handoff/TRAKL.md`
-- **Backend active branch:** `trakl-production` (confirmed from project context)
+- **Backend production branch:** `trakl-production`.
+- **Backend active development branch:** `trakl-phase1-domain-foundation` (current engineering work; do not switch to production without explicit release authorization)
 - **Frontend repository:** `nicheTV/TRAKL-web` (referenced by the backend Dockerfile)
 - **Frontend branch:** `trakl-production` (confirmed as the frontend repository default branch on 2026-12-15).
-- **Last synchronized:** 2026-12-15 (historical-source reconciliation and deployment-pipeline update)
+- **Last synchronized:** 2026-12-19 (operator authorization work and commercial/database-efficiency engineering standard)
 
 ---
 
@@ -2733,3 +2734,104 @@ No production migration, deployment, invitation, permission grant, or production
 - **Frontend implementation:** `nicheTV/TRAKL-web`, branch `trakl-fleet-manager-ui`, latest recorded commit `b90184a7e5dbbf42bc95c6dbc9e12717b4258776`. Manager invitation UI has separate unchecked-by-default checkboxes; the active-manager list has independent reason-required controls for each capability. The UI explains that operator-administration delegation does not itself enable or purchase the separately TRAKL-controlled operator service. No frontend Actions run or local build/lint result was available in this session; frontend verification remains outstanding.
 - **Scope limitation:** this completes the owner-controlled manager capability and its invitation-transfer foundation. It does not complete the Section 40 fleet operator-service enablement, customer-facing operator invitation/removal workflow, or fleet-wide operator tracking authorization. Those remain separately gated implementation work and must not be treated as live functionality merely because a manager capability flag is enabled.
 - No production migration, production permission change, deployment, operator-service activation, customer invitation, or live vehicle command occurred. All changes remain on development branches.
+
+---
+
+## Section 42 — Commercial Unit Economics and Database Efficiency Standard (2026-12-19)
+
+This section records the user's explicit requirement that TRAKL engineering optimize for security, reliability, maintainability **and sustainable contribution margins**. Security is mandatory, but unnecessary infrastructure, storage, database writes, query load and operational complexity are costs that must be justified.
+
+### A. Connectivity economics — internal planning information
+
+The user supplied the following current business assumptions:
+
+- Internal vehicle-data planning target: keep normal usage below **100 MB per vehicle per day**. This is an internal engineering/economics target, not a customer-facing quota, promise, or routine throttle.
+- Reported wholesale data cost: approximately **J$3,000 per vehicle for a three-month period** at the stated 100 MB/day allowance.
+- Reported comparison: standalone data packages commonly cost approximately **J$16,000–J$18,000** for a comparable period, before tracking service costs.
+- TRAKL's commercial proposition bundles connectivity and tracking into one localized, convenient package priced below the user's stated market comparison.
+
+These are user-provided commercial assumptions, not independently audited carrier tariffs or a complete net-margin calculation. Do not publish the wholesale cost or internal daily target. Do not describe the difference between standalone retail data pricing and TRAKL's reported wholesale cost as net profit: hardware, installation, hosting, payment fees, support, taxes, replacements, chargebacks and other operating expenses must also be accounted for in a complete contribution-margin model.
+
+### B. Engineering acceptance principle
+
+For every material technical design, evaluate:
+
+1. Security and tenant isolation.
+2. Correctness, availability and operational resilience.
+3. Database storage footprint and write amplification.
+4. Query frequency, query cost, indexes and connection usage.
+5. Mobile-network data consumption and device reporting overhead.
+6. Hosting and third-party service costs.
+7. Maintainability, migration burden and support cost.
+
+Do not add tables, persisted state, background jobs, audit events, duplicate data stores, polling loops or extra API round trips without a concrete requirement and a proportionate benefit. Prefer the smallest architecture that meets the security and reliability requirement.
+
+### C. Database and telemetry rules
+
+- Traccar remains the system of record for protocol ingestion, positions, events and tracking history unless a documented TRAKL requirement justifies a separate authoritative copy.
+- Do not mirror high-volume GPS position history into TRAKL domain tables merely to make customer authorization easier.
+- Keep TRAKL domain persistence focused on lower-volume business state: customer identity, membership, resource ownership, entitlements, invitations, provisioning, command operations, support grants and security-relevant audit events.
+- Do not write a TRAKL audit event for every routine GPS packet, position update or read request. Audit meaningful security/business transitions and sensitive actions.
+- Avoid per-operator/per-vehicle grant rows where the approved fleet-wide operator model can safely derive visibility from active membership, fleet resources and entitlement.
+- Prefer set-based SQL and bounded queries over N+1 lookups. Ensure authorization queries have supporting indexes and are measured against realistic row counts.
+- Avoid redundant state that can be derived safely and efficiently from authoritative records. Do not denormalize without a measured performance reason and a consistency strategy.
+- Any retention or deletion policy must distinguish high-volume tracking history from low-volume business/audit records. Do not assume a history-window setting automatically deletes stored data.
+- Optimize device reporting and filtering only after checking the effect on tracking freshness, alert behavior, protocol reliability and the user's actual service requirements. Never reduce useful telemetry blindly to save data.
+- Keep PostgreSQL integration tests isolated to disposable test schemas/databases. Production Neon credentials and data must never be used by CI tests.
+
+### D. Free-tier-first scaling policy
+
+- Start with the approved Neon free-tier/database arrangement while usage and limits permit.
+- Measure actual storage, write volume, compute, connection usage, query latency and growth before upgrading.
+- Scale when real workload, reliability requirements, backup/recovery needs or service limits justify it—not merely because a larger tier exists.
+- Maintain a credible migration/backup path and avoid coupling application logic to a paid-tier-only feature unless its value is established.
+- Do not compromise tenant isolation, integrity, backups or security to remain on a free tier. Profitability means efficient operation, not accepting unacceptable risk.
+
+### E. Design review checklist
+
+Before accepting a new table, index, job or persistence path, record:
+- What authoritative fact does it store?
+- Can it be derived from existing records without material query cost?
+- How frequently is it written and read?
+- What is its expected row growth and retention requirement?
+- Which indexes are essential, and what write overhead do they add?
+- What happens on retries, duplicate events, revocation and partial failure?
+- Does it duplicate Traccar or another authoritative source?
+- What measurable customer, security or operational benefit justifies its ongoing cost?
+
+This is an engineering standard, not authorization to change live retention, billing, device reporting or production database configuration.
+
+---
+
+## Section 43 — Fleet Operator Permission Query Integration: Current Verification State (2026-12-19)
+
+### Development implementation checkpoint
+
+- Backend development branch: `trakl-phase1-domain-foundation`.
+- Latest operator permission-query integration commit at this checkpoint: `7d28b30e715432c3c6348ad25e1a74545d1c6463` — `Run operator permission query tests on PostgreSQL`.
+- Earlier operator-management backend commit: `6e32d1e475d19ac0588e51f41f2cfb0fcb2bfe36`; its full backend build passed in GitHub Actions run `50436951897`.
+- The permission-query adapter integrates TRAKL fleet-operator device visibility into Traccar's `Condition.Permission` SQL generation. The intended policy requires an active operator membership, active fleet customer, active `FLEET_OPERATOR_SERVICE` entitlement, and a positive covered-vehicle allowance sufficient for all active fleet devices. It suppresses legacy Traccar permission fallback for users with operator memberships, including revoked memberships, to avoid stale legacy grants restoring access.
+- This permission-query integration is not yet accepted as verified. Do not claim the full operator tracking experience is complete.
+
+### PostgreSQL CI test setup and latest result
+
+- Workflow `.github/workflows/gradle.yml` was inspected. It starts PostgreSQL 16 with a disposable `trakl_test` database and supplies `TRAKL_TEST_POSTGRES_URL`, `TRAKL_TEST_POSTGRES_USER` and `TRAKL_TEST_POSTGRES_PASSWORD` to the build. The latest run confirms the service became healthy and the environment variables were present; the test environment was not the production Neon database.
+- Latest run: [50446712248](https://github.com/nicheTV/TRAKL/actions/runs/50446712248), commit `7d28b30e715432c3c6348ad25e1a74545d1c6463` — **FAILED**.
+- The full test task reported 705 tests completed, 4 failed and 26 skipped. All four failures were in `TraklOperatorPermissionQueryTest` and surfaced as PostgreSQL `PSQLException` at test line 104. The precise underlying SQL exception message has not yet been extracted, so the root cause remains unresolved.
+- Checkstyle also failed because the `Assumptions` import in `TraklOperatorPermissionQueryTest.java` is not in the required lexicographical order.
+- The PostgreSQL environment variables and service configuration are present; do not spend another change merely adding those values. Diagnose the actual failing SQL/schema/query and correct the import ordering.
+- Do not treat skipped tests as passing. Determine whether each skip is expected and ensure the PostgreSQL integration tests actually execute in CI.
+
+### Required next steps
+
+1. Extract the detailed PostgreSQL exception from the test report or add narrowly scoped diagnostics that report SQLState, message and failing statement without exposing secrets.
+2. Correct the Checkstyle import ordering.
+3. Verify placeholder count/order and the generated permission SQL for both direct device permissions and group-expanded permissions.
+4. Add/retain negative tests for revoked membership, inactive/expired service, insufficient vehicle allowance and legacy permission suppression.
+5. Verify standard Traccar Device, Position, Event and Report read paths and ensure operator access is read-only.
+6. Add explicit backend operator write-denial checks where standard Traccar write endpoints are reachable; do not rely solely on frontend hiding or the command-dispatch barrier.
+7. Measure query plans and confirm suitable indexes before accepting the implementation as production-ready.
+8. Review references to `trakl_operator_tracking_grants` before any removal or migration. Do not delete or replace it until dependent code, migrations and data implications are understood.
+9. Update this record with the next exact commit and CI evidence.
+
+No production branch merge, Neon migration, production deployment, retention change, or live customer permission change is authorized by this progress record.
