@@ -194,6 +194,21 @@ public class CustomerAuthorizationServiceTest {
     }
 
     @Test
+    public void fleetOperatorCannotViewFleetGroupResource() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    INSERT INTO trakl_entitlements
+                    VALUES (2, 'FLEET_OPERATOR_SERVICE', 'ACTIVE', CURRENT_TIMESTAMP, NULL, 2)
+                    """);
+        }
+        var context = new TraklCustomerContext(
+                2, 202, 22, TraklCustomerType.FLEET, TraklRole.FLEET_OPERATOR);
+        assertThrows(SecurityException.class, () -> authorizationService.authorize(
+                context, 2002, TraklAction.VIEW_TRACKING));
+    }
+
+    @Test
     public void familyGuardianCanViewGrantedDeviceButCannotCommand() {
         var context = new TraklCustomerContext(
                 3, 301, 31, TraklCustomerType.FAMILY, TraklRole.FAMILY_GUARDIAN);
