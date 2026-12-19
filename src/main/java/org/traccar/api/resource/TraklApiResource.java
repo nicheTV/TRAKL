@@ -67,14 +67,26 @@ public class TraklApiResource extends BaseResource {
         }
         TraklCreatedInvitation invitation = invitationService.createInvitation(
                 context.customerId(), request.email(), TraklRole.FLEET_MANAGER, Set.of(),
-                context.traccarUserId(), request.vehicleCommandEnabled(), MANAGER_INVITATION_LIFETIME);
+                context.traccarUserId(), request.operatorAdminEnabled(), request.vehicleCommandEnabled(), MANAGER_INVITATION_LIFETIME);
         return Response.status(Response.Status.CREATED).entity(invitation).build();
+    }
+
+    @PUT
+    @Path("fleet/managers/{membershipId}/operator-administration")
+    public Response setManagerOperatorAdministration(
+            @PathParam("membershipId") long membershipId, ManagerCapabilityRequest request) {
+        TraklCustomerContext context = requireFleetOwner();
+        if (request == null) {
+            throw new IllegalArgumentException("Manager operator-administration details are required");
+        }
+        delegationService.setOperatorAdministration(context, membershipId, request.enabled(), request.reason());
+        return Response.noContent().build();
     }
 
     @PUT
     @Path("fleet/managers/{membershipId}/vehicle-command")
     public Response setManagerVehicleCommandAuthority(
-            @PathParam("membershipId") long membershipId, ManagerVehicleCommandRequest request) {
+            @PathParam("membershipId") long membershipId, ManagerCapabilityRequest request) {
         TraklCustomerContext context = requireFleetOwner();
         if (request == null) {
             throw new IllegalArgumentException("Manager command permission details are required");
@@ -113,10 +125,11 @@ public class TraklApiResource extends BaseResource {
     public record TraklContextResponse(String customerType, String role) {
     }
 
-    public record CreateManagerInvitationRequest(String email, boolean vehicleCommandEnabled) {
+    public record CreateManagerInvitationRequest(
+            String email, boolean operatorAdminEnabled, boolean vehicleCommandEnabled) {
     }
 
-    public record ManagerVehicleCommandRequest(boolean enabled, String reason) {
+    public record ManagerCapabilityRequest(boolean enabled, String reason) {
     }
 
     public record AcceptInvitationRequest(String token) {
