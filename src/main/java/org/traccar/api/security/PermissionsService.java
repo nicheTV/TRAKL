@@ -60,6 +60,12 @@ public class PermissionsService {
         traklOperatorAccessGuard.checkWriteAllowed(userId);
     }
 
+    public void checkLinkedDeviceAccess(long userId) {
+        if (traklOperatorAccessGuard.isFleetOperator(userId)) {
+            throw new SecurityException("Fleet operators cannot access linked devices");
+        }
+    }
+
     public Server getServer() throws StorageException {
         if (server == null) {
             server = storage.getObject(
