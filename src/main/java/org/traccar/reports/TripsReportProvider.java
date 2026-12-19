@@ -22,6 +22,7 @@ import org.traccar.config.Keys;
 import org.traccar.helper.model.DeviceUtil;
 import org.traccar.model.Device;
 import org.traccar.model.Group;
+import org.traccar.model.User;
 import org.traccar.reports.common.ReportUtils;
 import org.traccar.reports.model.DeviceReportSection;
 import org.traccar.reports.model.TripReportItem;
@@ -84,7 +85,9 @@ public class TripsReportProvider {
             sheetNames.add(WorkbookUtil.createSafeSheetName(deviceTrips.getDeviceName()));
             if (device.getGroupId() > 0) {
                 Group group = storage.getObject(Group.class, new Request(
-                        new Columns.All(), new Condition.Equals("id", device.getGroupId())));
+                        new Columns.All(), new Condition.And(
+                                new Condition.Equals("id", device.getGroupId()),
+                                new Condition.Permission(User.class, userId, Group.class))));
                 if (group != null) {
                     deviceTrips.setGroupName(group.getName());
                 }
