@@ -1,33 +1,42 @@
 package org.traccar.storage;
 
-import org.h2.jdbcx.JdbcDataSource;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 import org.traccar.model.Device;
 import org.traccar.model.User;
 import org.traccar.storage.query.Condition;
 
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class TraklOperatorPermissionQueryTest {
 
-    private JdbcDataSource dataSource;
+    private Connection connection;
 
     @BeforeEach
     public void setUp() throws Exception {
-        dataSource = new JdbcDataSource();
-        dataSource.setURL("jdbc:h2:mem:trakloperatorpermissiontest;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;NON_KEYWORDS=ROLE");
-        try (Connection connection = dataSource.getConnection();
-                Statement statement = connection.createStatement()) {
-            statement.execute("DROP ALL OBJECTS");
+        String url = System.getenv("TRAKL_TEST_POSTGRES_URL");
+        String username = System.getenv("TRAKL_TEST_POSTGRES_USER");
+        String password = System.getenv("TRAKL_TEST_POSTGRES_PASSWORD");
+        Assumptions.assumeTrue(url != null && username != null && password != null,
+                "PostgreSQL integration test environment is not configured");
+
+        connection = DriverManager.getConnection(url, username, password);
+        String schema = "trakl_operator_" + UUID.randomUUID().toString().replace("-", "");
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("CREATE SCHEMA " + schema);
+            statement.execute("SET search_path TO " + schema);
             statement.execute("CREATE TABLE tc_user_device (userId INT, deviceId INT)");
             statement.execute("CREATE TABLE trakl_customers (id BIGINT, customer_type VARCHAR(16), status VARCHAR(24))");
             statement.execute("CREATE TABLE trakl_memberships (customer_id BIGINT, traccar_user_id INT, "
@@ -46,6 +55,13 @@ public class TraklOperatorPermissionQueryTest {
                     + "CURRENT_TIMESTAMP, NULL, 2)");
             statement.execute("INSERT INTO trakl_customer_resources (customer_id, resource_type, device_id, status) "
                     + "VALUES (100, 'DEVICE', 101, 'ACTIVE'), (100, 'DEVICE', 102, 'ACTIVE')");
+        }
+    }
+
+    @AfterEach
+    public void tearDown() throws SQLException {
+        if (connection != null) {
+            connection.close();
         }
     }
 
@@ -81,8 +97,7 @@ public class TraklOperatorPermissionQueryTest {
         List<Object> values = new ArrayList<>();
         values.add(condition.getOwnerId());
         values.addAll(TraklOperatorPermissionQuery.additionalConditionVariables(condition));
-        try (Connection connection = dataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < values.size(); i++) {
                 statement.setObject(i + 1, values.get(i));
             }
@@ -93,16 +108,11 @@ public class TraklOperatorPermissionQueryTest {
                 }
                 return ids.stream().sorted().toList();
             }
-        } catch (SQLException e) {
-            System.err.println("Operator permission SQL failure [" + e.getSQLState() + "/" + e.getErrorCode()
-                    + "]: " + e.getMessage() + " SQL: " + sql);
-            throw new AssertionError(e.getMessage() + " SQL: " + sql, e);
         }
     }
 
-    private void execute(String sql) throws Exception {
-        try (Connection connection = dataSource.getConnection();
-                Statement statement = connection.createStatement()) {
+    private void execute(String sql) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
             statement.execute(sql);
         }
     }
