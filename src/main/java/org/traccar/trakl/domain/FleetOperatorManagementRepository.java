@@ -18,8 +18,9 @@ public final class FleetOperatorManagementRepository {
     }
 
     public List<TraklFleetOperatorSummary> findActiveOperators(TraklCustomerContext actor) {
-        try (var connection = dataSource.getConnection();
-                var statement = connection.prepareStatement("""
+        try (var connection = dataSource.getConnection()) {
+            verifyAuthorizedActorForListing(connection, actor);
+            try (var statement = connection.prepareStatement("""
                         SELECT m.id AS membership_id, u.name, u.email, m.created_at
                         FROM trakl_memberships m
                         INNER JOIN tc_users u ON u.id = m.traccar_user_id
@@ -36,20 +37,21 @@ public final class FleetOperatorManagementRepository {
                           )
                         ORDER BY u.name, m.id
                         """)) {
-            statement.setLong(1, actor.customerId());
-            statement.setLong(2, actor.membershipId());
-            statement.setInt(3, actor.traccarUserId());
-            try (var resultSet = statement.executeQuery()) {
-                List<TraklFleetOperatorSummary> operators = new ArrayList<>();
-                while (resultSet.next()) {
-                    Timestamp joinedAt = resultSet.getTimestamp("created_at");
-                    operators.add(new TraklFleetOperatorSummary(
-                            resultSet.getLong("membership_id"),
-                            resultSet.getString("name"),
-                            resultSet.getString("email"),
-                            joinedAt.toInstant()));
+                statement.setLong(1, actor.customerId());
+                statement.setLong(2, actor.membershipId());
+                statement.setInt(3, actor.traccarUserId());
+                try (var resultSet = statement.executeQuery()) {
+                    List<TraklFleetOperatorSummary> operators = new ArrayList<>();
+                    while (resultSet.next()) {
+                        Timestamp joinedAt = resultSet.getTimestamp("created_at");
+                        operators.add(new TraklFleetOperatorSummary(
+                                resultSet.getLong("membership_id"),
+                                resultSet.getString("name"),
+                                resultSet.getString("email"),
+                                joinedAt.toInstant()));
+                    }
+                    return List.copyOf(operators);
                 }
-                return List.copyOf(operators);
             }
         } catch (SQLException error) {
             throw new IllegalStateException("Failed to list TRAKL fleet operators", error);
@@ -96,6 +98,28 @@ public final class FleetOperatorManagementRepository {
         }
     }
 
+    private static void verifyAuthorizedActorForListing(Connection connection, TraklCustomerContext actor)
+            throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                SELECT 1
+                FROM trakl_memberships a
+                INNER JOIN trakl_customers c ON c.id = a.customer_id
+                WHERE a.id = ? AND a.customer_id = ? AND a.traccar_user_id = ?
+                  AND a.status = 'ACTIVE' AND c.customer_type = 'FLEET' AND c.status = 'ACTIVE'
+                  AND (a.role = 'FLEET_OWNER'
+                       OR (a.role = 'FLEET_MANAGER' AND a.operator_admin_enabled = TRUE))
+                """)) {
+            statement.setLong(1, actor.membershipId());
+            statement.setLong(2, actor.customerId());
+            statement.setInt(3, actor.traccarUserId());
+            try (var resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    throw new SecurityException("Operator administration is not delegated to this membership");
+                }
+            }
+        }
+    }
+
     private static void verifyAuthorizedActor(Connection connection, TraklCustomerContext actor)
             throws SQLException {
         try (var statement = connection.prepareStatement("""
@@ -113,7 +137,8 @@ public final class FleetOperatorManagementRepository {
             statement.setInt(3, actor.traccarUserId());
             try (var resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {
-                    throw new SecurityException("Only the fleet owner or a delegated operator administrator may remove operators");
+                    throw new SecurityException(
+                            "Only the fleet owner or a delegated operator administrator may remove operators");
                 }
             }
         }
