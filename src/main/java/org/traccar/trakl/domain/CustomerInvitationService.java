@@ -37,7 +37,8 @@ public final class CustomerInvitationService {
     }
 
     public TraklCreatedInvitation createInvitation(long customerId, String email, TraklRole role,
-            Set<Long> resourceIds, Integer invitedByUserId, boolean operatorAdminEnabled, boolean vehicleCommandEnabled, Duration lifetime) {
+            Set<Long> resourceIds, Integer invitedByUserId,
+            boolean operatorAdminEnabled, boolean vehicleCommandEnabled, Duration lifetime) {
         String normalizedEmail = normalizeEmail(email);
         if (role == null || lifetime == null
                 || lifetime.compareTo(MINIMUM_LIFETIME) < 0
