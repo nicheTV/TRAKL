@@ -54,6 +54,9 @@ public final class CustomerAuthorizationService {
             throw new SecurityException("Family guardian does not have an active grant for this resource");
         }
 
+        if (operator && !"DEVICE".equals(snapshot.resourceType())) {
+            throw new SecurityException("Fleet operators may view only individual fleet vehicle devices");
+        }
         if (action == TraklAction.VIEW_TRACKING) {
             return;
         }
