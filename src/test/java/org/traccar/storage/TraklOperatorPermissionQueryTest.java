@@ -160,7 +160,7 @@ public class TraklOperatorPermissionQueryTest {
     }
 
     @Test
-    public void expiredOperatorServiceDeniesAllFleetDevices() throws Exception {
+    public void endedOperatorServiceDeniesAllFleetDevices() throws Exception {
         execute("UPDATE trakl_entitlements SET ends_at = CURRENT_TIMESTAMP - INTERVAL '1 second'");
         assertEquals(List.of(), queryVisibleDeviceIds());
     }
