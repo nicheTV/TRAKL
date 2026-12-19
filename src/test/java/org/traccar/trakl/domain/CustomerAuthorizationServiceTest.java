@@ -30,6 +30,7 @@ public class CustomerAuthorizationServiceTest {
                     CREATE TABLE trakl_memberships (
                         id BIGINT PRIMARY KEY,
                         customer_id BIGINT NOT NULL,
+                        traccar_user_id INT,
                         role VARCHAR(32),
                         status VARCHAR(24),
                         vehicle_command_enabled BOOLEAN DEFAULT FALSE
@@ -64,6 +65,7 @@ public class CustomerAuthorizationServiceTest {
                     """);
             statement.execute("""
                     INSERT INTO trakl_memberships
+                        (id, customer_id, role, status, vehicle_command_enabled)
                     VALUES (205, 2, 'FLEET_MANAGER', 'ACTIVE', FALSE)
                     """);
             statement.execute("""
@@ -139,6 +141,21 @@ public class CustomerAuthorizationServiceTest {
         }
         assertThrows(SecurityException.class, () -> authorizationService.authorize(
                 context, 2001, TraklAction.ENGINE_RESUME));
+    }
+
+    @Test
+    public void revokedMembershipCannotUsePreviouslyResolvedContext() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    UPDATE trakl_memberships SET status = 'REVOKED'
+                    WHERE id = 205
+                    """);
+        }
+        var context = new TraklCustomerContext(
+                2, 205, 25, TraklCustomerType.FLEET, TraklRole.FLEET_MANAGER);
+        assertThrows(SecurityException.class, () -> authorizationService.authorize(
+                context, 2001, TraklAction.VIEW_TRACKING));
     }
 
     @Test
