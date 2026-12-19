@@ -31,6 +31,7 @@ import org.traccar.model.Server;
 import org.traccar.model.User;
 import org.traccar.model.UserRestrictions;
 import org.traccar.storage.Storage;
+import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
@@ -44,13 +45,19 @@ import java.util.Objects;
 public class PermissionsService {
 
     private final Storage storage;
+    private final TraklOperatorAccessGuard traklOperatorAccessGuard;
 
     private Server server;
     private User user;
 
     @Inject
-    public PermissionsService(Storage storage) {
+    public PermissionsService(Storage storage, TraklOperatorAccessGuard traklOperatorAccessGuard) {
         this.storage = storage;
+        this.traklOperatorAccessGuard = traklOperatorAccessGuard;
+    }
+
+    public void checkWrite(long userId) {
+        traklOperatorAccessGuard.checkWriteAllowed(userId);
     }
 
     public Server getServer() throws StorageException {
@@ -104,6 +111,7 @@ public class PermissionsService {
     public void checkEdit(
             long userId, Class<?> clazz, boolean addition, boolean skipReadonly)
             throws StorageException, SecurityException {
+        checkWrite(userId);
         if (!getUser(userId).getAdministrator()) {
             boolean denied = false;
             if (!skipReadonly && (getServer().getReadonly() || getUser(userId).getReadonly())) {
