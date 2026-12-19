@@ -1,0 +1,128 @@
+/*
+ * Copyright 2026 TRAKL
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.traccar.session;
+
+import org.junit.jupiter.api.Test;
+import org.traccar.broadcast.BroadcastService;
+import org.traccar.config.Config;
+import org.traccar.config.Keys;
+import org.traccar.database.DeviceLookupService;
+import org.traccar.database.DeviceUpdateManager;
+import org.traccar.database.NotificationManager;
+import org.traccar.model.Device;
+import org.traccar.model.Position;
+import org.traccar.session.cache.CacheManager;
+import org.traccar.storage.Storage;
+import org.traccar.storage.query.Request;
+import org.traccar.trakl.domain.TraklOperatorAccessGuard;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+public class ConnectionManagerOperatorAccessTest {
+
+    @Test
+    public void connectedOperatorLosesLiveDeviceUpdatesAfterAccessRevocation() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class)))
+                .thenReturn(List.of(device), List.of());
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(true);
+
+        ConnectionManager connectionManager = new ConnectionManager(
+                config,
+                mock(CacheManager.class),
+                storage,
+                mock(NotificationManager.class),
+                mock(BroadcastService.class),
+                mock(DeviceLookupService.class),
+                mock(DeviceUpdateManager.class),
+                accessGuard);
+
+        ConnectionManager.UpdateListener listener = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, listener);
+
+        Position position = new Position();
+        position.setDeviceId(101);
+        connectionManager.updatePosition(true, position);
+        verify(listener).onUpdatePosition(position);
+
+        // Simulate membership revocation or operator-service entitlement expiry:
+        // the authoritative permission query now returns no devices.
+        connectionManager.sendKeepalive();
+        connectionManager.updatePosition(true, position);
+
+        verify(listener).onKeepalive();
+        verify(listener, never()).onUpdatePosition(position);
+    }
+
+    @Test
+    public void connectedOperatorLosesLiveDeviceUpdatesWhenPermissionRefreshFails() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class)))
+                .thenReturn(List.of(device));
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(true);
+
+        ConnectionManager connectionManager = new ConnectionManager(
+                config,
+                mock(CacheManager.class),
+                storage,
+                mock(NotificationManager.class),
+                mock(BroadcastService.class),
+                mock(DeviceLookupService.class),
+                mock(DeviceUpdateManager.class),
+                accessGuard);
+
+        ConnectionManager.UpdateListener listener = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, listener);
+
+        Position position = new Position();
+        position.setDeviceId(101);
+        connectionManager.updatePosition(true, position);
+        verify(listener).onUpdatePosition(position);
+
+        when(storage.getObjects(eq(Device.class), any(Request.class)))
+                .thenThrow(new org.traccar.storage.StorageException("permission refresh failed"));
+        assertDoesNotThrow(connectionManager::sendKeepalive);
+        connectionManager.updatePosition(true, position);
+
+        verify(listener).onKeepalive();
+        verify(listener, never()).onUpdatePosition(position);
+    }
+
+}
