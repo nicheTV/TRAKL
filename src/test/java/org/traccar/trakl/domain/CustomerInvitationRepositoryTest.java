@@ -101,6 +101,7 @@ public class CustomerInvitationRepositoryTest {
                         accepted_at TIMESTAMP,
                         accepted_by_user_id INT,
                         revoked_at TIMESTAMP,
+                        operator_admin_enabled BOOLEAN NOT NULL DEFAULT FALSE,
                         vehicle_command_enabled BOOLEAN NOT NULL DEFAULT FALSE,
                         CONSTRAINT uq_trakl_pending_invitation_email UNIQUE (customer_id, email, status)
                     )
