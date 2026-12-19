@@ -103,6 +103,12 @@ public final class CustomerInvitationRepository {
                     }
                 }
 
+                if (role == TraklRole.FLEET_OPERATOR) {
+                    insertOperatorInvitationAudit(
+                            connection, customerId, invitedByUserId, invitationId,
+                            "FLEET_OPERATOR_INVITATION_CREATED", "Fleet operator invitation issued");
+                }
+
                 connection.commit();
                 return invitationId;
             } catch (SQLException | RuntimeException error) {
@@ -135,6 +141,11 @@ public final class CustomerInvitationRepository {
                 long membershipId = insertMembership(connection, invitation, traccarUserId);
                 copyInvitationGrants(connection, invitation, membershipId);
                 markInvitationAccepted(connection, invitation.id(), traccarUserId);
+                if (invitation.role() == TraklRole.FLEET_OPERATOR) {
+                    insertOperatorInvitationAudit(
+                            connection, invitation.customerId(), traccarUserId, membershipId,
+                            "FLEET_OPERATOR_INVITATION_ACCEPTED", "Fleet operator invitation accepted");
+                }
                 connection.commit();
                 return membershipId;
             } catch (SQLException | RuntimeException error) {
@@ -262,6 +273,29 @@ public final class CustomerInvitationRepository {
             if (copied != expected.size()) {
                 throw new SecurityException("One or more invited resources are no longer active");
             }
+        }
+    }
+
+    private static void insertOperatorInvitationAudit(
+            Connection connection, long customerId, Integer actorUserId,
+            long targetId, String eventType, String reason) throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                INSERT INTO trakl_audit_events (
+                    customer_id, actor_user_id, event_type, target_type, target_id, reason
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """)) {
+            statement.setLong(1, customerId);
+            if (actorUserId == null) {
+                statement.setNull(2, Types.INTEGER);
+            } else {
+                statement.setInt(2, actorUserId);
+            }
+            statement.setString(3, eventType);
+            statement.setString(4, "FLEET_OPERATOR_INVITATION_CREATED".equals(eventType)
+                    ? "INVITATION" : "MEMBERSHIP");
+            statement.setString(5, Long.toString(targetId));
+            statement.setString(6, reason);
+            statement.executeUpdate();
         }
     }
 
