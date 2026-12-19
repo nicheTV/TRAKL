@@ -300,6 +300,35 @@ public class CustomerInvitationRepositoryTest {
     }
 
     @Test
+    public void managerInvitationCarriesOperatorAdministrationIndependently() throws Exception {
+        TraklCreatedInvitation invitation = service.createInvitation(
+                2, "operator-admin@example.com", TraklRole.FLEET_MANAGER,
+                Set.of(), 21, true, false, Duration.ofDays(2));
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    INSERT INTO tc_users (id, email, administrator, user_limit, disabled)
+                    VALUES (82, 'operator-admin@example.com', FALSE, 0, FALSE)
+                    """);
+        }
+
+        long membershipId = service.acceptInvitation(invitation.token(), 82);
+        try (Connection connection = dataSource.getConnection();
+                var statement = connection.prepareStatement("""
+                        SELECT operator_admin_enabled, vehicle_command_enabled
+                        FROM trakl_memberships
+                        WHERE id = ?
+                        """)) {
+            statement.setLong(1, membershipId);
+            try (var resultSet = statement.executeQuery()) {
+                assertTrue(resultSet.next());
+                assertTrue(resultSet.getBoolean("operator_admin_enabled"));
+                assertEquals(false, resultSet.getBoolean("vehicle_command_enabled"));
+            }
+        }
+    }
+
+    @Test
     public void nonManagerInvitationCannotCarryCommandPermission() {
         assertThrows(SecurityException.class, () -> service.createInvitation(
                 1, "guardian@example.com", TraklRole.FAMILY_GUARDIAN,
