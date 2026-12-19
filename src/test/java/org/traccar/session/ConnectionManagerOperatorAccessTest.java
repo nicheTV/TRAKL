@@ -26,6 +26,7 @@ import org.traccar.model.Device;
 import org.traccar.model.Position;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
+import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Request;
 import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
@@ -118,12 +119,12 @@ public class ConnectionManagerOperatorAccessTest {
         verify(listener).onUpdatePosition(position);
 
         when(storage.getObjects(eq(Device.class), any(Request.class)))
-                .thenThrow(new org.traccar.storage.StorageException("permission refresh failed"));
+                .thenThrow(new StorageException("permission refresh failed"));
         assertDoesNotThrow(connectionManager::sendKeepalive);
         connectionManager.updatePosition(true, position);
 
         verify(listener).onKeepalive();
-        verify(listener, never()).onUpdatePosition(position);
+        verify(listener, times(1)).onUpdatePosition(position);
     }
 
 }
