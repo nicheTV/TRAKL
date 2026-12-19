@@ -11,8 +11,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,7 +42,7 @@ public class TraklOperatorPermissionQueryTest {
                     + "VALUES (100, 7, 'FLEET_OPERATOR', 'ACTIVE')");
             statement.execute("INSERT INTO trakl_entitlements (customer_id, product_code, status, starts_at, "
                     + "ends_at, vehicle_limit) VALUES (100, 'FLEET_OPERATOR_SERVICE', 'ACTIVE', "
-                    + "TIMESTAMP '2026-01-01 00:00:00', NULL, 2)");
+                    + "CURRENT_TIMESTAMP, NULL, 2)");
             statement.execute("INSERT INTO trakl_customer_resources (customer_id, resource_type, device_id, status) "
                     + "VALUES (100, 'DEVICE', 101, 'ACTIVE'), (100, 'DEVICE', 102, 'ACTIVE')");
         }
