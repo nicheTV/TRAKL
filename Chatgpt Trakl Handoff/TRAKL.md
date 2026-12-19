@@ -897,8 +897,7 @@ No dedicated focused API permission test suite was identified in the earlier sou
 8. Implement entitlement/renewal enforcement as a separate lifecycle feature.
 9. Complete the approved ad-free launch cleanup and verify no ad scripts or requests remain.
 
-### Approval boundary and status
-This is a proposed design checkpoint only. No database migration, schema change, production data change, permission modification, customer provisioning, billing change, source-code change, advertising change or deployment was made as part of this audit/design step. Obtain explicit owner approval of the detailed schema and authorization policy before implementing them.
+### Approval boundary and statusThis is a proposed design checkpoint only. No database migration, schema change, production data change, permission modification, customer provisioning, billing change, source-code change, advertising change or deployment was made as part of this audit/design step. Obtain explicit owner approval of the detailed schema and authorization policy before implementing them.
 
 Family location/tracking tuning remains paused; camera work remains deferred; iOS push delivery remains bypassed/deferred pending Apple Developer access. This customer architecture work does not authorize changes to those paused workstreams.
 
@@ -1797,8 +1796,7 @@ This is the proposed implementation blueprint following the Phase 0 source revie
 ### A. Architectural boundary
 
 Use three deliberately separate layers:
-1. **Traccar core:** device protocol ingestion, positions, events, maps, existing device/session engine and its internal resource model.
-2. **TRAKL domain layer:** customer identity mapping, memberships/roles, customer-resource ownership, fleet/household assignments, entitlements, legal hardware ownership, provisioning, command policy, support grants and audit.
+1. **Traccar core:** device protocol ingestion, positions, events, maps, existing device/session engine and its internal resource model.2. **TRAKL domain layer:** customer identity mapping, memberships/roles, customer-resource ownership, fleet/household assignments, entitlements, legal hardware ownership, provisioning, command policy, support grants and audit.
 3. **Customer API layer:** authenticated operations that resolve the TRAKL customer context first, authorize the requested business action, then call Traccar services with server-derived resource IDs.
 
 The authenticated Traccar user ID is an identity key only. It is not proof of TRAKL customer membership, customer ownership or entitlement.
@@ -2698,7 +2696,6 @@ This is an approved product/security design decision. The invitation checkbox an
 The manager delegation foundation commit `fb648501579590eac5a6a7f09cda661ccc7c5541` passed GitHub Actions Build Project run `50275447562` on 2026-12-18. That CI result verifies the code present in that commit, not this newly approved command-delegation feature.
 No production migration, deployment, invitation, permission grant, or production command authorization change is authorized by this decision. Implement and test the distinct capability on the development branch, then update this handoff with exact code and CI evidence.
 
-
 ### Section 41 implementation progress — development branch (2026-12-18)
 
 - Development commit `66b7a20db46820b901520adf5767846d587d9a99` adds Liquibase migration 1.4, a separate `vehicle_command_enabled` capability on manager memberships and invitations, and backend command authorization lookup. Both database flags default false and are constrained to fleet-manager records.
@@ -2736,7 +2733,6 @@ No production migration, deployment, invitation, permission grant, or production
 - Active-manager summaries expose `operatorAdministrationEnabled` and `vehicleCommandEnabled`. The frontend consumes those exact response field names.
 - Invitation tests cover operator-administration being transferred independently of command authority. Existing tests continue to cover command-only delegation, rejection of capabilities on non-manager invitations, and manager operator-inviter authorization.
 - **Backend verification:** commit `0ba30e3551a433316a3e3de365dfef683ae9ed9e`; GitHub Actions Build Project run [50434650405](https://github.com/nicheTV/TRAKL/actions/runs/50434650405) completed successfully. The full `./gradlew build --no-daemon --stacktrace` step passed. The preceding run exposed two Checkstyle line-length violations; both were corrected before this successful run.
-- **Frontend implementation:** `nicheTV/TRAKL-web`, branch `trakl-fleet-manager-ui`, latest recorded commit `b4d4ef04b4db88f4cf58e008772b584504a38339`. Manager invitation UI has separate unchecked-by-default checkboxes; the active-manager list has independent reason-required controls for each capability. The UI explains that operator-administration delegation does not itself enable or purchase the separately TRAKL-controlled operator service. No frontend Actions run or local build/lint result was available in this session; frontend verification remains outstanding.
+- **Frontend implementation:** `nicheTV/TRAKL-web`, branch `trakl-fleet-manager-ui`, latest recorded commit `f9a8cb9aec2c42149e41677992c8c6115b29f29d`. Manager invitation UI has separate unchecked-by-default checkboxes; the active-manager list has independent reason-required controls for each capability. The UI explains that operator-administration delegation does not itself enable or purchase the separately TRAKL-controlled operator service. No frontend Actions run or local build/lint result was available in this session; frontend verification remains outstanding.
 - **Scope limitation:** this completes the owner-controlled manager capability and its invitation-transfer foundation. It does not complete the Section 40 fleet operator-service enablement, customer-facing operator invitation/removal workflow, or fleet-wide operator tracking authorization. Those remain separately gated implementation work and must not be treated as live functionality merely because a manager capability flag is enabled.
 - No production migration, production permission change, deployment, operator-service activation, customer invitation, or live vehicle command occurred. All changes remain on development branches.
-
