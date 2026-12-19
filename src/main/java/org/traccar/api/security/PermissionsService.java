@@ -91,12 +91,14 @@ public class PermissionsService {
     }
 
     public void checkAdmin(long userId) throws StorageException, SecurityException {
+        checkWrite(userId);
         if (!getUser(userId).getAdministrator()) {
             throw new SecurityException("Administrator access required");
         }
     }
 
     public void checkManager(long userId) throws StorageException, SecurityException {
+        checkWrite(userId);
         if (!getUser(userId).getAdministrator() && getUser(userId).getUserLimit() == 0) {
             throw new SecurityException("Manager access required");
         }
