@@ -5,10 +5,12 @@ import org.traccar.trakl.domain.CustomerContextRepository;
 import org.traccar.trakl.domain.CustomerInvitationService;
 import org.traccar.trakl.domain.FleetManagerDelegationRepository;
 import org.traccar.trakl.domain.FleetManagerDelegationService;
+import org.traccar.trakl.domain.FleetOperatorManagementService;
 import org.traccar.trakl.domain.TraklCreatedInvitation;
 import org.traccar.trakl.domain.TraklCustomerContext;
 import org.traccar.trakl.domain.TraklCustomerType;
 import org.traccar.trakl.domain.TraklFleetManagerSummary;
+import org.traccar.trakl.domain.TraklFleetOperatorSummary;
 import org.traccar.trakl.domain.TraklRole;
 
 import jakarta.inject.Inject;
@@ -43,6 +45,9 @@ public class TraklApiResource extends BaseResource {
 
     @Inject
     private FleetManagerDelegationService delegationService;
+
+    @Inject
+    private FleetOperatorManagementService operatorManagementService;
 
     @GET
     @Path("context")
@@ -97,6 +102,37 @@ public class TraklApiResource extends BaseResource {
         return Response.noContent().build();
     }
 
+    @GET
+    @Path("fleet/operators")
+    public List<TraklFleetOperatorSummary> getFleetOperators() {
+        return operatorManagementService.findActiveOperators(requireFleetOperatorAdministrator());
+    }
+
+    @POST
+    @Path("fleet/operators/invitations")
+    public Response createFleetOperatorInvitation(CreateFleetOperatorInvitationRequest request) {
+        TraklCustomerContext context = requireFleetOperatorAdministrator();
+        if (request == null) {
+            throw new IllegalArgumentException("Fleet operator invitation details are required");
+        }
+        TraklCreatedInvitation invitation = invitationService.createInvitation(
+                context.customerId(), request.email(), TraklRole.FLEET_OPERATOR,
+                Set.of(), context.traccarUserId(), MANAGER_INVITATION_LIFETIME);
+        return Response.status(Response.Status.CREATED).entity(invitation).build();
+    }
+
+    @PUT
+    @Path("fleet/operators/{membershipId}/revoke")
+    public Response revokeFleetOperator(
+            @PathParam("membershipId") long membershipId, OperatorRevocationRequest request) {
+        TraklCustomerContext context = requireFleetOperatorAdministrator();
+        if (request == null) {
+            throw new IllegalArgumentException("Fleet operator revocation details are required");
+        }
+        operatorManagementService.revokeOperator(context, membershipId, request.reason());
+        return Response.noContent().build();
+    }
+
     @POST
     @Path("invitations/accept")
     public Response acceptInvitation(AcceptInvitationRequest request) {
@@ -115,6 +151,16 @@ public class TraklApiResource extends BaseResource {
                 .orElseThrow(() -> new SecurityException("No active TRAKL customer membership was found"));
     }
 
+    private TraklCustomerContext requireFleetOperatorAdministrator() {
+        TraklCustomerContext context = requireContext();
+        if (context.customerType() != TraklCustomerType.FLEET
+                || context.role() != TraklRole.FLEET_OWNER
+                && context.role() != TraklRole.FLEET_MANAGER) {
+            throw new SecurityException("Fleet owner or delegated manager context is required");
+        }
+        return context;
+    }
+
     private TraklCustomerContext requireFleetOwner() {
         TraklCustomerContext context = requireContext();
         if (context.customerType() != TraklCustomerType.FLEET || context.role() != TraklRole.FLEET_OWNER) {
@@ -128,6 +174,12 @@ public class TraklApiResource extends BaseResource {
 
     public record CreateManagerInvitationRequest(
             String email, boolean operatorAdminEnabled, boolean vehicleCommandEnabled) {
+    }
+
+    public record CreateFleetOperatorInvitationRequest(String email) {
+    }
+
+    public record OperatorRevocationRequest(String reason) {
     }
 
     public record ManagerCapabilityRequest(boolean enabled, String reason) {
