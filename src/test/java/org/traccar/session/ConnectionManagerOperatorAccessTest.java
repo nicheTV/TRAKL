@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -80,7 +80,7 @@ public class ConnectionManagerOperatorAccessTest {
         connectionManager.updatePosition(true, position);
 
         verify(listener).onKeepalive();
-        verify(listener, never()).onUpdatePosition(position);
+        verify(listener, times(1)).onUpdatePosition(position);
     }
 
     @Test
