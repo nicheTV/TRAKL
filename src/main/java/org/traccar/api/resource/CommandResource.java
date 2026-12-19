@@ -126,6 +126,7 @@ public class CommandResource extends ExtendedObjectResource<Command> {
     @POST
     @Path("send")
     public Response send(Command entity, @QueryParam("groupId") long groupId) throws Exception {
+        permissionsService.checkWrite(getUserId());
         if (entity.getId() > 0) {
             permissionsService.checkPermission(baseClass, getUserId(), entity.getId());
             long deviceId = entity.getDeviceId();
