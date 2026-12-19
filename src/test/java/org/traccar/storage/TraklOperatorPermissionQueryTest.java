@@ -38,6 +38,9 @@ public class TraklOperatorPermissionQueryTest {
             statement.execute("CREATE SCHEMA " + schema);
             statement.execute("SET search_path TO " + schema);
             statement.execute("CREATE TABLE tc_user_device (userId INT, deviceId INT)");
+            statement.execute("CREATE TABLE tc_user_group (userId INT, groupId INT)");
+            statement.execute("CREATE TABLE tc_groups (id INT, groupId INT)");
+            statement.execute("CREATE TABLE tc_devices (id INT, groupId INT)");
             statement.execute("CREATE TABLE trakl_customers (id BIGINT, customer_type VARCHAR(16), status VARCHAR(24))");
             statement.execute("CREATE TABLE trakl_memberships (customer_id BIGINT, traccar_user_id INT, "
                     + "role VARCHAR(32), status VARCHAR(24))");
@@ -70,6 +73,51 @@ public class TraklOperatorPermissionQueryTest {
         assertEquals(List.of(7L, 7L, 7L), TraklOperatorPermissionQuery.additionalConditionVariables(
                 new Condition.Permission(User.class, 7, Device.class)));
         assertEquals(List.of(101, 102), queryVisibleDeviceIds());
+    }
+
+    @Test
+    public void groupExpandedLegacyPermissionsCannotLeakDevicesToOperator() throws Exception {
+        execute("INSERT INTO tc_user_group (userId, groupId) VALUES (7, 55)");
+        execute("INSERT INTO tc_groups (id, groupId) VALUES (55, NULL), (56, 55)");
+        execute("INSERT INTO tc_devices (id, groupId) VALUES (901, 55), (902, 56)");
+        Condition.Permission condition = new Condition.Permission(User.class, 7, Device.class);
+        String legacyQuery = """
+                SELECT tc_user_device.deviceId FROM tc_user_device WHERE userId = ?
+                UNION
+                SELECT deviceId FROM tc_user_group
+                INNER JOIN (
+                    SELECT id as parentId, id as groupId FROM tc_groups
+                    UNION
+                    SELECT groupId as parentId, id as groupId FROM tc_groups WHERE groupId IS NOT NULL
+                    UNION
+                    SELECT g2.groupId as parentId, g1.id as groupId
+                    FROM tc_groups AS g2
+                    INNER JOIN tc_groups AS g1 ON g2.id = g1.groupId
+                    WHERE g2.groupId IS NOT NULL
+                ) AS all_groups ON tc_user_group.groupId = all_groups.parentId
+                INNER JOIN (
+                    SELECT groupId as parentId, id as deviceId FROM tc_devices WHERE groupId IS NOT NULL
+                ) AS devices ON all_groups.groupId = devices.parentId
+                WHERE userId = ?
+                """;
+        String sql = TraklOperatorPermissionQuery.apply(
+                "SELECT * FROM (" + legacyQuery + ") AS permissions", condition);
+        List<Object> values = new ArrayList<>();
+        values.add(condition.getOwnerId());
+        values.add(condition.getOwnerId());
+        values.addAll(TraklOperatorPermissionQuery.additionalConditionVariables(condition));
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < values.size(); i++) {
+                statement.setObject(i + 1, values.get(i));
+            }
+            try (ResultSet resultSet = statement.executeQuery()) {
+                List<Integer> ids = new ArrayList<>();
+                while (resultSet.next()) {
+                    ids.add(resultSet.getInt(1));
+                }
+                assertEquals(List.of(101, 102), ids.stream().sorted().toList());
+            }
+        }
     }
 
     @Test
