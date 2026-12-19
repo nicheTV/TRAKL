@@ -74,7 +74,7 @@ final class TraklOperatorPermissionQuery {
             query.append("SELECT COUNT(*) FROM trakl_customer_resources covered_resource ");
             query.append("WHERE covered_resource.customer_id = fleet_customer.id ");
             query.append("AND covered_resource.resource_type = 'DEVICE' ");
-            query.append("AND covered_resource.status = 'ACTIVE')))");
+            query.append("AND covered_resource.status = 'ACTIVE'))");
         }
         return query.toString();
     }
