@@ -25,6 +25,7 @@ import org.traccar.model.Device;
 import org.traccar.model.Group;
 import org.traccar.model.GroupedModel;
 import org.traccar.model.Permission;
+import org.traccar.model.User;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Order;
@@ -305,6 +306,7 @@ public class DatabaseStorage extends Storage {
                 if (condition.getIncludeGroups()) {
                     results.add(conditionId);
                 }
+                results.addAll(TraklOperatorPermissionQuery.additionalConditionVariables(condition));
             }
             case Condition.LatestPositions condition -> {
                 long period = config.getLong(Keys.DATABASE_POSITION_PERIOD);
@@ -493,10 +495,11 @@ public class DatabaseStorage extends Storage {
             result.append(conditionKey);
             result.append(" = ?");
 
-            return "SELECT * FROM (" + result + ") AS permissions";
+            return TraklOperatorPermissionQuery.apply(
+                    "SELECT * FROM (" + result + ") AS permissions", condition);
         }
 
-        return result.toString();
+        return TraklOperatorPermissionQuery.apply(result.toString(), condition);
     }
 
 }
