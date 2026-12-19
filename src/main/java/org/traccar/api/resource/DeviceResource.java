@@ -136,6 +136,7 @@ public class DeviceResource extends BaseObjectResource<Device> {
             }
 
             if (linkedFromDeviceId > 0) {
+                permissionsService.checkLinkedDeviceAccess(getUserId());
                 permissionsService.checkPermission(Device.class, getUserId(), linkedFromDeviceId);
                 conditions.add(new Condition.Permission(
                         Device.class, linkedFromDeviceId, LinkedDevice.class).excludeGroups());
