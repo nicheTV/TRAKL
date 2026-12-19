@@ -40,4 +40,5 @@
   <include file="changelog-trakl-1.2.xml" relativeToChangelogFile="true" />
   <include file="changelog-trakl-1.3.xml" relativeToChangelogFile="true" />
   <include file="changelog-trakl-1.4.xml" relativeToChangelogFile="true" />
+  <include file="changelog-trakl-1.5.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
