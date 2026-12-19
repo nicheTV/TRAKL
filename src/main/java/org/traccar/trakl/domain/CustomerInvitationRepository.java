@@ -31,8 +31,10 @@ public final class CustomerInvitationRepository {
         return createInvitation(customerId, email, role, tokenHash, invitedByUserId, expiresAt, resourceIds, false, false);
     }
 
-    public long createInvitation(long customerId, String email, TraklRole role, String tokenHash,
-            Integer invitedByUserId, Instant expiresAt, Set<Long> resourceIds, boolean operatorAdminEnabled, boolean vehicleCommandEnabled) {
+    public long createInvitation(
+            long customerId, String email, TraklRole role, String tokenHash,
+            Integer invitedByUserId, Instant expiresAt, Set<Long> resourceIds,
+            boolean operatorAdminEnabled, boolean vehicleCommandEnabled) {
         Set<Long> resources = resourceIds == null ? Set.of() : new HashSet<>(resourceIds);
         validateRequest(customerId, email, role, tokenHash, expiresAt, resources);
 
@@ -40,7 +42,8 @@ public final class CustomerInvitationRepository {
             connection.setAutoCommit(false);
             try {
                 String customerType = lockEligibleCustomer(connection, customerId);
-                validateRole(connection, customerId, customerType, role, resources, invitedByUserId,
+                validateRole(
+                        connection, customerId, customerType, role, resources, invitedByUserId,
                         operatorAdminEnabled, vehicleCommandEnabled);
                 verifyActiveResources(connection, customerId, resources);
 
@@ -316,7 +319,8 @@ public final class CustomerInvitationRepository {
 
     private static void validateRole(
             Connection connection, long customerId, String customerType, TraklRole role,
-            Set<Long> resourceIds, Integer invitedByUserId, boolean operatorAdminEnabled, boolean vehicleCommandEnabled) throws SQLException {
+            Set<Long> resourceIds, Integer invitedByUserId,
+            boolean operatorAdminEnabled, boolean vehicleCommandEnabled) throws SQLException {
         boolean valid = switch (role) {
             case RETAIL_OWNER, FLEET_OWNER -> false;
             case FLEET_MANAGER -> "FLEET".equals(customerType) && resourceIds.isEmpty()
