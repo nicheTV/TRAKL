@@ -94,6 +94,8 @@ public class TraklOperatorPermissionQueryTest {
                 return ids.stream().sorted().toList();
             }
         } catch (SQLException e) {
+            System.err.println("Operator permission SQL failure [" + e.getSQLState() + "/" + e.getErrorCode()
+                    + "]: " + e.getMessage() + " SQL: " + sql);
             throw new AssertionError(e.getMessage() + " SQL: " + sql, e);
         }
     }
