@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd"
+  logicalFilePath="changelog-trakl-1.5">
+
+  <changeSet author="trakl" id="trakl-1.5-manager-invitation-operator-delegation">
+    <addColumn tableName="trakl_invitations">
+      <column name="operator_admin_enabled" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false" />
+      </column>
+    </addColumn>
+    <sql>
+      ALTER TABLE trakl_invitations
+      ADD CONSTRAINT ck_trakl_invitation_operator_admin_manager
+      CHECK (operator_admin_enabled = FALSE OR role = 'FLEET_MANAGER')
+    </sql>
+  </changeSet>
+
+</databaseChangeLog>
