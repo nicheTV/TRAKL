@@ -67,7 +67,7 @@ public class TraklOperatorPermissionQueryPlanTest {
                     + "(100, 'DEVICE', 101, 'ACTIVE'), (100, 'DEVICE', 102, 'ACTIVE')");
 
             statement.execute("INSERT INTO trakl_customers "
-                    + "SELECT id, 'FLEET', 'ACTIVE' FROM generate_series(1000, 10999) AS id");
+                    + "SELECT id, 'FLEET', 'ACTIVE' FROM generate_series(1000, 10999) AS generated(id)");
             statement.execute("INSERT INTO trakl_memberships "
                     + "SELECT id, 10000 + id, 'FLEET_OPERATOR', 'ACTIVE' "
                     + "FROM generate_series(1000, 10999) AS id");
@@ -76,8 +76,8 @@ public class TraklOperatorPermissionQueryPlanTest {
                     + "FROM generate_series(1000, 10999) AS id");
             statement.execute("INSERT INTO trakl_customer_resources "
                     + "SELECT customer_id, 'DEVICE', (customer_id * 10 + device_number)::INT, 'ACTIVE' "
-                    + "FROM generate_series(1000, 10999) AS customer_id "
-                    + "CROSS JOIN generate_series(1, 5) AS device_number");
+                    + "FROM generate_series(1000, 10999) AS customers(customer_id) "
+                    + "CROSS JOIN generate_series(1, 5) AS devices(device_number)");
 
             statement.execute("ANALYZE trakl_customers");
             statement.execute("ANALYZE trakl_memberships");
