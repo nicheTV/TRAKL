@@ -21,6 +21,9 @@ public final class CustomerAuthorizationService {
         if (snapshot == null) {
             throw new SecurityException("Resource is not active within this TRAKL customer");
         }
+        if (!snapshot.activeMembership()) {
+            throw new SecurityException("TRAKL membership is no longer active");
+        }
         if (!snapshot.activeEntitlement()) {
             throw new SecurityException("Customer does not have an active TRAKL entitlement");
         }
