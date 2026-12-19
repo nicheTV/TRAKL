@@ -137,6 +137,7 @@ public class PermissionsService {
     public void checkEdit(
             long userId, BaseModel object, boolean addition, boolean skipReadonly)
             throws StorageException, SecurityException {
+        checkWrite(userId);
         if (!getUser(userId).getAdministrator()) {
             checkEdit(userId, object.getClass(), addition, skipReadonly);
             if (object instanceof GroupedModel after) {
