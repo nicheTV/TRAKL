@@ -71,6 +71,7 @@ public class ShareResource extends BaseResource {
     private User share(User user, Class<? extends BaseModel> clazz, long id, Date expiration, boolean create)
             throws StorageException {
 
+        permissionsService.checkWrite(user.getId());
         if (permissionsService.getServer().getBoolean(Keys.DEVICE_SHARE_DISABLE.getKey())) {
             throw new SecurityException("Sharing is disabled");
         }
