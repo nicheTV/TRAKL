@@ -2856,7 +2856,7 @@ No production branch merge, Neon migration, production deployment, retention cha
 - Removed device IDs are removed from the reverse `deviceUsers` subscription map; newly authorized device IDs are added. This prevents a revoked or expired operator from retaining old live device subscriptions indefinitely, subject to the existing keepalive refresh cycle.
 - If the refresh throws, the code logs the failure and removes all device subscriptions for that user (fail closed).
 - This adds no new database table, persisted state, scheduled job or per-position query. It reuses the existing keepalive cycle and performs a permission refresh for connected operator users.
-- The exact keepalive interval was not re-established from the scheduler in this checkpoint. Do not state a precise revocation latency until the scheduler cadence is verified.
+- The scheduler is `TaskWebSocketKeepalive`, which invokes `ConnectionManager.sendKeepalive()` every **55 seconds** after an initial 55-second delay. Under normal scheduler operation, the keepalive-based refresh therefore gives a nominal maximum wait of approximately 55 seconds after a membership/entitlement change before the next refresh. Scheduler delays, database latency and network delivery can extend the observed time; this is not instantaneous revocation.
 - This code-level review confirms the refresh path exists and is covered by the successful build. A dedicated integration test proving revocation and entitlement expiry against an already-connected WebSocket session is still outstanding.
 
 ### API and permission review status
@@ -2884,3 +2884,14 @@ No production branch merge, Neon migration, production deployment, retention cha
 ### Release boundary
 
 All work in this section remains on the development branch. No production merge, migration, deployment, live membership change, operator-service activation, retention change or vehicle command was performed or authorized. Operator tracking must not be declared launch-ready until the outstanding live-session revocation and end-to-end endpoint acceptance tests pass.
+
+
+### Connected-session regression tests added (pending CI)
+
+- Added `src/test/java/org/traccar/session/ConnectionManagerOperatorAccessTest.java`.
+- The first test keeps a listener registered (representing an authenticated connected session), confirms an authorized device update is delivered, changes the authoritative permission-query result to an empty device set, invokes the existing keepalive refresh, and asserts subsequent position updates are no longer delivered.
+- The second test simulates a permission-query failure during refresh and asserts the fail-closed behavior clears the operator's device subscriptions while leaving the listener connected.
+- These tests exercise the `ConnectionManager` listener-routing layer with mocked storage and dependencies. They are not a full network/WebSocket integration test and do not replace authenticated endpoint acceptance testing.
+- Initial test commit: `dfdfaeb574378e2de7719ad930ea1114805fabba`.
+- Assertion correction: `3c6abfbc752536109a680cd00b9ddb98ec07614b`.
+- CI has not yet been confirmed for these test commits. Do not claim these new tests passed until a full build completes successfully.
