@@ -2835,3 +2835,52 @@ This is an engineering standard, not authorization to change live retention, bil
 9. Update this record with the next exact commit and CI evidence.
 
 No production branch merge, Neon migration, production deployment, retention change, or live customer permission change is authorized by this progress record.
+
+
+---
+
+## Section 44 — Fleet Operator API and Live-Update Isolation Checkpoint (2026-12-19)
+
+### Verified development checkpoint
+
+- Backend branch: `trakl-phase1-domain-foundation`.
+- Checkpoint commit: `627143c0d39230b01a0ee13d7d774b8c2fb0df24` — `Refresh operator live access on websocket keepalive`.
+- GitHub Actions Build Project run [50501749228](https://github.com/nicheTV/TRAKL/actions/runs/50501749228) completed successfully. Job `build` completed with conclusion `success`; the full `./gradlew build --no-daemon --stacktrace` task completed with `BUILD SUCCESSFUL`.
+- CI supplied disposable PostgreSQL 16 test connection variables to the build. The job log confirms the PostgreSQL service was healthy and the Gradle test task ran. No production database was used.
+- This verifies compilation, Checkstyle, and the repository test suite for this commit. The job log does not expose individual JUnit test names or results. The synthetic query-plan test is present in the suite and its PostgreSQL prerequisites were configured, but its individual execution/output was not independently extracted. Do not treat its EXPLAIN plan as a measured production benchmark.
+
+### Live operator subscription refresh
+
+- `ConnectionManager.sendKeepalive()` now rechecks connected users who have any historical `FLEET_OPERATOR` membership record using `TraklOperatorAccessGuard.isFleetOperator()`.
+- For those users, it refreshes the device subscription set through the existing `Condition.Permission(User.class, userId, Device.class)` storage query. The central TRAKL operator permission query therefore re-evaluates active membership, fleet status, operator-service entitlement, allowance and active fleet device resources.
+- Removed device IDs are removed from the reverse `deviceUsers` subscription map; newly authorized device IDs are added. This prevents a revoked or expired operator from retaining old live device subscriptions indefinitely, subject to the existing keepalive refresh cycle.
+- If the refresh throws, the code logs the failure and removes all device subscriptions for that user (fail closed).
+- This adds no new database table, persisted state, scheduled job or per-position query. It reuses the existing keepalive cycle and performs a permission refresh for connected operator users.
+- The exact keepalive interval was not re-established from the scheduler in this checkpoint. Do not state a precise revocation latency until the scheduler cadence is verified.
+- This code-level review confirms the refresh path exists and is covered by the successful build. A dedicated integration test proving revocation and entitlement expiry against an already-connected WebSocket session is still outstanding.
+
+### API and permission review status
+
+- The central operator permission query suppresses legacy Traccar direct-device and group-expanded permissions for operator accounts and derives permitted device visibility from TRAKL fleet membership, fleet resources and operator-service entitlement.
+- Earlier PostgreSQL regression tests cover direct and nested-group legacy permission suppression, revoked operator membership, invalid entitlement windows, insufficient allowance and ambiguous active memberships. The group-expanded query regression was included in a successful CI build before this checkpoint.
+- Report exporters that directly resolve a device's group metadata now include the user's Group permission condition, preventing operator access to group names through those report outputs.
+- Operator write denial is enforced through the shared write guard and additional custom endpoint checks, including user creation, notification test/broadcast operations, command submission, permission mutation, share-link management and position mutation.
+- Linked-device lookup explicitly denies fleet operators to prevent a linked-device permission path from exposing devices outside the TRAKL fleet scope.
+- Elevated Traccar administrator status must not expand operator read scope: `notAdmin` and `checkPermission` now explicitly recognise operator membership. The operator restriction is applied even where the underlying Traccar user has an administrator flag.
+- Standard resource classes such as groups, geofences, calendars, maintenance, drivers and orders inherit Traccar's common resource authorization behavior; this review did not identify custom endpoint overrides in those classes. This is not a claim that every optional plugin or external integration has been exhaustively audited.
+- Video playlist and segment endpoints explicitly check device permission, so their access depends on the central TRAKL device permission query.
+- Reports continue to use Traccar's accessible-device resolution and permission filtering. Report group metadata lookups were separately hardened as described above.
+
+### Remaining acceptance work
+
+1. Add an integration test that keeps an operator session connected, revokes the operator membership or expires/removes the operator-service entitlement, advances or invokes the keepalive refresh, and asserts that subsequent live device updates are no longer delivered.
+2. Verify the actual scheduler cadence that invokes `sendKeepalive()`; document the resulting maximum expected live-revocation delay.
+3. Exercise operator access through representative standard REST device, position, event, report, video and group endpoints using authenticated sessions, not only helper-query tests.
+4. Confirm no permission cache or alternate WebSocket/broadcast path can retain or reintroduce unauthorized operator device subscriptions.
+5. Extract the PostgreSQL synthetic EXPLAIN plan output or run a separate controlled diagnostic before making any query-performance or index-change decision. Do not add indexes based only on synthetic assumptions.
+6. Continue reviewing optional/custom API resources and external integrations for non-standard authorization paths.
+7. Review all references and migration dependencies for `trakl_operator_tracking_grants` before any retirement. Do not delete the transitional table until replacement and compatibility are proven.
+
+### Release boundary
+
+All work in this section remains on the development branch. No production merge, migration, deployment, live membership change, operator-service activation, retention change or vehicle command was performed or authorized. Operator tracking must not be declared launch-ready until the outstanding live-session revocation and end-to-end endpoint acceptance tests pass.
