@@ -93,6 +93,7 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
     @POST
     @Path("test")
     public Response testMessage() throws ExecutionException, InterruptedException, StorageException {
+        permissionsService.checkWrite(getUserId());
         User user = permissionsService.getUser(getUserId());
         for (Typed method : notificatorManager.getAllNotificatorTypes()) {
             notificatorManager.getNotificator(method.type()).sendAsync(null, user, new Event("test", 0), null).get();
@@ -104,6 +105,7 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
     @Path("test/{notificator}")
     public Response testMessage(@PathParam("notificator") String notificator)
             throws ExecutionException, InterruptedException, StorageException {
+        permissionsService.checkWrite(getUserId());
         User user = permissionsService.getUser(getUserId());
         notificatorManager.getNotificator(notificator).sendAsync(null, user, new Event("test", 0), null).get();
         return Response.noContent().build();
