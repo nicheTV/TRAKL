@@ -23,6 +23,7 @@ import org.traccar.helper.model.DeviceUtil;
 import org.traccar.helper.model.PositionUtil;
 import org.traccar.model.Device;
 import org.traccar.model.Group;
+import org.traccar.model.User;
 import org.traccar.model.Position;
 import org.traccar.reports.common.ReportUtils;
 import org.traccar.reports.model.DeviceReportSection;
@@ -98,7 +99,9 @@ public class RouteReportProvider {
             sheetNames.add(WorkbookUtil.createSafeSheetName(getUniqueSheetName(deviceRoutes.getDeviceName())));
             if (device.getGroupId() > 0) {
                 Group group = storage.getObject(Group.class, new Request(
-                        new Columns.All(), new Condition.Equals("id", device.getGroupId())));
+                        new Columns.All(), new Condition.And(
+                                new Condition.Equals("id", device.getGroupId()),
+                                new Condition.Permission(User.class, userId, Group.class))));
                 if (group != null) {
                     deviceRoutes.setGroupName(group.getName());
                 }
