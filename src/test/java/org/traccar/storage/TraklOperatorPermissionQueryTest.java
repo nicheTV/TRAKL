@@ -1,9 +1,9 @@
 package org.traccar.storage;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Assumptions;
 import org.traccar.model.Device;
 import org.traccar.model.User;
 import org.traccar.storage.query.Condition;
@@ -107,6 +107,9 @@ public class TraklOperatorPermissionQueryTest {
                     ids.add(resultSet.getInt(1));
                 }
                 return ids.stream().sorted().toList();
+            } catch (SQLException e) {
+                throw new AssertionError("Operator permission SQL failed (SQLState=" + e.getSQLState()
+                        + ", message=" + e.getMessage() + "): " + sql, e);
             }
         }
     }
