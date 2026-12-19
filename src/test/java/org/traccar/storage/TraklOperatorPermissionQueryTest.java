@@ -67,7 +67,7 @@ public class TraklOperatorPermissionQueryTest {
 
     @Test
     public void activeOperatorSeesOnlyCoveredFleetDevicesAndNotLegacyGrants() throws Exception {
-        assertEquals(List.of(7L, 7L), TraklOperatorPermissionQuery.additionalConditionVariables(
+        assertEquals(List.of(7L, 7L, 7L), TraklOperatorPermissionQuery.additionalConditionVariables(
                 new Condition.Permission(User.class, 7, Device.class)));
         assertEquals(List.of(101, 102), queryVisibleDeviceIds());
     }
@@ -75,6 +75,13 @@ public class TraklOperatorPermissionQueryTest {
     @Test
     public void revokedOperatorCannotFallBackToLegacyTraccarPermissions() throws Exception {
         execute("UPDATE trakl_memberships SET status = 'REVOKED' WHERE traccar_user_id = 7");
+        assertEquals(List.of(), queryVisibleDeviceIds());
+    }
+
+    @Test
+    public void ambiguousActiveMembershipsDenyAllFleetDevices() throws Exception {
+        execute("INSERT INTO trakl_memberships (customer_id, traccar_user_id, role, status) "
+                + "VALUES (200, 7, 'FLEET_OPERATOR', 'ACTIVE')");
         assertEquals(List.of(), queryVisibleDeviceIds());
     }
 
