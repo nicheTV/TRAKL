@@ -1,8 +1,10 @@
 package org.traccar.trakl.domain;
 
+import java.time.Instant;
+
 public record TraklFleetOperatorSummary(
         long membershipId,
         String name,
         String email,
-        java.time.Instant joinedAt) {
+        Instant joinedAt) {
 }
