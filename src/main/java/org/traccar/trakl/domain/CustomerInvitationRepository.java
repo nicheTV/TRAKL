@@ -28,11 +28,11 @@ public final class CustomerInvitationRepository {
             Integer invitedByUserId,
             Instant expiresAt,
             Set<Long> resourceIds) {
-        return createInvitation(customerId, email, role, tokenHash, invitedByUserId, expiresAt, resourceIds, false);
+        return createInvitation(customerId, email, role, tokenHash, invitedByUserId, expiresAt, resourceIds, false, false);
     }
 
     public long createInvitation(long customerId, String email, TraklRole role, String tokenHash,
-            Integer invitedByUserId, Instant expiresAt, Set<Long> resourceIds, boolean vehicleCommandEnabled) {
+            Integer invitedByUserId, Instant expiresAt, Set<Long> resourceIds, boolean operatorAdminEnabled, boolean vehicleCommandEnabled) {
         Set<Long> resources = resourceIds == null ? Set.of() : new HashSet<>(resourceIds);
         validateRequest(customerId, email, role, tokenHash, expiresAt, resources);
 
@@ -41,7 +41,7 @@ public final class CustomerInvitationRepository {
             try {
                 String customerType = lockEligibleCustomer(connection, customerId);
                 validateRole(connection, customerId, customerType, role, resources, invitedByUserId,
-                        vehicleCommandEnabled);
+                        operatorAdminEnabled, vehicleCommandEnabled);
                 verifyActiveResources(connection, customerId, resources);
 
                 try (var statement = connection.prepareStatement("""
@@ -59,8 +59,8 @@ public final class CustomerInvitationRepository {
                 try (var statement = connection.prepareStatement("""
                         INSERT INTO trakl_invitations (
                             customer_id, email, role, status, token_hash,
-                            invited_by_user_id, expires_at, vehicle_command_enabled
-                        ) VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?)
+                            invited_by_user_id, expires_at, operator_admin_enabled, vehicle_command_enabled
+                        ) VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?)
                         """, Statement.RETURN_GENERATED_KEYS)) {
                     statement.setLong(1, customerId);
                     statement.setString(2, email);
@@ -72,7 +72,8 @@ public final class CustomerInvitationRepository {
                         statement.setInt(5, invitedByUserId);
                     }
                     statement.setTimestamp(6, Timestamp.from(expiresAt));
-                    statement.setBoolean(7, vehicleCommandEnabled);
+                    statement.setBoolean(7, operatorAdminEnabled);
+                    statement.setBoolean(8, vehicleCommandEnabled);
                     statement.executeUpdate();
                     try (var keys = statement.getGeneratedKeys()) {
                         if (!keys.next()) {
@@ -124,7 +125,7 @@ public final class CustomerInvitationRepository {
                 String customerType = lockEligibleCustomer(connection, invitation.customerId());
                 validateRole(connection, invitation.customerId(), customerType, invitation.role(),
                         loadInvitationResourceIds(connection, invitation.id()), invitation.invitedByUserId(),
-                        invitation.vehicleCommandEnabled());
+                        invitation.operatorAdminEnabled(), invitation.vehicleCommandEnabled());
                 verifyInvitedUser(connection, traccarUserId, invitation.email());
 
                 long membershipId = insertMembership(connection, invitation, traccarUserId);
@@ -147,7 +148,7 @@ public final class CustomerInvitationRepository {
     private static InvitationAcceptance lockPendingInvitation(Connection connection, String tokenHash)
             throws SQLException {
         try (var statement = connection.prepareStatement("""
-                SELECT id, customer_id, email, role, invited_by_user_id, vehicle_command_enabled
+                SELECT id, customer_id, email, role, invited_by_user_id, operator_admin_enabled, vehicle_command_enabled
                 FROM trakl_invitations
                 WHERE token_hash = ? AND status = 'PENDING'
                   AND expires_at > CURRENT_TIMESTAMP
@@ -165,7 +166,8 @@ public final class CustomerInvitationRepository {
                         resultSet.getLong("customer_id"),
                         resultSet.getString("email"),
                         TraklRole.valueOf(resultSet.getString("role")),
-                        invitedByUserId, resultSet.getBoolean("vehicle_command_enabled"));
+                        invitedByUserId, resultSet.getBoolean("operator_admin_enabled"),
+                        resultSet.getBoolean("vehicle_command_enabled"));
             }
         }
     }
@@ -214,13 +216,14 @@ public final class CustomerInvitationRepository {
             Connection connection, InvitationAcceptance invitation, int traccarUserId) throws SQLException {
         try (var statement = connection.prepareStatement("""
                 INSERT INTO trakl_memberships (
-                    customer_id, traccar_user_id, role, status, vehicle_command_enabled
-                ) VALUES (?, ?, ?, 'ACTIVE', ?)
+                    customer_id, traccar_user_id, role, status, operator_admin_enabled, vehicle_command_enabled
+                ) VALUES (?, ?, ?, 'ACTIVE', ?, ?)
                 """, Statement.RETURN_GENERATED_KEYS)) {
             statement.setLong(1, invitation.customerId());
             statement.setInt(2, traccarUserId);
             statement.setString(3, invitation.role().name());
-            statement.setBoolean(4, invitation.vehicleCommandEnabled());
+            statement.setBoolean(4, invitation.operatorAdminEnabled());
+            statement.setBoolean(5, invitation.vehicleCommandEnabled());
             statement.executeUpdate();
             try (var keys = statement.getGeneratedKeys()) {
                 if (!keys.next()) {
@@ -275,7 +278,7 @@ public final class CustomerInvitationRepository {
 
     private record InvitationAcceptance(
             long id, long customerId, String email, TraklRole role, Integer invitedByUserId,
-            boolean vehicleCommandEnabled) {
+            boolean operatorAdminEnabled, boolean vehicleCommandEnabled) {
     }
 
     private static String lockEligibleCustomer(Connection connection, long customerId) throws SQLException {
@@ -313,7 +316,7 @@ public final class CustomerInvitationRepository {
 
     private static void validateRole(
             Connection connection, long customerId, String customerType, TraklRole role,
-            Set<Long> resourceIds, Integer invitedByUserId, boolean vehicleCommandEnabled) throws SQLException {
+            Set<Long> resourceIds, Integer invitedByUserId, boolean operatorAdminEnabled, boolean vehicleCommandEnabled) throws SQLException {
         boolean valid = switch (role) {
             case RETAIL_OWNER, FLEET_OWNER -> false;
             case FLEET_MANAGER -> "FLEET".equals(customerType) && resourceIds.isEmpty()
@@ -323,7 +326,7 @@ public final class CustomerInvitationRepository {
                     && isAuthorizedOperatorInviter(connection, customerId, invitedByUserId);
             case FAMILY_GUARDIAN -> !vehicleCommandEnabled && "FAMILY".equals(customerType) && !resourceIds.isEmpty();
         };
-        if (!valid || vehicleCommandEnabled && role != TraklRole.FLEET_MANAGER) {
+        if (!valid || (operatorAdminEnabled || vehicleCommandEnabled) && role != TraklRole.FLEET_MANAGER) {
             throw new SecurityException("Invitation role, inviter authority or service entitlement is invalid");
         }
     }
