@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.traccar.model.Device;
+import org.traccar.model.Group;
 import org.traccar.model.User;
 import org.traccar.storage.query.Condition;
 
@@ -116,6 +117,25 @@ public class TraklOperatorPermissionQueryTest {
                     ids.add(resultSet.getInt(1));
                 }
                 assertEquals(List.of(101, 102), ids.stream().sorted().toList());
+            }
+        }
+    }
+
+    @Test
+    public void operatorCannotReadLegacyGroupPermissions() throws Exception {
+        execute("INSERT INTO tc_user_group (userId, groupId) VALUES (7, 55)");
+        Condition.Permission condition = new Condition.Permission(User.class, 7, Group.class);
+        String sql = TraklOperatorPermissionQuery.apply(
+                "SELECT groupId FROM tc_user_group WHERE userId = ?", condition);
+        List<Object> values = new ArrayList<>();
+        values.add(condition.getOwnerId());
+        values.addAll(TraklOperatorPermissionQuery.additionalConditionVariables(condition));
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < values.size(); i++) {
+                statement.setObject(i + 1, values.get(i));
+            }
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertEquals(false, resultSet.next());
             }
         }
     }
