@@ -67,7 +67,8 @@ public class TraklApiResource extends BaseResource {
         }
         TraklCreatedInvitation invitation = invitationService.createInvitation(
                 context.customerId(), request.email(), TraklRole.FLEET_MANAGER, Set.of(),
-                context.traccarUserId(), request.operatorAdminEnabled(), request.vehicleCommandEnabled(), MANAGER_INVITATION_LIFETIME);
+                context.traccarUserId(), request.operatorAdminEnabled(),
+                request.vehicleCommandEnabled(), MANAGER_INVITATION_LIFETIME);
         return Response.status(Response.Status.CREATED).entity(invitation).build();
     }
 
