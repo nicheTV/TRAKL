@@ -373,6 +373,45 @@ public class CustomerInvitationRepositoryTest {
     }
 
     @Test
+    public void operatorInvitationCreationAndAcceptanceAreAudited() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    INSERT INTO trakl_entitlements
+                        (customer_id, product_code, status, starts_at, vehicle_limit)
+                    VALUES (2, 'FLEET_OPERATOR_SERVICE', 'ACTIVE', CURRENT_TIMESTAMP, 1)
+                    """);
+        }
+        TraklCreatedInvitation invitation = service.createInvitation(
+                2, "audited-operator@example.com", TraklRole.FLEET_OPERATOR,
+                Set.of(), 21, Duration.ofDays(2));
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    INSERT INTO tc_users (id, email, administrator, user_limit, disabled)
+                    VALUES (83, 'audited-operator@example.com', FALSE, 0, FALSE)
+                    """);
+        }
+
+        service.acceptInvitation(invitation.token(), 83);
+
+        try (Connection connection = dataSource.getConnection();
+                var statement = connection.prepareStatement("""
+                        SELECT COUNT(*) FROM trakl_audit_events
+                        WHERE customer_id = 2
+                          AND event_type IN (
+                            'FLEET_OPERATOR_INVITATION_CREATED',
+                            'FLEET_OPERATOR_INVITATION_ACCEPTED'
+                          )
+                        """)) {
+            try (var resultSet = statement.executeQuery()) {
+                resultSet.next();
+                assertEquals(2, resultSet.getInt(1));
+            }
+        }
+    }
+
+    @Test
     public void operatorAcceptanceRechecksServiceEntitlement() throws Exception {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
