@@ -898,7 +898,6 @@ No dedicated focused API permission test suite was identified in the earlier sou
 9. Complete the approved ad-free launch cleanup and verify no ad scripts or requests remain.
 
 ### Approval boundary and status
-
 This is a proposed design checkpoint only. No database migration, schema change, production data change, permission modification, customer provisioning, billing change, source-code change, advertising change or deployment was made as part of this audit/design step. Obtain explicit owner approval of the detailed schema and authorization policy before implementing them.
 
 Family location/tracking tuning remains paused; camera work remains deferred; iOS push delivery remains bypassed/deferred pending Apple Developer access. This customer architecture work does not authorize changes to those paused workstreams.
@@ -1798,7 +1797,6 @@ This is the proposed implementation blueprint following the Phase 0 source revie
 ### A. Architectural boundary
 
 Use three deliberately separate layers:
-
 1. **Traccar core:** device protocol ingestion, positions, events, maps, existing device/session engine and its internal resource model.
 2. **TRAKL domain layer:** customer identity mapping, memberships/roles, customer-resource ownership, fleet/household assignments, entitlements, legal hardware ownership, provisioning, command policy, support grants and audit.
 3. **Customer API layer:** authenticated operations that resolve the TRAKL customer context first, authorize the requested business action, then call Traccar services with server-derived resource IDs.
@@ -2698,7 +2696,6 @@ This is an approved product/security decision, not a claim that the feature is i
 This is an approved product/security design decision. The invitation checkbox and subsequent owner grant/revoke control are requirements for the eventual customer workflow. The existing manager delegation foundation currently implements the separate operator-administration capability only; it does not yet implement vehicle-command delegation. Do not treat this decision as a live feature or reuse the operator-administration flag as a shortcut.
 
 The manager delegation foundation commit `fb648501579590eac5a6a7f09cda661ccc7c5541` passed GitHub Actions Build Project run `50275447562` on 2026-12-18. That CI result verifies the code present in that commit, not this newly approved command-delegation feature.
-
 No production migration, deployment, invitation, permission grant, or production command authorization change is authorized by this decision. Implement and test the distinct capability on the development branch, then update this handoff with exact code and CI evidence.
 
 
@@ -2725,3 +2722,21 @@ No production migration, deployment, invitation, permission grant, or production
 - Ordinary non-TRAKL Traccar devices retain the standard command flow. TRAKL-managed devices remain blocked from all command dispatch, including owner and delegated-manager requests, until the dedicated TRAKL command workflow has complete safety evidence, confirmation, idempotency, audit and device-compatibility controls.
 - The new owner API and frontend do not activate engine immobilization. The command policy is intentionally fail-closed. Device/firmware/relay validation and safe recovery testing remain outstanding.
 - No production migration, production permission change, deployment, or live vehicle command has occurred. All implementation remains on development branches pending further verification and explicit release approval.
+
+---
+
+#### Section 41 follow-up — independent operator-administration delegation (2026-12-18)
+
+**Development implementation status:** backend implementation verified by GitHub Actions; frontend integration is implemented but not yet CI-verified. This follow-up clarifies that operator administration and vehicle-command authority are separate capabilities.
+
+- Manager membership and invitation records carry separate `operator_admin_enabled` and `vehicle_command_enabled` flags. Both default to false. Existing database constraints continue to restrict each capability to `FLEET_MANAGER`.
+- Liquibase migration `changelog-trakl-1.5.xml` adds `operator_admin_enabled` to `trakl_invitations`, with a false default, non-null constraint and a role constraint. The master changelog includes migration 1.5.
+- Fleet-owner manager invitations accept the two optional flags independently. On successful invitation acceptance, each flag is copied to the new manager membership in the same membership-creation transaction. Existing invitation-service callers retain a compatibility overload that defaults operator administration to false.
+- The owner-only API now exposes `PUT /api/trakl/fleet/managers/{membershipId}/operator-administration`. It uses the existing delegation service/repository pattern: the owner is revalidated against the database, the target must be an active manager in the same fleet, a reason is required, and the change is audited transactionally. The existing `vehicle-command` endpoint remains separate.
+- Active-manager summaries expose `operatorAdministrationEnabled` and `vehicleCommandEnabled`. The frontend consumes those exact response field names.
+- Invitation tests cover operator-administration being transferred independently of command authority. Existing tests continue to cover command-only delegation, rejection of capabilities on non-manager invitations, and manager operator-inviter authorization.
+- **Backend verification:** commit `0ba30e3551a433316a3e3de365dfef683ae9ed9e`; GitHub Actions Build Project run [50434650405](https://github.com/nicheTV/TRAKL/actions/runs/50434650405) completed successfully. The full `./gradlew build --no-daemon --stacktrace` step passed. The preceding run exposed two Checkstyle line-length violations; both were corrected before this successful run.
+- **Frontend implementation:** `nicheTV/TRAKL-web`, branch `trakl-fleet-manager-ui`, latest recorded commit `b4d4ef04b4db88f4cf58e008772b584504a38339`. Manager invitation UI has separate unchecked-by-default checkboxes; the active-manager list has independent reason-required controls for each capability. The UI explains that operator-administration delegation does not itself enable or purchase the separately TRAKL-controlled operator service. No frontend Actions run or local build/lint result was available in this session; frontend verification remains outstanding.
+- **Scope limitation:** this completes the owner-controlled manager capability and its invitation-transfer foundation. It does not complete the Section 40 fleet operator-service enablement, customer-facing operator invitation/removal workflow, or fleet-wide operator tracking authorization. Those remain separately gated implementation work and must not be treated as live functionality merely because a manager capability flag is enabled.
+- No production migration, production permission change, deployment, operator-service activation, customer invitation, or live vehicle command occurred. All changes remain on development branches.
+
