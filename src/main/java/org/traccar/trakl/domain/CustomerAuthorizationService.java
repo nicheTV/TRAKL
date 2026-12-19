@@ -17,7 +17,7 @@ public final class CustomerAuthorizationService {
         }
 
         CustomerAuthorizationSnapshot snapshot = repository.findSnapshot(
-                context.membershipId(), context.customerId(), resourceId);
+                context.membershipId(), context.traccarUserId(), context.customerId(), resourceId);
         if (snapshot == null) {
             throw new SecurityException("Resource is not active within this TRAKL customer");
         }
