@@ -65,8 +65,13 @@ public class CustomerAuthorizationServiceTest {
                     """);
             statement.execute("""
                     INSERT INTO trakl_memberships
-                        (id, customer_id, role, status, vehicle_command_enabled)
-                    VALUES (205, 2, 'FLEET_MANAGER', 'ACTIVE', FALSE)
+                        (id, customer_id, traccar_user_id, role, status, vehicle_command_enabled)
+                    VALUES (101, 1, 11, 'RETAIL_OWNER', 'ACTIVE', FALSE),
+                           (201, 2, 21, 'FLEET_OWNER', 'ACTIVE', FALSE),
+                           (205, 2, 25, 'FLEET_MANAGER', 'ACTIVE', FALSE),
+                           (202, 2, 22, 'FLEET_OPERATOR', 'ACTIVE', FALSE),
+                           (301, 3, 31, 'FAMILY_GUARDIAN', 'ACTIVE', FALSE),
+                           (302, 3, 32, 'FAMILY_GUARDIAN', 'ACTIVE', FALSE)
                     """);
             statement.execute("""
                     INSERT INTO trakl_customer_resources
