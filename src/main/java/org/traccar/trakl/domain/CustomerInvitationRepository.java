@@ -28,7 +28,8 @@ public final class CustomerInvitationRepository {
             Integer invitedByUserId,
             Instant expiresAt,
             Set<Long> resourceIds) {
-        return createInvitation(customerId, email, role, tokenHash, invitedByUserId, expiresAt, resourceIds, false, false);
+        return createInvitation(
+                customerId, email, role, tokenHash, invitedByUserId, expiresAt, resourceIds, false, false);
     }
 
     public long createInvitation(
