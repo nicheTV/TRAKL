@@ -116,6 +116,7 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
     public Response sendMessage(
             @PathParam("notificator") String notificator, @QueryParam("userId") List<Long> userIds,
             NotificationMessage message) throws ExecutionException, InterruptedException, StorageException {
+        permissionsService.checkWrite(getUserId());
         permissionsService.checkManager(getUserId());
         List<User> users;
         if (userIds.isEmpty()) {
