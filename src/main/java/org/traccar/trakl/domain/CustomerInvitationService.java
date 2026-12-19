@@ -31,6 +31,12 @@ public final class CustomerInvitationService {
     }
 
     public TraklCreatedInvitation createInvitation(long customerId, String email, TraklRole role,
+            Set<Long> resourceIds, Integer invitedByUserId, boolean vehicleCommandEnabled, Duration lifetime) {
+        return createInvitation(customerId, email, role, resourceIds, invitedByUserId,
+                false, vehicleCommandEnabled, lifetime);
+    }
+
+    public TraklCreatedInvitation createInvitation(long customerId, String email, TraklRole role,
             Set<Long> resourceIds, Integer invitedByUserId, boolean operatorAdminEnabled, boolean vehicleCommandEnabled, Duration lifetime) {
         String normalizedEmail = normalizeEmail(email);
         if (role == null || lifetime == null
