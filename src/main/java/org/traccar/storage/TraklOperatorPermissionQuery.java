@@ -38,7 +38,7 @@ final class TraklOperatorPermissionQuery {
         query.append("SELECT 1 FROM trakl_memberships operator_membership ");
         query.append("WHERE operator_membership.traccar_user_id = ? ");
         query.append("AND operator_membership.role = 'FLEET_OPERATOR')");
-        
+
         if (Device.class.isAssignableFrom(condition.getPropertyClass())) {
             query.append(" UNION ");
             query.append("SELECT DISTINCT fleet_resource.device_id ");
