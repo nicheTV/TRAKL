@@ -42,6 +42,7 @@ import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
+import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -81,6 +82,7 @@ public class ConnectionManager implements BroadcastInterface {
     private final NotificationManager notificationManager;
     private final BroadcastService broadcastService;
     private final DeviceLookupService deviceLookupService;
+    private final TraklOperatorAccessGuard traklOperatorAccessGuard;
 
     private final Map<Long, Set<UpdateListener>> listeners = new HashMap<>();
     private final Map<Long, Set<Long>> userDevices = new HashMap<>();
@@ -90,7 +92,8 @@ public class ConnectionManager implements BroadcastInterface {
     public ConnectionManager(
             Config config, CacheManager cacheManager, Storage storage,
             NotificationManager notificationManager, BroadcastService broadcastService,
-            DeviceLookupService deviceLookupService, DeviceUpdateManager deviceUpdateManager) {
+            DeviceLookupService deviceLookupService, DeviceUpdateManager deviceUpdateManager,
+            TraklOperatorAccessGuard traklOperatorAccessGuard) {
         this.config = config;
         this.cacheManager = cacheManager;
         this.storage = storage;
@@ -98,6 +101,7 @@ public class ConnectionManager implements BroadcastInterface {
         this.notificationManager = notificationManager;
         this.broadcastService = broadcastService;
         this.deviceLookupService = deviceLookupService;
+        this.traklOperatorAccessGuard = traklOperatorAccessGuard;
         deviceTimeout = config.getLong(Keys.STATUS_TIMEOUT);
         showUnknownDevices = config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES);
         broadcastService.registerListener(this);
@@ -327,6 +331,15 @@ public class ConnectionManager implements BroadcastInterface {
                     }));
                 }
             } else {
+                long userId = entry.getKey();
+                try {
+                    if (traklOperatorAccessGuard.isFleetOperator(userId)) {
+                        updateUserDevices(userId);
+                    }
+                } catch (Exception error) {
+                    LOGGER.warn("Failed to refresh TRAKL operator device access for user {}", userId, error);
+                    removeUserDevices(userId);
+                }
                 for (UpdateListener listener : userListeners) {
                     listener.onKeepalive();
                 }
@@ -431,6 +444,16 @@ public class ConnectionManager implements BroadcastInterface {
         }
         deviceIds.forEach(deviceId -> deviceUsers.computeIfAbsent(deviceId, id -> new HashSet<>()).add(userId));
         userDevices.put(userId, deviceIds);
+    }
+
+    private void removeUserDevices(long userId) {
+        for (long deviceId : userDevices.getOrDefault(userId, Collections.emptySet())) {
+            deviceUsers.computeIfPresent(deviceId, (id, userIds) -> {
+                userIds.remove(userId);
+                return userIds.isEmpty() ? null : userIds;
+            });
+        }
+        userDevices.put(userId, Collections.emptySet());
     }
 
     public synchronized void updateLog(LogRecord record) {
