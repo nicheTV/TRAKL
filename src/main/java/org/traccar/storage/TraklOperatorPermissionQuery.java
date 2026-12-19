@@ -21,6 +21,7 @@ final class TraklOperatorPermissionQuery {
         values.add(condition.getOwnerId());
         if (Device.class.isAssignableFrom(condition.getPropertyClass())) {
             values.add(condition.getOwnerId());
+            values.add(condition.getOwnerId());
         }
         return values;
     }
@@ -50,6 +51,9 @@ final class TraklOperatorPermissionQuery {
             query.append("WHERE fleet_membership.traccar_user_id = ? ");
             query.append("AND fleet_membership.role = 'FLEET_OPERATOR' ");
             query.append("AND fleet_membership.status = 'ACTIVE' ");
+            query.append("AND (SELECT COUNT(*) FROM trakl_memberships unique_membership ");
+            query.append("WHERE unique_membership.traccar_user_id = ? ");
+            query.append("AND unique_membership.status = 'ACTIVE') = 1 ");
             query.append("AND fleet_customer.customer_type = 'FLEET' ");
             query.append("AND fleet_customer.status = 'ACTIVE' ");
             query.append("AND fleet_resource.resource_type = 'DEVICE' ");
