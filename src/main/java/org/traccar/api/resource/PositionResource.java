@@ -114,6 +114,7 @@ public class PositionResource extends BaseResource {
     @PUT
     public Response updateBusiness(
             @PathParam("id") long positionId, @QueryParam("business") boolean business) throws StorageException {
+        permissionsService.checkWrite(getUserId());
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getReadonly);
 
         Position position = storage.getObject(Position.class, new Request(
