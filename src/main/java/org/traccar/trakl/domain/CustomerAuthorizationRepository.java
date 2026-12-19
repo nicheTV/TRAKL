@@ -12,7 +12,8 @@ public final class CustomerAuthorizationRepository {
                      AND e.status = 'ACTIVE' AND e.starts_at <= CURRENT_TIMESTAMP
                      AND (e.ends_at IS NULL OR e.ends_at > CURRENT_TIMESTAMP)) AS has_active_entitlement,
                    EXISTS (SELECT 1 FROM trakl_memberships m WHERE m.id = ?
-                     AND m.customer_id = r.customer_id AND m.status = 'ACTIVE') AS has_active_membership,
+                     AND m.customer_id = r.customer_id AND m.traccar_user_id = ?
+                     AND m.status = 'ACTIVE') AS has_active_membership,
                    EXISTS (SELECT 1 FROM trakl_membership_resource_grants g WHERE g.membership_id = ?
                      AND g.customer_id = r.customer_id AND g.resource_id = r.id
                      AND g.revoked_at IS NULL AND g.granted_at <= CURRENT_TIMESTAMP) AS has_active_grant,
@@ -42,14 +43,16 @@ public final class CustomerAuthorizationRepository {
         this.dataSource = dataSource;
     }
 
-    public CustomerAuthorizationSnapshot findSnapshot(long membershipId, long customerId, long resourceId) {
+    public CustomerAuthorizationSnapshot findSnapshot(
+            long membershipId, int traccarUserId, long customerId, long resourceId) {
         try (var connection = dataSource.getConnection();
                 var statement = connection.prepareStatement(FIND_AUTHORIZATION_SNAPSHOT)) {
             statement.setLong(1, membershipId);
-            statement.setLong(2, membershipId);
+            statement.setInt(2, traccarUserId);
             statement.setLong(3, membershipId);
-            statement.setLong(4, resourceId);
-            statement.setLong(5, customerId);
+            statement.setLong(4, membershipId);
+            statement.setLong(5, resourceId);
+            statement.setLong(6, customerId);
             try (var resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {
                     return null;
