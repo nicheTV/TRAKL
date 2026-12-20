@@ -307,6 +307,52 @@ public class ConnectionManagerOperatorAccessTest {
     }
 
     @Test
+    public void rapidReconnectRevalidatesOperatorDeviceAccess() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class)))
+                .thenReturn(List.of(device), List.of());
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(true);
+
+        ConnectionManager connectionManager = new ConnectionManager(
+                config,
+                mock(CacheManager.class),
+                storage,
+                mock(NotificationManager.class),
+                mock(BroadcastService.class),
+                mock(DeviceLookupService.class),
+                mock(DeviceUpdateManager.class),
+                accessGuard);
+
+        ConnectionManager.UpdateListener firstListener = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, firstListener);
+
+        Position position = new Position();
+        position.setDeviceId(101);
+        connectionManager.updatePosition(true, position);
+        verify(firstListener).onUpdatePosition(position);
+
+        connectionManager.removeListener(7, firstListener);
+
+        // Simulate access being revoked before the user reconnects, without waiting
+        // for the periodic listener cleanup cycle.
+        ConnectionManager.UpdateListener reconnectedListener = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, reconnectedListener);
+        connectionManager.updatePosition(true, position);
+
+        verify(accessGuard, times(2)).isFleetOperator(7);
+        verify(storage, times(2)).getObjects(eq(Device.class), any(Request.class));
+        verify(reconnectedListener, never()).onUpdatePosition(position);
+    }
+
+    @Test
     public void connectedOperatorLosesLiveDeviceUpdatesAfterAccessRevocation() throws Exception {
         Config config = mock(Config.class);
         when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
