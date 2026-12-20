@@ -3277,3 +3277,42 @@ The first source-tree inventory on `trakl-phase1-domain-foundation` identified *
 
 **Immediate next action:** build the method-level route matrix from these 28 classes, starting with identity/session and permission administration, then device/group lifecycle, tracking/history/report/streaming, linked resources, notifications and platform administration. Record the actor, resource-resolution order, permission check, TRAKL context/entitlement check, mutation side effect and role outcome for each operation.
 
+### H. Method-level identity and permission-administration audit checkpoint (2026-12-20)
+
+**Source files inspected on the phase-one branch:** `ApiResourceConfig`, `SecurityRequestFilter`, `PermissionsService`, `SessionResource`, `UserResource`, and `PermissionsResource`.
+
+1. **Global authentication is Traccar authentication, not TRAKL membership authorization.**
+   - `ApiResourceConfig` registers `SecurityRequestFilter` for the API resource package.
+   - The filter authenticates through `LoginService` and sets a Traccar `UserPrincipal`.
+   - It enforces authentication unless the resource method has `@PermitAll`.
+   - The inspected filter does not resolve an active TRAKL customer context or membership.
+   - Therefore the filter currently establishes identity, not the complete TRAKL customer authorization boundary. A shared solution must preserve public authentication/recovery endpoints while requiring valid TRAKL context for customer tracking/business APIs.
+
+2. **Session and token lifecycle is separate from TRAKL membership lifecycle.**
+   - `SessionResource` supports login, token-based login, current-user lookup, logout, token issuance and token revocation.
+   - Managed-user lookup uses `PermissionsService.checkUser`.
+   - Token revocation for another user checks Traccar write and managed-user access.
+   - The reviewed paths do not demonstrate a TRAKL membership/entitlement check before returning an authenticated customer session or authorizing tracking APIs.
+   - Future design must distinguish authentication/session validity from current customer membership and resource authorization. Revocation/expiry must deny customer tracking even if a valid Traccar session/token remains.
+
+3. **Standard user registration and creation remains exposed as a separate lifecycle.**
+   - `UserResource.add` is annotated `@PermitAll`.
+   - It invokes Traccar write restrictions and account-update rules, supports first-user administrator bootstrap and server registration behavior, and can create manager-linked users.
+   - These are Traccar account controls, not TRAKL invitation/customer provisioning.
+   - TRAKL customer onboarding must be integrated or this route restricted for customer-facing use. Preserve any explicitly required secure initial platform bootstrap and password/account recovery behavior; do not simply disable authentication routes indiscriminately.
+
+4. **Standard permission-link administration is not TRAKL membership administration.**
+   - `PermissionsResource.get` requires Traccar administrator.
+   - Add/remove paths check Traccar write/read-only restrictions, validate object access for non-admin users and mutate Traccar permission links.
+   - The checks do not establish that the resulting link is valid under TRAKL customer ownership, role, entitlement and invitation rules.
+   - Treat this API as platform-internal or route mutations through TRAKL-controlled workflows. Ordinary customer membership/resource grants must not be bypassed by direct Traccar permission mutation.
+
+5. **Administrator semantics require explicit TRAKL separation.**
+   - `PermissionsService.notAdmin`, `checkAdmin`, `checkManager`, `checkEdit` and `checkPermission` use the underlying Traccar administrator/manager flags, with special fleet-operator overrides.
+   - The reviewed generic service methods do not establish a general rule that a Traccar administrator who is an ordinary TRAKL customer remains constrained to their TRAKL customer boundary.
+   - The approved TRAKL rule remains: a customer identity cannot gain cross-customer access merely because its underlying Traccar account has an administrator flag. Platform administration and customer membership must be represented and authorized separately.
+
+**Implementation implication:** do not rely on a global filter that blindly rejects all requests without TRAKL membership; login, password reset, OIDC, health and other intentionally public/platform flows have different requirements. Define explicit route classes/policies (public authentication, authenticated customer, platform admin, scoped support, disabled) and enforce TRAKL context on customer routes. Session authentication remains Traccar-compatible, but every customer data/action request must revalidate current TRAKL authorization using bounded, request-scoped resolution and SQL resource filtering.
+
+**Status:** identity/session/permission route family is partially traced. Exact authorization behavior of OIDC, password reset, TOTP, registration bootstrap, session user serialization, token invalidation, and all filter/interceptor interactions remains open for detailed review and tests. No source or schema changes.
+
