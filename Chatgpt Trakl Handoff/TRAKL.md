@@ -3049,3 +3049,15 @@ All work in this section remains on the development branch. No production merge,
 - Old exact-device operator grant runtime path: **not found in the targeted scan; exhaustive proof outstanding**.
 - Legacy grant table: **retained, not dropped**.
 - Production database, migrations, deployment, customer permissions, operator service and command dispatch: **untouched**.
+
+
+## Multi-node missed-invalidation recovery test — CI verified (2026-12-20)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Test commit: `67544d766228ccc6fbdd36ccc7010bb377e6e758`; Checkstyle-only spacing correction: `461fc415be389ac0c3c5266ed570fa0f1c40e57b`.
+- GitHub Actions run [50580967197](https://github.com/nicheTV/TRAKL/actions/runs/50580967197) completed successfully against exact commit `461fc415be389ac0c3c5266ed570fa0f1c40e57b`; the full `./gradlew build --no-daemon --stacktrace` passed.
+- Regression test `missedClusterInvalidationIsRecoveredByEachNodePermissionRefresh` models two independent `ConnectionManager` instances. Both initially authorize and deliver a fleet-device update; one node receives local invalidation, the other deliberately misses it; the second node's next authoritative DB-backed keepalive refresh removes the revoked device subscription and subsequent updates are not delivered.
+- This is a two-node behavior simulation with an intentionally omitted invalidation. It is **not** an actual Redis Pub/Sub integration test and does not prove Redis reconnect, subscriber recovery, or network partition behavior.
+- Redis broadcast receiver currently subscribes once; a post-start Jedis subscription failure terminates the receiver task without a reconnect loop. Initial Redis connection remains fail-fast at construction. This is the next infrastructure reliability task.
+- CI currently provides PostgreSQL but no Redis service. A real Redis-backed test requires an isolated Redis CI service and bounded integration tests.
+- No production merge, migration, deployment, Redis configuration change, customer permission change, operator-service activation, retention change or vehicle command was performed.
