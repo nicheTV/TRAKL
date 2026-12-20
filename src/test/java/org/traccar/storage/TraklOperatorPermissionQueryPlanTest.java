@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class TraklOperatorPermissionQueryPlanTest {
 
     private Connection connection;
+    private String schema;
 
     @BeforeEach
     public void setUp() throws Exception {
@@ -36,7 +37,7 @@ public class TraklOperatorPermissionQueryPlanTest {
                 "PostgreSQL integration test environment is not configured");
 
         connection = DriverManager.getConnection(url, username, password);
-        String schema = "trakl_operator_plan_" + UUID.randomUUID().toString().replace("-", "");
+        schema = "trakl_operator_plan_" + UUID.randomUUID().toString().replace("-", "");
         try (Statement statement = connection.createStatement()) {
             statement.execute("CREATE SCHEMA " + schema);
             statement.execute("SET search_path TO " + schema);
@@ -91,6 +92,15 @@ public class TraklOperatorPermissionQueryPlanTest {
     public void tearDown() throws Exception {
         if (connection != null) {
             connection.close();
+        }
+        if (schema != null) {
+            try (Connection adminConnection = DriverManager.getConnection(
+                    System.getenv("TRAKL_TEST_POSTGRES_URL"),
+                    System.getenv("TRAKL_TEST_POSTGRES_USER"),
+                    System.getenv("TRAKL_TEST_POSTGRES_PASSWORD"));
+                    Statement statement = adminConnection.createStatement()) {
+                statement.execute("DROP SCHEMA " + schema + " CASCADE");
+            }
         }
     }
 
