@@ -111,7 +111,11 @@ class NotificationManagerTest {
             when(cacheManager.getObject(Device.class, 101)).thenReturn(device);
             when(cacheManager.withDevice(eq(101L), any())).thenAnswer(invocation -> {
                 Callable<?> action = invocation.getArgument(1);
-                return action.call();
+                try {
+                    return action.call();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
             });
         }
 
