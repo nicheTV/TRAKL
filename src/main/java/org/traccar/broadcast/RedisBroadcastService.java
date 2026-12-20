@@ -119,6 +119,7 @@ public class RedisBroadcastService extends BaseBroadcastService {
     private void runReceiver() {
         long retryDelayMillis = INITIAL_RETRY_DELAY_MILLIS;
         while (running.get() && !Thread.currentThread().isInterrupted()) {
+            long connectedAtNanos = 0;
             try (Jedis connection = new Jedis(redisUrl)) {
                 subscriber = connection;
                 connection.connect();
@@ -126,6 +127,7 @@ public class RedisBroadcastService extends BaseBroadcastService {
                     break;
                 }
                 LOGGER.info("Redis broadcast subscriber connected");
+                connectedAtNanos = System.nanoTime();
                 connection.subscribe(new JedisPubSub() {
                     @Override
                     public void onMessage(String messageChannel, String message) {
@@ -150,8 +152,13 @@ public class RedisBroadcastService extends BaseBroadcastService {
                 subscriber = null;
             }
 
+            if (connectedAtNanos > 0
+                    && System.nanoTime() - connectedAtNanos >= TimeUnit.MINUTES.toNanos(1)) {
+                retryDelayMillis = INITIAL_RETRY_DELAY_MILLIS;
+            }
+
             if (running.get() && !Thread.currentThread().isInterrupted()) {
-                long delay = withJitter(retryDelayMillis);
+                long delay = Math.min(MAX_RETRY_DELAY_MILLIS, withJitter(retryDelayMillis));
                 try {
                     TimeUnit.MILLISECONDS.sleep(delay);
                 } catch (InterruptedException e) {
