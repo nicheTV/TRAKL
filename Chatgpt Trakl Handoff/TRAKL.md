@@ -3687,3 +3687,22 @@ The implementation design must use the live repository schema, not older generic
 
 This correction supersedes the generic `traccar_resource_id` wording in P.3. No schema change is proposed.
 
+#### P.8 Existing index coverage and measured-cost watchlist
+
+Verified against the PostgreSQL index definitions in Liquibase 1.0–1.2:
+- `trakl_memberships.traccar_user_id` is unique, so it already has a supporting unique index for active-context lookup by authenticated Traccar user.
+- `trakl_customer_resources.device_id` and `group_id` have partial unique indexes for active registrations, preventing the same active Traccar device/group from being registered twice.
+- `trakl_customer_resources(customer_id, status)` supports customer resource enumeration; no separate resource-type index is currently defined.
+- `trakl_membership_resource_grants(membership_id, resource_id)` has a partial unique index for non-revoked grants, supporting exact guardian-grant lookup.
+- `trakl_entitlements(customer_id, status, starts_at, ends_at)` supports active entitlement resolution.
+- The legacy operator tracking table has a membership/resource/status/revocation index but remains transitional under Section 40.
+
+No additional index is justified from source inspection alone. After implementing the SQL condition, capture PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` against representative fleet sizes and inspect:
+- active resources by customer/status/type;
+- active membership and entitlement predicates;
+- exact family guardian grant lookup;
+- operator-service coverage check, which currently counts active fleet device registry rows;
+- Position/Event device ownership subqueries.
+
+**Cost watch:** `CustomerAuthorizationRepository.findSnapshot` currently calculates active operator-service coverage using a fleet active-device count inside its authorization snapshot. This is a bounded single-resource query today, but a future per-resource loop would repeat that count and is prohibited. The set-based condition should calculate/express operator coverage once per SQL statement where the database planner can reuse it. Add a resource-type composite index only if measured query plans show the existing customer/status index is insufficient.
+
