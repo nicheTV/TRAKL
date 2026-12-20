@@ -8,9 +8,12 @@ import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class PermissionsServiceTest {
@@ -27,6 +30,20 @@ public class PermissionsServiceTest {
         PermissionsService permissionsService = new PermissionsService(storage, accessGuard);
 
         assertThrows(SecurityException.class, () -> permissionsService.checkUser(7, 9));
+    }
+
+    @Test
+    public void ordinaryNonAdminDoesNotNeedOperatorMembershipLookup() throws Exception {
+        Storage storage = mock(Storage.class);
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        User actor = new User();
+        actor.setAdministrator(false);
+        when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(actor);
+
+        PermissionsService permissionsService = new PermissionsService(storage, accessGuard);
+
+        assertTrue(permissionsService.notAdmin(7));
+        verify(accessGuard, never()).isFleetOperator(7);
     }
 
     @Test
