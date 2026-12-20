@@ -15,6 +15,7 @@
  */
 package org.traccar.session;
 
+import io.netty.channel.Channel;
 import org.junit.jupiter.api.Test;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
@@ -22,7 +23,9 @@ import org.traccar.config.Keys;
 import org.traccar.database.DeviceLookupService;
 import org.traccar.database.DeviceUpdateManager;
 import org.traccar.database.NotificationManager;
+import org.traccar.Protocol;
 import org.traccar.model.Device;
+import org.traccar.model.LogRecord;
 import org.traccar.model.Position;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
@@ -30,17 +33,63 @@ import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Request;
 import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
+import java.net.InetSocketAddress;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class ConnectionManagerOperatorAccessTest {
+
+
+    @Test
+    public void unknownDeviceLogsAreNotBroadcastToFleetOperators() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(true);
+        when(config.getBoolean(Keys.DATABASE_REGISTER_UNKNOWN)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class)))
+                .thenReturn(List.of(device), List.of(device));
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(true);
+        when(accessGuard.isFleetOperator(8)).thenReturn(false);
+
+        ConnectionManager connectionManager = new ConnectionManager(
+                config,
+                mock(CacheManager.class),
+                storage,
+                mock(NotificationManager.class),
+                mock(BroadcastService.class),
+                mock(DeviceLookupService.class),
+                mock(DeviceUpdateManager.class),
+                accessGuard);
+
+        ConnectionManager.UpdateListener operatorListener = mock(ConnectionManager.UpdateListener.class);
+        ConnectionManager.UpdateListener customerListener = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, operatorListener);
+        connectionManager.addListener(8, customerListener);
+
+        Channel channel = mock(Channel.class);
+        InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 12345);
+        connectionManager.getDeviceSession(mock(Protocol.class), channel, remoteAddress, "unknown-device");
+
+        LogRecord record = new LogRecord(channel, remoteAddress);
+        connectionManager.updateLog(record);
+
+        verify(operatorListener, never()).onUpdateLog(record);
+        verify(customerListener).onUpdateLog(record);
+    }
 
     @Test
     public void connectedOperatorLosesLiveDeviceUpdatesAfterAccessRevocation() throws Exception {
