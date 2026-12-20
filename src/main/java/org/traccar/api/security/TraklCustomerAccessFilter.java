@@ -50,7 +50,7 @@ public final class TraklCustomerAccessFilter implements ContainerRequestFilter {
 
         final TraklIdentityResolver.Identity identity;
         try {
-            identity = identityResolver.resolve(principal.getUserId());
+            identity = identityResolver.resolve(principal.getUserId(), principal.isAdministrator());
         } catch (StorageException | RuntimeException error) {
             LOGGER.warn("Failed to resolve TRAKL identity for customer-protected route", error);
             request.abortWith(Response.status(Response.Status.SERVICE_UNAVAILABLE)
