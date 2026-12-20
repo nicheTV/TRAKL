@@ -61,7 +61,7 @@ class NotificationManagerTest {
         var notificator = mock(Notificator.class);
         when(fixture.operatorAccessGuard.getFleetOperatorUserIds(any())).thenReturn(Set.of());
         when(fixture.notificatorManager.getNotificator("web")).thenReturn(notificator);
-        when(notificator.sendAsync(any(), any(), any(), any(Position.class)))
+        when(notificator.sendAsync(any(Notification.class), any(User.class), any(Event.class), any(Position.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));
 
         fixture.manager.updateEvents(fixture.events());
