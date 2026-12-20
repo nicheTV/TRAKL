@@ -187,8 +187,10 @@ public class PermissionsService {
     }
 
     public void checkUser(long userId, long managedUserId) throws StorageException, SecurityException {
-        if (userId != managedUserId && !getUser(userId).getAdministrator()) {
-            if (!getUser(userId).getManager()
+        boolean fleetOperator = traklOperatorAccessGuard.isFleetOperator(userId);
+        User actor = getUser(userId);
+        if (userId != managedUserId && (fleetOperator || !actor.getAdministrator())) {
+            if (fleetOperator || !actor.getManager()
                     || storage.getPermissions(List.of(new Permission(
                             User.class, userId, ManagedUser.class, managedUserId))).isEmpty()) {
                 throw new SecurityException("User access denied");
