@@ -98,6 +98,9 @@ class RedisBroadcastServiceTest {
             redis.destroyForcibly();
             assertTrue(redis.waitFor(5, TimeUnit.SECONDS), "Redis process should stop");
             redis = null;
+
+            // A publish during the outage must fail locally without disabling later publishing.
+            first.updateCommand(true, DEVICE_ID);
             Thread.sleep(1_500);
             redis = startRedis(REDIS_SERVER, port);
             awaitRedisPubSubClients(redisUrl, 2, 20);
