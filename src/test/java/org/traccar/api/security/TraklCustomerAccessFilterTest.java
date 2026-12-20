@@ -47,8 +47,8 @@ public class TraklCustomerAccessFilterTest {
 
     @Test
     public void rejectsCustomerWithLegacyAdministratorFlag() throws Exception {
-        when(request.getSecurityContext().getUserPrincipal()).thenReturn(new UserPrincipal(100, new Date(), 1L));
-        when(resolver.resolve(100)).thenReturn(new TraklIdentityResolver.Identity(
+        when(request.getSecurityContext().getUserPrincipal()).thenReturn(new UserPrincipal(100, new Date(), 1L, true));
+        when(resolver.resolve(100, true)).thenReturn(new TraklIdentityResolver.Identity(
                 TraklIdentityResolver.Classification.CUSTOMER_ADMIN_FLAGGED, context()));
 
         filter.filter(request);
