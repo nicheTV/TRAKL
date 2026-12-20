@@ -343,6 +343,7 @@ public class ConnectionManager implements BroadcastInterface {
         try {
             Set<Long> operatorUserIds = traklOperatorAccessGuard.getFleetOperatorUserIds(activeUserIds);
             boolean restoreAllSubscriptions = operatorAccessRefreshFailed;
+            operatorAccessRefreshFailed = false;
             for (long userId : activeUserIds) {
                 if (operatorUserIds.contains(userId)) {
                     fleetOperatorUsers.add(userId);
@@ -354,7 +355,6 @@ public class ConnectionManager implements BroadcastInterface {
                     }
                 }
             }
-            operatorAccessRefreshFailed = false;
         } catch (Exception error) {
             operatorAccessRefreshFailed = true;
             LOGGER.warn("Failed to refresh TRAKL operator device access", error);
@@ -455,6 +455,9 @@ public class ConnectionManager implements BroadcastInterface {
     }
 
     private void updateUserDevices(long userId) throws StorageException {
+        if (operatorAccessRefreshFailed) {
+            return;
+        }
         var devices = storage.getObjects(Device.class, new Request(
                 new Columns.Include("id"), new Condition.Permission(User.class, userId, Device.class)));
         var deviceIds = devices.stream().map(BaseModel::getId).collect(Collectors.toSet());
