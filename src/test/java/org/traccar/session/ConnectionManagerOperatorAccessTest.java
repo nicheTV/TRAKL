@@ -439,4 +439,64 @@ public class ConnectionManagerOperatorAccessTest {
         verify(listener, times(1)).onUpdatePosition(position);
     }
 
-}
+}\n
+    @Test
+    public void missedClusterInvalidationIsRecoveredByEachNodePermissionRefresh() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Device device = new Device();
+        device.setId(101);
+
+        Storage firstNodeStorage = mock(Storage.class);
+        when(firstNodeStorage.getObjects(eq(Device.class), any(Request.class)))
+                .thenReturn(List.of(device), List.of());
+
+        Storage secondNodeStorage = mock(Storage.class);
+        when(secondNodeStorage.getObjects(eq(Device.class), any(Request.class)))
+                .thenReturn(List.of(device), List.of());
+
+        TraklOperatorAccessGuard firstNodeGuard = mock(TraklOperatorAccessGuard.class);
+        when(firstNodeGuard.isFleetOperator(7)).thenReturn(true);
+        when(firstNodeGuard.getFleetOperatorUserIds(anyCollection())).thenReturn(Set.of(7L));
+
+        TraklOperatorAccessGuard secondNodeGuard = mock(TraklOperatorAccessGuard.class);
+        when(secondNodeGuard.isFleetOperator(7)).thenReturn(true);
+        when(secondNodeGuard.getFleetOperatorUserIds(anyCollection())).thenReturn(Set.of(7L));
+
+        BroadcastService firstNodeBroadcast = mock(BroadcastService.class);
+        BroadcastService secondNodeBroadcast = mock(BroadcastService.class);
+        ConnectionManager firstNode = new ConnectionManager(
+                config, mock(CacheManager.class), firstNodeStorage, mock(NotificationManager.class),
+                firstNodeBroadcast, mock(DeviceLookupService.class), mock(DeviceUpdateManager.class), firstNodeGuard);
+        ConnectionManager secondNode = new ConnectionManager(
+                config, mock(CacheManager.class), secondNodeStorage, mock(NotificationManager.class),
+                secondNodeBroadcast, mock(DeviceLookupService.class), mock(DeviceUpdateManager.class),
+                secondNodeGuard);
+
+        ConnectionManager.UpdateListener firstListener = mock(ConnectionManager.UpdateListener.class);
+        ConnectionManager.UpdateListener secondListener = mock(ConnectionManager.UpdateListener.class);
+        firstNode.addListener(7, firstListener);
+        secondNode.addListener(7, secondListener);
+
+        Position position = new Position();
+        position.setDeviceId(101);
+        firstNode.updatePosition(true, position);
+        secondNode.updatePosition(true, position);
+        verify(firstListener).onUpdatePosition(position);
+        verify(secondListener).onUpdatePosition(position);
+
+        // Node one receives the local invalidation; node two deliberately misses
+        // the cluster message and must recover from its own authoritative refresh.
+        firstNode.invalidatePermission(true, User.class, 7, Device.class, 101, false);
+        verify(firstNodeBroadcast).invalidatePermission(true, User.class, 7, Device.class, 101, false);
+
+        secondNode.sendKeepalive();
+        secondNode.updatePosition(true, position);
+
+        verify(secondListener).onKeepalive();
+        verify(secondListener, times(1)).onUpdatePosition(position);
+        verify(secondNodeStorage, times(2)).getObjects(eq(Device.class), any(Request.class));
+    }
+\n}\n
