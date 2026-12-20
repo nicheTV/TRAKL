@@ -21,7 +21,6 @@ import static org.mockito.Mockito.when;
 
 public class TraklIdentityResolverTest {
 
-    private Storage storage;
     private TraklIdentityResolver resolver;
 
     @BeforeEach
@@ -54,7 +53,6 @@ public class TraklIdentityResolverTest {
                     """);
         }
 
-        storage = mock(Storage.class);
         resolver = new TraklIdentityResolver(storage, new CustomerContextRepository(dataSource));
     }
 
@@ -62,7 +60,7 @@ public class TraklIdentityResolverTest {
     public void classifiesOrdinaryCustomerWithActiveMembership() throws Exception {
         when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(user(100, false));
 
-        var identity = resolver.resolve(100);
+        var identity = resolver.resolve(100, false);
 
         assertEquals(TraklIdentityResolver.Classification.CUSTOMER, identity.classification());
         assertTrue(identity.hasCustomerContext());
@@ -84,7 +82,7 @@ public class TraklIdentityResolverTest {
     public void adminWithoutCustomerMembershipIsNotPlatformStaff() throws Exception {
         when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(user(200, true));
 
-        var identity = resolver.resolve(200);
+        var identity = resolver.resolve(200, true);
 
         assertEquals(TraklIdentityResolver.Classification.UNASSIGNED_ADMIN, identity.classification());
         assertFalse(identity.hasCustomerContext());
