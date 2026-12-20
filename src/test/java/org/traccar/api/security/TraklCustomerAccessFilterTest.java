@@ -7,11 +7,11 @@ import org.traccar.trakl.domain.TraklCustomerType;
 import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.trakl.domain.TraklRole;
 
+import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import java.util.Date;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,13 +20,13 @@ public class TraklCustomerAccessFilterTest {
 
     private TraklIdentityResolver resolver;
     private TraklCustomerAccessFilter filter;
-    private jakarta.ws.rs.container.ContainerRequestContext request;
+    private ContainerRequestContext request;
 
     @BeforeEach
     public void setUp() {
         resolver = mock(TraklIdentityResolver.class);
         filter = new TraklCustomerAccessFilter(resolver);
-        request = mock(jakarta.ws.rs.container.ContainerRequestContext.class);
+        request = mock(ContainerRequestContext.class);
         SecurityContext securityContext = mock(SecurityContext.class);
         when(request.getSecurityContext()).thenReturn(securityContext);
         when(request.getMethod()).thenReturn("GET");
