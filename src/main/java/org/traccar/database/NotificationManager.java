@@ -144,8 +144,8 @@ public class NotificationManager {
             }
 
             var recipients = notifications.stream()
-                    .flatMap(notification -> cacheManager.getNotificationUsers(notification.getId(), event.getDeviceId())
-                            .stream()
+                    .flatMap(notification -> cacheManager
+                            .getNotificationUsers(notification.getId(), event.getDeviceId()).stream()
                             .filter(user -> {
                                 if (blockedUsers.contains(user.getId()) || user.getDisabled()) {
                                     LOGGER.info("User {} notification blocked", user.getId());
