@@ -3599,3 +3599,77 @@ Do not perform a TRAKL membership query per position/event. Do not copy GPS posi
 
 **Status:** this is a policy baseline and proposed implementation design derived from the approved product decisions and inspected code. Rows marked unapproved remain deny-by-default. No application code, schema, production settings or deployment changed. A separate explicit approval is required before production changes or deployment.
 
+### P. Shared authorization enforcement design — code-level recommendation (2026-12-20)
+
+The existing code supports a two-path design. This is the recommended implementation direction for the development branch; it is not a production deployment authorization.
+
+#### P.1 Keep the existing identity resolver, strengthen request context
+
+- Retain `SecurityRequestFilter` as the Traccar authentication boundary.
+- Add a separate authorization/context stage after authentication for routes classified as customer-data or customer-action routes.
+- Resolve `CustomerContextRepository.findActiveContext(authenticatedUserId)` once per request and attach the immutable `TraklCustomerContext` to a request-scoped context/property.
+- Do not require a customer context for explicitly public authentication/recovery/health/JWKS/unsubscribe routes or separate platform-admin routes.
+- Missing/ambiguous/inactive customer context must fail closed on customer routes.
+- Do not cache the context beyond the request. Long-lived WebSocket and async work require explicit revalidation.
+- Do not let an ordinary customer with Traccar `administrator=true` enter platform-admin policy. Platform identity/authorization must be distinct.
+
+#### P.2 Single-object/action authorization
+
+- Extend the existing `CustomerAuthorizationService` rather than create a parallel authorization service.
+- Preserve its current ownership, membership, entitlement, operator-service, guardian-grant and manager-command checks.
+- Add explicit action/resource policy only after the role matrix is approved. Unknown action/resource combinations remain denied.
+- Use this guard for single-object reads, updates, deletes, linked-resource access, exports with a single target, and sensitive side effects.
+- For device-backed position/event records, resolve the associated device and authorize that device before returning or mutating the record.
+- Device provisioning/assignment remains a TRAKL domain workflow; generic Traccar device CRUD must not create or transfer customer ownership.
+
+#### P.3 Set-based SQL authorization for collection/bulk paths
+
+**Do not** loop over returned devices and call `CustomerAuthorizationService.authorize` once per row. Do not query TRAKL once per position/event.
+
+Recommended extension:
+- Add a typed `Condition.TraklResourceAccess` (or equivalently typed storage-query condition) carrying the immutable request context identifiers and the requested action.
+- Teach `DatabaseStorage.formatCondition` and `getConditionVariables` to compile this condition into a parameterized SQL predicate against `trakl_customer_resources`, `trakl_memberships`, `trakl_customers`, and active `trakl_entitlements`.
+- For owner/manager tracking reads, include only active resource rows owned by the resolved customer, with matching active membership and customer entitlement.
+- For fleet operators, additionally require exactly one active `FLEET_OPERATOR_SERVICE` entitlement whose covered-vehicle allowance covers the active fleet device count; restrict resource type to DEVICE.
+- For family guardians, additionally require a non-revoked active membership-resource grant for the exact resource.
+- For retail, constrain to the customer's one active registered device; retain the database-enforced retail invariant.
+- Bind all IDs/roles as prepared-statement parameters; never interpolate client values into SQL.
+- Keep requested ID, keyword, date, and other ordinary query predicates combined with the TRAKL predicate using AND.
+- For Position/Event queries, use a correlated device ownership predicate or a subquery over the authorized device set so the filter remains set-based and avoids per-record TRAKL lookups.
+- For groups, linked objects and non-device resources, use explicit resource-type and ownership rules; do not infer access from a shared Traccar parent group.
+
+This is preferable to modifying every Traccar permission query globally: internal/platform operations and existing Traccar permission semantics must not be silently changed. Customer endpoints should deliberately opt into the TRAKL-aware condition, and the route audit must identify every customer-facing collection path that needs it.
+
+#### P.4 Route policy enforcement
+
+Use a small explicit route policy mechanism (annotation or centrally maintained route registry) with at least:
+- `PUBLIC_IDENTITY`: login, password recovery, token exchange/JWKS, unsubscribe, health.
+- `CUSTOMER_CONTEXT`: requires active TRAKL context; resource/action checks remain mandatory.
+- `PLATFORM_ADMIN`: separate platform staff/admin authorization.
+- `SCOPED_SUPPORT`: valid ticket/reason/resource grant, read-only and time-limited.
+- `DISABLED_FOR_CUSTOMERS`: share, generic permission mutation, customer user creation, generic device/group provisioning and unapproved management endpoints.
+
+Avoid an implicit rule that every authenticated route is a customer route. Also avoid allowing an unclassified route to become customer-accessible by default. During rollout, authenticated routes not explicitly classified should be treated as unavailable to customer identities until reviewed.
+
+#### P.5 Query efficiency and consistency
+
+- Context resolution: one bounded membership/customer lookup per request.
+- Single-object guard: one bounded authorization snapshot per protected object/action.
+- Collection/history/report: one set-based SQL predicate per query; no N+1 checks.
+- Existing Traccar report providers and position/event storage remain source of truth.
+- Do not create a second telemetry store, per-position audit rows, per-operator per-device grant table, or periodic polling job for this design.
+- Review indexes from actual SQL and EXPLAIN plans. Candidate access paths include membership by Traccar user/status, resources by customer/status/type, grants by membership/resource/revocation, and entitlements by customer/status/product/date. Add indexes only after checking existing schema/indexes and measured plans.
+- Ensure all query predicates include active customer/resource/membership/entitlement status and time windows where applicable.
+- Async export jobs must carry actor and customer identifiers, then re-resolve current membership/entitlement before execution and before delivery where practical.
+
+#### P.6 Critical implementation caveats
+
+- `CustomerAuthorizationService` currently supports `VIEW_TRACKING`, `ENGINE_STOP` and `ENGINE_RESUME`; it does not yet encode the approved per-role management policy for linked-resource CRUD.
+- `Condition.Permission` and `TraklOperatorPermissionQuery` currently preserve Traccar permission semantics with an operator-specific override. Do not replace or weaken that behavior before the TRAKL-aware condition has equivalent regression coverage.
+- The current operator subscription refresh uses Traccar permission queries. It must be switched to TRAKL-authorized device resolution or reliably invalidated/revalidated on membership, grant, entitlement and device ownership changes.
+- MCP invokes the same Jersey API and should inherit route policy and SQL filtering; add parity tests rather than a second MCP authorization implementation.
+- No new database table is required for the proposed query condition. Existing TRAKL membership/resource/grant/entitlement tables are sufficient for the first implementation.
+- Do not add a new schema index until existing index definitions and representative query plans have been reviewed.
+
+**Recommended first implementation slice:** add request-scoped TRAKL context resolution for explicitly customer-classified routes and tests for missing, ambiguous, expired/revoked membership plus Traccar-admin-flagged customer identities. Then implement the typed set-based storage condition with PostgreSQL integration tests before migrating individual list/history/report endpoints. Keep generic share/permission/device provisioning/command paths blocked throughout.
+
