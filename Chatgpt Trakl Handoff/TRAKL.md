@@ -3316,3 +3316,20 @@ The first source-tree inventory on `trakl-phase1-domain-foundation` identified *
 
 **Status:** identity/session/permission route family is partially traced. Exact authorization behavior of OIDC, password reset, TOTP, registration bootstrap, session user serialization, token invalidation, and all filter/interceptor interactions remains open for detailed review and tests. No source or schema changes.
 
+### I. Shared CRUD and device/group lifecycle audit checkpoint (2026-12-20)
+
+**Source files inspected:** `BaseObjectResource`, `SimpleObjectResource`, `ExtendedObjectResource`, `DeviceResource`, and `GroupResource`.
+
+- `BaseObjectResource.getSingle` calls `PermissionsService.checkPermission`, then loads the object by ID.
+- `BaseObjectResource.add/update/remove` use Traccar `checkEdit` and `checkPermission` rules before writing to Traccar storage.
+- `SimpleObjectResource.get` and `ExtendedObjectResource.get` build collection queries with Traccar `Condition.Permission`.
+- `ExtendedObjectResource` also accepts user, group and device filters and checks Traccar permissions before constructing corresponding query conditions.
+- `DeviceResource.get` uses permission-filtered queries for device listing and linked-device paths. Device accumulator updates and image uploads have their own Traccar permission/edit checks.
+- `GroupResource` inherits simple CRUD, including generic group creation/update/deletion.
+
+**Confirmed architectural finding:** these shared paths provide a useful common integration point, but the inspected implementations use Traccar permission/edit semantics rather than a uniform TRAKL customer context/resource/entitlement decision. `PermissionsService.checkWrite` delegates to the operator access guard, which is an operator-specific control, not a complete role-aware TRAKL policy for retail, fleet owner, fleet manager and family guardian.
+
+**Implementation direction retained:** integrate a request-scoped TRAKL context and role-aware resource authorization with the shared API/storage enforcement seams. Keep SQL-level filtering for collection reads and bulk queries. Add endpoint-specific restrictions for device lifecycle/provisioning, accumulator writes, image uploads, group hierarchy and linked-resource operations. Do not scatter repeated membership queries through individual resource classes.
+
+**Test obligations:** direct and inherited single-object reads; list queries with user/group/device filters; create/update/delete; linked-device traversal; group hierarchy and nested group cases; retail one-device invariant; fleet ownership and vehicle limits; family visibility; operator-service coverage; manager capabilities; membership revocation/expiry; and Traccar administrator-flag non-bypass. No source or schema changes.
+
