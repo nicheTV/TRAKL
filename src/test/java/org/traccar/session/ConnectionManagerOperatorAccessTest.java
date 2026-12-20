@@ -25,6 +25,7 @@ import org.traccar.database.DeviceLookupService;
 import org.traccar.database.DeviceUpdateManager;
 import org.traccar.database.NotificationManager;
 import org.traccar.model.Device;
+import org.traccar.model.Event;
 import org.traccar.model.LogRecord;
 import org.traccar.model.Position;
 import org.traccar.session.cache.CacheManager;
@@ -217,6 +218,49 @@ public class ConnectionManagerOperatorAccessTest {
 
         verify(listener, times(2)).onUpdatePosition(position);
         verify(listener, times(2)).onKeepalive();
+    }
+
+    @Test
+    public void webNotificationEventsRequireCurrentDeviceSubscription() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class))).thenReturn(List.of(device));
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(true);
+
+        BroadcastService broadcastService = mock(BroadcastService.class);
+        ConnectionManager connectionManager = new ConnectionManager(
+                config,
+                mock(CacheManager.class),
+                storage,
+                mock(NotificationManager.class),
+                broadcastService,
+                mock(DeviceLookupService.class),
+                mock(DeviceUpdateManager.class),
+                accessGuard);
+
+        ConnectionManager.UpdateListener listener = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, listener);
+
+        Event authorizedEvent = new Event();
+        authorizedEvent.setDeviceId(101);
+        Event unauthorizedEvent = new Event();
+        unauthorizedEvent.setDeviceId(202);
+
+        connectionManager.updateEvent(false, 7, authorizedEvent);
+        connectionManager.updateEvent(false, 7, unauthorizedEvent);
+        verify(listener).onUpdateEvent(authorizedEvent);
+        verify(listener, never()).onUpdateEvent(unauthorizedEvent);
+
+        connectionManager.updateEvent(true, 7, unauthorizedEvent);
+        verify(broadcastService).updateEvent(true, 7, unauthorizedEvent);
+        verify(listener, never()).onUpdateEvent(unauthorizedEvent);
     }
 
     @Test
