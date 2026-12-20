@@ -3079,3 +3079,153 @@ All work in this section remains on the development branch. No production merge,
 - **Not established by this test:** Redis Sentinel/Cluster failover, TLS/authenticated Redis, multi-host network partitions, long-duration soak behavior, Redis data durability, or guaranteed delivery of broadcasts published during an outage. Redis Pub/Sub remains transient notification transport, not a durable message queue.
 - No production Redis endpoint/configuration, production database, production deployment, customer permission, migration, tracking retention, or vehicle command was changed.
 
+---
+
+## TRAKL standard API authorization audit — locked findings and implementation queue (2026-12-20)
+
+**Status: AUDIT CHECKPOINT RECORDED; IMPLEMENTATION NOT YET STARTED.**
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Scope: standard REST resources, inherited Traccar CRUD/query paths, tracking history/reports, linked-resource access, account/permission administration, sharing, notifications, and command dispatch.
+- This checkpoint records code-level findings from source inspection. It is not a claim that every route has been exhaustively audited or that a customer-data exploit has been demonstrated.
+- No application source, schema, production configuration, customer data, or deployment was changed as part of this audit checkpoint.
+
+### A. Confirmed findings
+
+1. **No uniform TRAKL authorization boundary across standard APIs**
+   - `ExtendedObjectResource` constructs list filters using legacy `Condition.Permission` queries.
+   - `BaseObjectResource` / `SimpleObjectResource` provide inherited object CRUD and Traccar permission checks.
+   - The inspected inherited paths do not visibly resolve and enforce the TRAKL customer context, entitlement, resource ownership and lifecycle policy for every ordinary customer role.
+   - `CustomerAuthorizationService` exists as a domain decision service, but the inspected standard REST paths do not demonstrate its uniform integration. This is a confirmed integration gap, not proof that every endpoint is exploitable.
+
+2. **The current SQL permission override is fleet-operator-specific**
+   - `DatabaseStorage.formatPermissionQuery` routes `Condition.Permission` through `TraklOperatorPermissionQuery`.
+   - That override specially suppresses legacy permissions for fleet operators and derives operator device visibility from active fleet membership, active fleet resources and the operator-service entitlement.
+   - It does not, by itself, implement equivalent customer isolation for retail owners, fleet owners, managers and family guardians.
+   - Preserve this existing operator behavior and its tests while designing the general boundary.
+
+3. **Direct device CRUD is not integrated with TRAKL provisioning**
+   - `DeviceResource` inherits standard Traccar CRUD behavior.
+   - The inspected inherited create/update/delete path does not use TRAKL device provisioning/resource-assignment workflows.
+   - Customer-facing device lifecycle operations must not create, transfer, reassign or delete Traccar devices outside the TRAKL-controlled provisioning and ownership lifecycle.
+
+4. **Standard share-link feature conflicts with launch policy**
+   - `ShareResource` creates temporary Traccar users and permission links for device/group sharing.
+   - The inspected route uses Traccar write and permission checks, not a TRAKL launch-policy check.
+   - Customer share links and bulk exports are disabled at launch. The share routes must be denied for ordinary TRAKL customer accounts unless a future separately approved product decision changes this policy.
+
+5. **Standard user creation is separate from TRAKL onboarding**
+   - `UserResource.add` contains Traccar registration/manager account-creation behavior.
+   - TRAKL onboarding, invitations, customer mapping and membership activation must remain TRAKL-controlled.
+   - Public registration or manager-created accounts must not create unmanaged customer identities or bypass TRAKL membership/invitation rules.
+
+6. **Standard permission mutation is a privileged access path**
+   - `PermissionsResource` exposes permission-link creation/removal and currently uses Traccar admin/write checks and object checks.
+   - This must be reconciled with TRAKL's rule that customer membership, resource ownership and grants are authoritative. Ordinary customer APIs must not create alternate Traccar permission paths that expand customer access.
+
+7. **Reports and position history depend on device authorization**
+   - Report providers generally resolve accessible devices before querying positions/events; this avoids per-row authorization queries and is a useful performance pattern.
+   - `PositionResource` checks device permissions for device-based history and individual-position lookups, but some paths load a position/event first and then authorize its associated device.
+   - Keep bulk history queries set-based and SQL-filtered. Add cross-customer, missing-record, and indirect-ID tests; do not add authorization queries per position/event.
+
+8. **Command dispatch is currently fail-closed for TRAKL devices**
+   - `TraklCommandDispatchPolicy` rejects dispatch to devices registered as TRAKL-managed.
+   - It is bound through `MainModule`.
+   - This is a safety barrier, not the completed command authorization workflow. Preserve it until approved owner/manager delegation, explicit confirmation, durable command operations, telemetry safety gates, exact-device dispatch and safe restore are implemented and tested.
+   - Generic group dispatch is inconsistent with TRAKL's approved exact-device command policy and must remain unavailable for TRAKL customers.
+
+### B. Existing protections to preserve
+
+- Fleet-operator SQL permission override and its active service/coverage checks.
+- Operator read-only restrictions, including historical operator membership handling.
+- Indirect device-associated resource lookup restrictions for fleet operators.
+- Notification recipient suppression for fleet operators and fail-closed behavior on lookup failure.
+- WebSocket device-subscription checks, rapid-reconnect revalidation and permission-refresh fail-closed behavior.
+- Redis receiver reconnection work and its verified lifecycle tests.
+- TRAKL-device command-dispatch block.
+
+Do not remove or weaken these protections while broadening authorization to other roles.
+
+### C. Audit paths still requiring complete endpoint verification
+
+The following are explicitly open until route-by-route source tracing and acceptance tests are complete:
+
+- All REST resource classes and inherited CRUD methods, including special overrides.
+- Device, group, driver, geofence, calendar, maintenance, notification, computed-attribute, command and other linked-resource APIs.
+- Report providers, exports (CSV/KML/KMZ/GPX), position/event history and individual-ID lookup paths.
+- User creation, user listing, session/token operations, registration and account lifecycle.
+- Permission-link APIs, group hierarchy and indirect device-associated lookups.
+- Notification test/send endpoints and external notification recipient resolution.
+- Video/streaming, points/KML, statistics, audit, server and other specialized endpoints.
+- WebSocket subscriptions and event delivery for every role, including revocation and stale-cache cases.
+- MCP and other optional API surfaces when enabled.
+- Authentication and support-access interactions, including underlying Traccar administrator flags on ordinary TRAKL customer accounts.
+
+A code-level check in one resource does not establish safety for sibling resources or inherited endpoints.
+
+### D. Locked implementation sequence
+
+**Phase 1 — Complete the route inventory and authorization matrix**
+- Enumerate every registered REST resource, HTTP method, inherited method and special route.
+- Record authentication, current Traccar permission check, TRAKL context check, resource lookup order, mutation side effects and response data.
+- Classify each operation as customer-readable, customer-manageable, TRAKL-staff-only, provisioning-only, platform-admin-only or disabled.
+- Map each route against retail owner, fleet owner, fleet manager, fleet operator, family guardian, expired/revoked member and scoped TRAKL support access.
+
+**Phase 2 — Design the shared authorization boundary**
+- Resolve one trusted TRAKL customer context per request; reject missing, ambiguous, inactive or revoked membership.
+- Extend SQL-level resource filtering so each customer role sees only its authorized TRAKL resources.
+- Use the existing resource/entitlement/grant model as the source of truth; do not duplicate ownership or add per-device grant rows where access can be derived safely.
+- Add a shared object/action guard for single-resource reads and mutations.
+- Ensure list queries and bulk history/report queries remain bounded and filtered in SQL, not post-filtered after loading large datasets.
+- Preserve compatible Traccar behavior only where it does not conflict with TRAKL policy.
+
+**Phase 3 — Close policy-conflicting inherited routes**
+- Restrict direct customer device CRUD to TRAKL provisioning workflows.
+- Disable customer share-link routes.
+- Restrict public/customer user creation to TRAKL onboarding and invitation workflows.
+- Restrict customer permission-link mutation to explicitly approved TRAKL-controlled operations.
+- Deny generic group command dispatch for TRAKL customers.
+- Review all other Traccar administrative and linked-resource operations for an explicit TRAKL policy decision.
+
+**Phase 4 — Implement and test role-by-role**
+- Retail owner: only the one registered retail vehicle and its authorized history/events/reports.
+- Fleet owner: only resources in that owner's active fleet.
+- Fleet manager: only own fleet; operator administration and vehicle-command authority require separate owner delegation.
+- Fleet operator: only covered fleet vehicles while operator service is active; read-only; no indirect resource, group, account, permission, command or configuration access.
+- Family guardians: only household-authorized devices; no command or administration privileges.
+- Expired, suspended or revoked memberships: tracking and commands denied; explicitly permitted billing/receipt/hardware-ownership records remain independently accessible.
+- Traccar administrator flag: must not bypass TRAKL customer boundaries for an ordinary customer identity.
+- TRAKL staff: only separately approved, scoped support grants; read-only default, no impersonation.
+
+**Phase 5 — Validate cost, reliability and release readiness**
+- Add PostgreSQL integration tests for tenant isolation, role boundaries, revocation, entitlement expiry, duplicate/ambiguous memberships, indirect lookup and concurrent changes.
+- Add endpoint-level tests for every route family and inherited operation.
+- Add WebSocket/MCP acceptance tests where those surfaces are enabled.
+- Inspect query plans and indexes for realistic fleet sizes; measure query count, latency and result cardinality.
+- Avoid per-position/per-event authorization queries, new persisted state, redundant audit events, polling loops or duplicated tracking data.
+- Run the full Gradle build, PostgreSQL integration suite and Checkstyle; record exact CI run and commit.
+- No production migration, deployment, customer permission change or command activation without separate authorization.
+
+### E. Engineering constraints for the fix
+
+- Traccar remains the source of truth for positions, events, tracking history and protocol ingestion.
+- TRAKL remains the source of truth for customer identity, memberships, roles, entitlements, resource ownership and business authorization.
+- Prefer one request-scoped context plus SQL-level tenant filtering and bounded authorization snapshots over repeated per-record database calls.
+- Do not trust client-supplied customer IDs, user IDs, group IDs or device IDs as authorization proof.
+- Do not use post-query filtering as the primary tenant-isolation control for large lists/history.
+- Do not create a second copy of positions/events or per-position authorization/audit records.
+- Any schema change must be justified by a missing fact or measured query need, implemented as a new forward-only Liquibase changeset, and tested against disposable PostgreSQL test data.
+- Preserve Traccar upstream compatibility and keep TRAKL policy in explicit adapters/guards where practical.
+
+### F. Current checkpoint and next action
+
+- Audit findings above: **RECORDED / LOCKED FOR FOLLOW-THROUGH**.
+- Full route inventory: **IN PROGRESS**.
+- Shared enforcement design: **NOT YET IMPLEMENTED**.
+- Code changes for this audit: **NONE**.
+- Schema changes: **NONE**.
+- Production changes/deployment: **NONE**.
+- Command dispatch for TRAKL devices: **BLOCKED / FAIL-CLOSED**.
+
+**Next action:** continue Phase 1 route inventory, then produce the endpoint/role matrix and minimal shared enforcement design before changing application code. Treat this section as the authoritative checklist so no identified fix is dropped during implementation.
+
