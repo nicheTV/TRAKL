@@ -2,12 +2,12 @@ package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
 import java.sql.SQLException;
-import javax.sql.DataSource;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import javax.sql.DataSource;
 
 public final class TraklOperatorAccessGuard {
 
@@ -38,7 +38,6 @@ public final class TraklOperatorAccessGuard {
             throw new IllegalStateException("Failed to resolve TRAKL operator write restrictions", error);
         }
     }
-
 
     public Set<Long> getFleetOperatorUserIds(Collection<Long> traccarUserIds) {
         List<Long> userIds = traccarUserIds.stream()
