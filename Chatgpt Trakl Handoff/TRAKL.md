@@ -3061,3 +3061,20 @@ All work in this section remains on the development branch. No production merge,
 - Redis broadcast receiver currently subscribes once; a post-start Jedis subscription failure terminates the receiver task without a reconnect loop. Initial Redis connection remains fail-fast at construction. This is the next infrastructure reliability task.
 - CI currently provides PostgreSQL but no Redis service. A real Redis-backed test requires an isolated Redis CI service and bounded integration tests.
 - No production merge, migration, deployment, Redis configuration change, customer permission change, operator-service activation, retention change or vehicle command was performed.
+
+## Redis broadcast receiver recovery — lifecycle integration CI verified (2026-12-20)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Receiver recovery implementation: `b4324d5497a57a41b28c1a20b4e1ba48b1c421fc` — `Recover Redis broadcast subscriber after connection failures`.
+- CI integration setup: `e037e97a6a5e139e4d4b083c2458419ca460b1f8` installs a disposable Redis server in the GitHub Actions runner. The lifecycle test starts and stops its own Redis process on a dynamically selected local port; it does not connect to production Redis.
+- Lifecycle test: `dae88864c69b9356101bf5a5c1eb4d990713d3c9`, with RESP escaping correction `f14f15c64b1a1eea615229390c71128af5e6e7e5`.
+- Retry-backoff refinement: `546acf29ca4165481ee0b719ad1db6c392e6744a` and `cce888a05bccfb7e5d55761262066072cb6b57a5`; stable subscriptions reset the retry delay, and jitter remains capped by the 30-second maximum.
+- GitHub Actions Build Project run [#307](https://github.com/nicheTV/TRAKL/actions/runs/50583510214) completed successfully against exact branch head `cce888a05bccfb7e5d55761262066072cb6b57a5`. The Redis installation step, PostgreSQL service initialization, and full `./gradlew build --no-daemon --stacktrace` all passed.
+- Integration test `recoversFromRedisStartupOutageSubscriberLossAndServerRestart` uses two independent `RedisBroadcastService` instances and a real local Redis process. It verifies: (1) both services can start while Redis is unavailable and resume cross-instance delivery after Redis starts; (2) Redis Pub/Sub subscriber connections can be killed and re-established; (3) the Redis server process can be stopped and restarted at the same address and cross-instance broadcast delivery resumes; and (4) receiver executors terminate after service shutdown.
+- The test also exercises publishing again after Redis restarts, so recovery is checked on both the subscriber and publisher paths. The test is bounded by explicit connection and delivery deadlines.
+- Retry behavior: fresh subscriber connection per attempt; exponential retry starting at one second, capped at 30 seconds, with jitter. After a subscription remains stable for at least one minute, the retry delay resets to the initial interval.
+- Startup no longer establishes the subscriber connection in the service constructor. The receiver starts asynchronously from `start()`, so Redis unavailability does not synchronously prevent server startup. Publisher failures are logged and not queued; broadcasts missed while Redis is unavailable are not replayed.
+- **Verified scope:** local single-runner Redis process lifecycle, Pub/Sub disconnect/reconnect, publisher recovery, service stop/executor termination, and full configured CI build.
+- **Not established by this test:** Redis Sentinel/Cluster failover, TLS/authenticated Redis, multi-host network partitions, long-duration soak behavior, Redis data durability, or guaranteed delivery of broadcasts published during an outage. Redis Pub/Sub remains transient notification transport, not a durable message queue.
+- No production Redis endpoint/configuration, production database, production deployment, customer permission, migration, tracking retention, or vehicle command was changed.
+
