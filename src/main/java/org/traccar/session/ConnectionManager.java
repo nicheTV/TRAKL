@@ -464,8 +464,14 @@ public class ConnectionManager implements BroadcastInterface {
         if (operatorAccessRefreshFailed) {
             return;
         }
-        var devices = storage.getObjects(Device.class, new Request(
-                new Columns.Include("id"), new Condition.Permission(User.class, userId, Device.class)));
+        List<Device> devices;
+        try {
+            devices = storage.getObjects(Device.class, new Request(
+                    new Columns.Include("id"), new Condition.Permission(User.class, userId, Device.class)));
+        } catch (StorageException | RuntimeException error) {
+            failClosedForConnectedUsers();
+            throw error;
+        }
         var deviceIds = devices.stream().map(BaseModel::getId).collect(Collectors.toSet());
         for (long deviceId : userDevices.getOrDefault(userId, Collections.emptySet())) {
             if (!deviceIds.contains(deviceId)) {
