@@ -11,7 +11,7 @@
 - **Backend active development branch:** `trakl-phase1-domain-foundation` (current engineering work; do not switch to production without explicit release authorization)
 - **Frontend repository:** `nicheTV/TRAKL-web` (referenced by the backend Dockerfile)
 - **Frontend branch:** `trakl-production` (confirmed as the frontend repository default branch on 2026-12-15).
-- **Last synchronized:** 2026-12-20 (fleet-operator indirect resource access and administrator-flag restriction audit)
+- **Last synchronized:** 2026-12-20 (WebSocket rapid-reconnect access revalidation and legacy operator-grant retirement review)
 
 ---
 
@@ -3016,3 +3016,36 @@ All work in this section remains on the development branch. No production merge,
 - The first CI attempt, run [50576511311](https://github.com/nicheTV/TRAKL/actions/runs/50576511311), failed only because Checkstyle required the nested test helper class to be declared `final`. That was corrected in `8255da74...`.
 - The first corrective run [50576686232](https://github.com/nicheTV/TRAKL/actions/runs/50576686232) was cancelled when the handoff-document commit superseded it. The replacement full build is running as GitHub Actions run [50576835028](https://github.com/nicheTV/TRAKL/actions/runs/50576835028) against the updated branch head. Do not mark this checkpoint CI-verified until that run completes successfully.
 - No production merge, migration, deployment, customer permission change, operator-service activation, retention change or vehicle command was performed.
+
+
+---
+
+## WebSocket rapid-reconnect revalidation and legacy operator-grant retirement review — CI verified (2026-12-20)
+
+### Rapid reconnect authorization defect
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Code commit: `265a6ab24243360558141a948e01c0f0d5b32f38` — `Revalidate device access on rapid WebSocket reconnect`.
+- Regression-test commit: `7b38c6f9df20f7ace1a2b36a79faef57f3bc4e21` — `Test operator access revalidation after rapid reconnect`.
+- The listener-registration path previously treated an existing but empty listener set as an already-registered session. That could allow a rapid reconnect to inherit the previous session's device-subscription state without the expected reinitialization.
+- `ConnectionManager.addListener` now treats a missing **or empty** listener set as a new session. If an empty set remains from a previous session, it removes that user's prior device subscriptions before creating the new listener set; normal registration then rechecks operator status and rebuilds authorized subscriptions.
+- Regression test `rapidReconnectRevalidatesOperatorDeviceAccess` verifies that the first session receives its authorized device update, then the second session does not receive it after the mocked permission result is revoked; it also verifies the operator check and device-permission query run again.
+- Full GitHub Actions run [50577596018](https://github.com/nicheTV/TRAKL/actions/runs/50577596018) completed successfully. The build job, PostgreSQL service initialization, `./gradlew build --no-daemon --stacktrace`, and Checkstyle all passed.
+- This verifies the targeted regression test and full configured build. It is not a full multi-node authenticated WebSocket integration test or a production revocation test.
+
+### Legacy operator-grant table retirement review
+
+- Migration `schema/changelog-trakl-1.2.xml` creates `trakl_operator_tracking_grants` with membership/resource/approver foreign keys and an active-grant index.
+- `schema/changelog-master.xml` includes the 1.2 migration as part of the ordered TRAKL changelog history.
+- The current schema migration integration test explicitly asserts that this table exists.
+- The current operator visibility path is instead derived from active fleet membership, active fleet customer resources, and the active `FLEET_OPERATOR_SERVICE` entitlement in `TraklOperatorPermissionQuery`. The current access guard uses membership history to retain read-only/write-denial and stale-permission suppression.
+- A targeted runtime-source review found no active application read/write path using the old grant table; its known current references are the historical Liquibase creation and the schema migration assertion. GitHub code search did not provide a branch-complete proof, so this is not recorded as an exhaustive repository-wide reference scan.
+- **Retirement decision: do not drop or rewrite the table yet.** The production row count/content and any historical approval/audit value have not been inspected, and production inspection/cleanup has not been authorized. Keep the table inert for now; no new application writes or reads are introduced by this checkpoint.
+- Before any future removal, perform a complete branch-source reference scan and a separately authorized, read-only production inventory (row count, status distribution, dependencies, and backup/recovery position). If records have historical value, preserve/export them under an approved retention policy before considering a drop migration. Do not edit the already-applied 1.2 migration; any eventual schema change must be a new forward-only Liquibase changeset.
+
+### Current boundary
+
+- Rapid reconnect revalidation: **CI verified**.
+- Old exact-device operator grant runtime path: **not found in the targeted scan; exhaustive proof outstanding**.
+- Legacy grant table: **retained, not dropped**.
+- Production database, migrations, deployment, customer permissions, operator service and command dispatch: **untouched**.
