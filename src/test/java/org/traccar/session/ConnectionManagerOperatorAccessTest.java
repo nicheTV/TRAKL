@@ -49,7 +49,6 @@ import static org.mockito.Mockito.when;
 
 public class ConnectionManagerOperatorAccessTest {
 
-
     @Test
     public void initialOperatorStatusLookupFailureDoesNotGrantLiveUpdates() throws Exception {
         Config config = mock(Config.class);
