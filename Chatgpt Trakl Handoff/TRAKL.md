@@ -2978,3 +2978,19 @@ All work in this section remains on the development branch. No production merge,
 - This remains a code-level review plus mocked listener-routing regression coverage, not a full authenticated network WebSocket handshake/integration acceptance test. The notification cache graph and every optional extension/integration have not been exhaustively proven.
 - The nominal live permission refresh interval remains approximately 55 seconds through the existing keepalive cycle, subject to scheduler, database and delivery delays. Event delivery uses the currently established subscription set; it does not introduce a separate event-specific refresh.
 - No production merge, migration, deployment, customer permission change, operator-service activation, retention change or vehicle command was performed.
+
+
+
+### Fleet operator notification suppression and permission-refresh fail-closed handling — CI verified (2026-12-20)
+
+- Backend development commit: `a2bd71940be9eeb99e6ed2807653634dd286102f`.
+- GitHub Actions run [50574830203](https://github.com/nicheTV/TRAKL/actions/runs/50574830203) completed successfully. The PostgreSQL test service initialized and the full `./gradlew build --no-daemon --stacktrace` step passed.
+- `ConnectionManager.updateUserDevices` now closes live device subscriptions for connected users immediately when a permission-refresh query fails, rather than allowing stale subscriptions to remain until the next keepalive. The existing recovery path rebuilds subscriptions after a successful refresh. Regression coverage verifies immediate closure and recovery.
+- `NotificationManager` now filters fleet operators from external email/SMS/web notification recipients. It obtains candidate recipients from the existing notification cache, then makes one batched `TraklOperatorAccessGuard.getFleetOperatorUserIds(...)` lookup for the candidate user IDs. Historical operator memberships are included so revoked operators with stale legacy Traccar permission rows remain suppressed.
+- If the notification-recipient membership lookup fails, external notification delivery for that event is skipped (fail closed). Ordinary non-operator recipients continue through the existing notification path.
+- Regression tests cover operator suppression, ordinary-user delivery and fail-closed behavior on membership lookup failure.
+- The test suite also verifies the immediate permission-refresh failure behavior. The successful full build includes these tests and Checkstyle.
+- Efficiency: no new table, index, persisted state, scheduled job or per-recipient query was introduced. The notification check is one bounded batch membership query per event that has candidate notification recipients; the existing guard deduplicates IDs and chunks large input sets. This is not a per-GPS-packet audit/write path.
+- Product limitation: fleet operators currently receive no external event notifications, including for devices they are authorized to track. Supporting operator notifications is a separate product-policy and authorization design decision; do not restore legacy notification permissions or add per-event authorization queries without that decision.
+- This CI result verifies compilation, configured tests and Checkstyle for this development commit. It is not a full authenticated REST/WebSocket end-to-end acceptance test, a production-scale query benchmark, or proof of every third-party notification integration.
+- No production merge, migration, deployment, customer permission change, operator-service activation, retention change or vehicle command was performed.
