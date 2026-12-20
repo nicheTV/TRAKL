@@ -21,8 +21,8 @@ import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 import org.traccar.database.DeviceLookupService;
-import org.traccar.database.DeviceUpdateManager;
 import org.traccar.Protocol;
+import org.traccar.database.DeviceUpdateManager;
 import org.traccar.database.NotificationManager;
 import org.traccar.model.Device;
 import org.traccar.model.LogRecord;
@@ -48,7 +48,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class ConnectionManagerOperatorAccessTest {
-
 
     @Test
     public void unknownDeviceLogsAreNotBroadcastToFleetOperators() throws Exception {
@@ -93,7 +92,6 @@ public class ConnectionManagerOperatorAccessTest {
         verify(operatorListener, never()).onUpdateLog(record);
         verify(customerListener).onUpdateLog(record);
     }
-
 
     @Test
     public void ordinaryUserSubscriptionsRecoverAfterOperatorRefreshFailure() throws Exception {
