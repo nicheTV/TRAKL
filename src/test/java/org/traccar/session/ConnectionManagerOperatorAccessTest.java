@@ -439,7 +439,7 @@ public class ConnectionManagerOperatorAccessTest {
         verify(listener, times(1)).onUpdatePosition(position);
     }
 
-}\n
+
     @Test
     public void missedClusterInvalidationIsRecoveredByEachNodePermissionRefresh() throws Exception {
         Config config = mock(Config.class);
@@ -499,4 +499,5 @@ public class ConnectionManagerOperatorAccessTest {
         verify(secondListener, times(1)).onUpdatePosition(position);
         verify(secondNodeStorage, times(2)).getObjects(eq(Device.class), any(Request.class));
     }
-\n}\n
+
+}
