@@ -23,41 +23,41 @@ import org.traccar.config.Keys;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPubSub;
-import redis.clients.jedis.exceptions.JedisConnectionException;
 import redis.clients.jedis.exceptions.JedisException;
 
 import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class RedisBroadcastService extends BaseBroadcastService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RedisBroadcastService.class);
 
+    private static final long INITIAL_RETRY_DELAY_MILLIS = 1_000;
+    private static final long MAX_RETRY_DELAY_MILLIS = 30_000;
+
     private final ObjectMapper objectMapper;
-
     private final ExecutorService executorService;
-
+    private final String redisUrl;
     private final String channel = "traccar";
-
-    private Jedis subscriber;
-    private JedisPool publisherPool;
-
     private final String id = UUID.randomUUID().toString();
+    private final JedisPool publisherPool;
+    private final AtomicBoolean running = new AtomicBoolean();
+    private final AtomicBoolean started = new AtomicBoolean();
+
+    private volatile Jedis subscriber;
+    private volatile Future<?> receiverFuture;
 
     public RedisBroadcastService(
             Config config, ExecutorService executorService, ObjectMapper objectMapper) throws IOException {
         this.executorService = executorService;
         this.objectMapper = objectMapper;
-        String url = config.getString(Keys.BROADCAST_ADDRESS);
-
-        try {
-            subscriber = new Jedis(url);
-            publisherPool = new JedisPool(url);
-            subscriber.connect();
-        } catch (JedisConnectionException e) {
-            throw new IOException(e);
-        }
+        redisUrl = config.getString(Keys.BROADCAST_ADDRESS);
+        publisherPool = new JedisPool(redisUrl);
     }
 
     @Override
@@ -76,40 +76,62 @@ public class RedisBroadcastService extends BaseBroadcastService {
     }
 
     @Override
-    public void start() throws IOException {
-        executorService.submit(receiver);
+    public synchronized void start() throws IOException {
+        if (!started.compareAndSet(false, true)) {
+            return;
+        }
+        running.set(true);
+        try {
+            receiverFuture = executorService.submit(this::runReceiver);
+        } catch (RuntimeException e) {
+            running.set(false);
+            started.set(false);
+            throw e;
+        }
     }
 
     @Override
-    public void stop() {
-        try {
-            if (subscriber != null) {
-                subscriber.close();
-                subscriber = null;
+    public synchronized void stop() {
+        running.set(false);
+
+        Jedis activeSubscriber = subscriber;
+        if (activeSubscriber != null) {
+            try {
+                activeSubscriber.close();
+            } catch (JedisException e) {
+                LOGGER.warn("Subscriber close failed", e);
             }
-        } catch (JedisException e) {
-            LOGGER.warn("Subscriber close failed", e);
         }
+
+        Future<?> activeReceiver = receiverFuture;
+        if (activeReceiver != null) {
+            activeReceiver.cancel(true);
+            receiverFuture = null;
+        }
+
         try {
-            if (publisherPool != null) {
-                publisherPool.close();
-                publisherPool = null;
-            }
+            publisherPool.close();
         } catch (JedisException e) {
             LOGGER.warn("Publisher close failed", e);
         }
     }
 
-    private final Runnable receiver = new Runnable() {
-        @Override
-        public void run() {
-            try {
-                subscriber.subscribe(new JedisPubSub() {
+    private void runReceiver() {
+        long retryDelayMillis = INITIAL_RETRY_DELAY_MILLIS;
+        while (running.get() && !Thread.currentThread().isInterrupted()) {
+            try (Jedis connection = new Jedis(redisUrl)) {
+                subscriber = connection;
+                connection.connect();
+                if (!running.get()) {
+                    break;
+                }
+                LOGGER.info("Redis broadcast subscriber connected");
+                connection.subscribe(new JedisPubSub() {
                     @Override
                     public void onMessage(String messageChannel, String message) {
                         try {
                             String[] parts = message.split(":", 2);
-                            if (messageChannel.equals(channel) && parts.length == 2 && !id.equals(parts[0])) {
+                            if (channel.equals(messageChannel) && parts.length == 2 && !id.equals(parts[0])) {
                                 handleMessage(objectMapper.readValue(parts[1], BroadcastMessage.class));
                             }
                         } catch (Exception e) {
@@ -117,10 +139,33 @@ public class RedisBroadcastService extends BaseBroadcastService {
                         }
                     }
                 }, channel);
+                if (running.get()) {
+                    LOGGER.warn("Redis broadcast subscription ended unexpectedly");
+                }
             } catch (JedisException e) {
-                throw new RuntimeException(e);
+                if (running.get()) {
+                    LOGGER.warn("Redis broadcast subscriber disconnected", e);
+                }
+            } finally {
+                subscriber = null;
+            }
+
+            if (running.get() && !Thread.currentThread().isInterrupted()) {
+                long delay = withJitter(retryDelayMillis);
+                try {
+                    TimeUnit.MILLISECONDS.sleep(delay);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+                retryDelayMillis = Math.min(retryDelayMillis * 2, MAX_RETRY_DELAY_MILLIS);
             }
         }
-    };
+    }
+
+    private long withJitter(long delayMillis) {
+        double multiplier = ThreadLocalRandom.current().nextDouble(0.8, 1.2);
+        return Math.max(1, (long) (delayMillis * multiplier));
+    }
 
 }
