@@ -12,6 +12,8 @@ import org.traccar.trakl.domain.TraklCustomerType;
 import org.traccar.trakl.domain.TraklFleetManagerSummary;
 import org.traccar.trakl.domain.TraklFleetOperatorSummary;
 import org.traccar.trakl.domain.TraklRole;
+import org.traccar.api.security.TraklCustomerAccess;
+import org.traccar.api.security.TraklCustomerAccessFilter;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -22,6 +24,8 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
 import java.time.Duration;
 import java.util.List;
@@ -34,8 +38,8 @@ public class TraklApiResource extends BaseResource {
 
     private static final Duration MANAGER_INVITATION_LIFETIME = Duration.ofDays(7);
 
-    @Inject
-    private CustomerContextRepository customerContextRepository;
+    @Context
+    private ContainerRequestContext requestContext;
 
     @Inject
     private CustomerInvitationService invitationService;
@@ -49,6 +53,7 @@ public class TraklApiResource extends BaseResource {
     @Inject
     private FleetOperatorManagementService operatorManagementService;
 
+    @TraklCustomerAccess
     @GET
     @Path("context")
     public Response getContext() {
@@ -56,6 +61,7 @@ public class TraklApiResource extends BaseResource {
         return Response.ok(new TraklContextResponse(context.customerType().name(), context.role().name())).build();
     }
 
+    @TraklCustomerAccess
     @GET
     @Path("fleet/managers")
     public List<TraklFleetManagerSummary> getFleetManagers() {
@@ -63,6 +69,7 @@ public class TraklApiResource extends BaseResource {
         return delegationRepository.findActiveManagers(context.customerId());
     }
 
+    @TraklCustomerAccess
     @POST
     @Path("fleet/managers/invitations")
     public Response createFleetManagerInvitation(CreateManagerInvitationRequest request) {
@@ -77,6 +84,7 @@ public class TraklApiResource extends BaseResource {
         return Response.status(Response.Status.CREATED).entity(invitation).build();
     }
 
+    @TraklCustomerAccess
     @PUT
     @Path("fleet/managers/{membershipId}/operator-administration")
     public Response setManagerOperatorAdministration(
@@ -89,6 +97,7 @@ public class TraklApiResource extends BaseResource {
         return Response.noContent().build();
     }
 
+    @TraklCustomerAccess
     @PUT
     @Path("fleet/managers/{membershipId}/vehicle-command")
     public Response setManagerVehicleCommandAuthority(
@@ -102,12 +111,14 @@ public class TraklApiResource extends BaseResource {
         return Response.noContent().build();
     }
 
+    @TraklCustomerAccess
     @GET
     @Path("fleet/operators")
     public List<TraklFleetOperatorSummary> getFleetOperators() {
         return operatorManagementService.findActiveOperators(requireFleetOperatorAdministrator());
     }
 
+    @TraklCustomerAccess
     @POST
     @Path("fleet/operators/invitations")
     public Response createFleetOperatorInvitation(CreateFleetOperatorInvitationRequest request) {
@@ -121,6 +132,7 @@ public class TraklApiResource extends BaseResource {
         return Response.status(Response.Status.CREATED).entity(invitation).build();
     }
 
+    @TraklCustomerAccess
     @PUT
     @Path("fleet/operators/{membershipId}/revoke")
     public Response revokeFleetOperator(
@@ -147,8 +159,11 @@ public class TraklApiResource extends BaseResource {
         if (getUserId() <= 0) {
             throw new SecurityException("Authentication is required");
         }
-        return customerContextRepository.findActiveContext(Math.toIntExact(getUserId()))
-                .orElseThrow(() -> new SecurityException("No active TRAKL customer membership was found"));
+        Object context = requestContext.getProperty(TraklCustomerAccessFilter.CUSTOMER_CONTEXT_PROPERTY);
+        if (context instanceof TraklCustomerContext customerContext) {
+            return customerContext;
+        }
+        throw new SecurityException("A verified TRAKL customer context is required");
     }
 
     private TraklCustomerContext requireFleetOperatorAdministrator() {
