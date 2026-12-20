@@ -1,10 +1,10 @@
 package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
-
-import javax.sql.DataSource;
 import java.sql.SQLException;
+import javax.sql.DataSource;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -48,7 +48,7 @@ public final class TraklOperatorAccessGuard {
         Set<Long> operatorUserIds = new HashSet<>();
         for (int offset = 0; offset < userIds.size(); offset += 500) {
             List<Long> batch = userIds.subList(offset, Math.min(offset + 500, userIds.size()));
-            String placeholders = String.join(",", java.util.Collections.nCopies(batch.size(), "?"));
+            String placeholders = String.join(",", Collections.nCopies(batch.size(), "?"));
             String sql = "SELECT DISTINCT traccar_user_id FROM trakl_memberships "
                     + "WHERE role = 'FLEET_OPERATOR' AND traccar_user_id IN (" + placeholders + ")";
             try (var connection = dataSource.getConnection();
