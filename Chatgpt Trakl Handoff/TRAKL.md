@@ -3673,3 +3673,17 @@ Avoid an implicit rule that every authenticated route is a customer route. Also 
 
 **Recommended first implementation slice:** add request-scoped TRAKL context resolution for explicitly customer-classified routes and tests for missing, ambiguous, expired/revoked membership plus Traccar-admin-flagged customer identities. Then implement the typed set-based storage condition with PostgreSQL integration tests before migrating individual list/history/report endpoints. Keep generic share/permission/device provisioning/command paths blocked throughout.
 
+#### P.7 Schema-grounded query correction (verified against Liquibase 1.0–1.4)
+
+The implementation design must use the live repository schema, not older generic handoff terminology:
+- `trakl_customer_resources` has `id`, `customer_id`, `resource_type`, `device_id`, `group_id`, `status`, `assigned_at`, `retired_at`; it does **not** have a generic `traccar_resource_id` column.
+- The registry row `id` is the TRAKL resource ID used by membership grants; `device_id` / `group_id` are the corresponding Traccar IDs.
+- The single-device authorization snapshot currently looks up the registry row by its TRAKL `id` and uses `resource_type` to validate resource class.
+- Set-based DEVICE filtering must select `device_id` from active registry rows, joined to active customer/membership/entitlement state. Family guardian filtering must join grants by registry `id`, then project the registry `device_id`.
+- Group access must use `group_id` and explicit customer root/descendant rules. Do not treat Traccar group permissions as ownership.
+- Liquibase 1.2 contains the legacy `trakl_operator_tracking_grants` exact-resource table. It remains transitional and must not be used to reintroduce per-device operator assignment under the approved fleet-wide Section 40 model.
+- Liquibase 1.3 adds `operator_admin_enabled`; Liquibase 1.4 adds `vehicle_command_enabled` to memberships and invitations, both constrained to manager role.
+- No new table is required for the proposed query condition. Check all existing indexes in the full migration chain and actual query plans before proposing an index.
+
+This correction supersedes the generic `traccar_resource_id` wording in P.3. No schema change is proposed.
+
