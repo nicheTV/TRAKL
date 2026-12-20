@@ -21,12 +21,12 @@ import org.traccar.config.Keys;
 import org.traccar.model.Device;
 import org.traccar.model.Event;
 import org.traccar.model.Notification;
+import org.traccar.model.Position;
 import org.traccar.model.User;
 import org.traccar.notificators.Notificator;
 import org.traccar.notification.NotificatorManager;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
-import org.traccar.storage.query.Request;
 import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
 import java.util.HashMap;
@@ -114,8 +114,8 @@ class NotificationManagerTest {
             });
         }
 
-        Map<Event, org.traccar.model.Position> events() {
-            Map<Event, org.traccar.model.Position> events = new HashMap<>();
+        Map<Event, Position> events() {
+            Map<Event, Position> events = new HashMap<>();
             events.put(event, null);
             return events;
         }
