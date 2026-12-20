@@ -45,7 +45,7 @@ import static org.mockito.Mockito.when;
 class NotificationManagerTest {
 
     @Test
-    void fleetOperatorsDoNotReceiveNotifications() {
+    void fleetOperatorsDoNotReceiveNotifications() throws Exception {
         var fixture = new Fixture(7);
         when(fixture.operatorAccessGuard.getFleetOperatorUserIds(any())).thenReturn(Set.of(7L));
 
@@ -56,7 +56,7 @@ class NotificationManagerTest {
     }
 
     @Test
-    void ordinaryUsersContinueToReceiveNotifications() {
+    void ordinaryUsersContinueToReceiveNotifications() throws Exception {
         var fixture = new Fixture(8);
         var notificator = mock(Notificator.class);
         when(fixture.operatorAccessGuard.getFleetOperatorUserIds(any())).thenReturn(Set.of());
@@ -71,7 +71,7 @@ class NotificationManagerTest {
     }
 
     @Test
-    void operatorLookupFailureSkipsNotificationDelivery() {
+    void operatorLookupFailureSkipsNotificationDelivery() throws Exception {
         var fixture = new Fixture(7);
         when(fixture.operatorAccessGuard.getFleetOperatorUserIds(any()))
                 .thenThrow(new IllegalStateException("database unavailable"));
@@ -92,7 +92,7 @@ class NotificationManagerTest {
         private final User user = mock(User.class);
         private final NotificationManager manager;
 
-        Fixture(long userId) {
+        Fixture(long userId) throws Exception {
             Config config = mock(Config.class);
             when(config.getLong(Keys.NOTIFICATOR_TIME_THRESHOLD)).thenReturn(60_000L);
             manager = new NotificationManager(
