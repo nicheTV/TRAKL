@@ -3706,3 +3706,56 @@ No additional index is justified from source inspection alone. After implementin
 
 **Cost watch:** `CustomerAuthorizationRepository.findSnapshot` currently calculates active operator-service coverage using a fleet active-device count inside its authorization snapshot. This is a bounded single-resource query today, but a future per-resource loop would repeat that count and is prohibited. The set-based condition should calculate/express operator coverage once per SQL statement where the database planner can reuse it. Add a resource-type composite index only if measured query plans show the existing customer/status index is insufficient.
 
+### Q. Platform identity boundary — verified implementation gap and design checkpoint (2026-12-20)
+
+#### Q.1 What exists now
+
+Code inspection on `trakl-phase1-domain-foundation` confirms:
+- `SecurityRequestFilter` authenticates a Traccar user through `LoginService` and creates a `UserPrincipal`. It does not resolve a TRAKL customer context or distinguish a TRAKL platform-staff identity.
+- `ApiResourceConfig` registers the authentication filter and scans the standard REST resource package. No TRAKL request-context authorization filter is currently registered.
+- `CustomerContextRepository.findActiveContext` resolves exactly one active membership/customer for a Traccar user and fails on ambiguity. The membership table's `traccar_user_id` is unique, so a user cannot simultaneously be represented as a customer member and a separate staff identity through the current membership model.
+- The current TRAKL Liquibase chain (1.0–1.4) does **not** create `trakl_support_access_grants` or a platform-staff identity/role table. Those were previously described in the architecture as planned domain concepts, not implemented schema.
+- No `SupportAccessService` or `SupportAccessRepository` exists at the inspected domain path.
+- Traccar's `administrator` flag is part of the underlying user model and is used by inherited Traccar permission checks. It is not a safe substitute for a TRAKL platform-staff identity.
+- Therefore, the separate platform-staff and scoped-support authorization paths are **not implemented**. They must not be implied by the role matrix as existing capabilities.
+
+#### Q.2 Required identity classes
+
+The shared authorization boundary must distinguish these identities explicitly:
+1. **Customer member:** authenticated Traccar principal plus exactly one active TRAKL customer membership. Customer access is limited by TRAKL role, resource ownership/grants and entitlements. Traccar administrator/manager flags never elevate this identity.
+2. **Platform staff:** authenticated principal with a separately provisioned TRAKL staff authorization, not inferred from the Traccar administrator flag alone. Platform actions require least-privilege staff capability and audit.
+3. **Scoped support:** platform staff identity plus an active ticket/reason-bound support grant, supervisor approval, exact customer/resource scope, read-only capability, maximum 60-minute duration and revocation. No impersonation.
+4. **Public/identity flow:** narrowly enumerated unauthenticated or authenticated identity operations such as login, recovery, OIDC token/JWKS, unsubscribe and health; these do not confer customer data access.
+
+A user matching none of the authorized classes must be denied protected customer/platform routes. Do not silently classify a missing customer membership as staff.
+
+#### Q.3 Design decision still required before schema/code
+
+Do not create a staff table or support-grant table merely to make the filter compile. First inspect the complete user provisioning and operational bootstrap path, then choose the smallest auditable staff model:
+- How a staff identity is initially authorized and recovered if all staff access is lost.
+- Which staff capabilities exist (platform administration vs read-only support vs operational provisioning).
+- Whether staff status is stored in a dedicated TRAKL table or supplied by a tightly controlled external identity/configuration source.
+- How staff grants are revoked and invalidated across API requests, WebSockets and async jobs.
+- How supervisor approval and ticket references are validated and audited.
+- How ordinary customer Traccar administrator accounts are prevented from entering the staff path.
+
+A dedicated TRAKL staff-capability relation is likely cleaner than overloading `tc_users.administrator`, but its shape and bootstrap/recovery model remain unapproved. The existing `trakl_audit_events` can record meaningful staff lifecycle and access transitions; do not log routine reads or GPS telemetry.
+
+#### Q.4 Safe implementation sequence
+
+1. Preserve the existing Traccar authentication filter; add a separate authorization layer only after identity class is resolved.
+2. Implement customer-member classification using the existing active-context repository.
+3. Add a platform-staff classifier backed by an explicitly approved staff authority source; never infer it from `administrator=true`.
+4. Add scoped-support grants only after the staff model and approval/revocation lifecycle are defined.
+5. Apply route policy after identity classification: public identity, customer context, platform admin, scoped support, or deny.
+6. Add tests proving:
+   - ordinary customer with Traccar administrator flag is still only a customer and cannot call platform routes;
+   - user with no customer membership and no staff authorization is denied;
+   - revoked/suspended customer cannot use existing session/token for tracking;
+   - platform staff does not gain customer tracking access without a customer membership or a valid scoped-support grant;
+   - support grant expiry/revocation immediately blocks subsequent requests;
+   - customer, platform and support identities cannot cross-tenant enumerate/read/export resources.
+7. Only then proceed to the set-based SQL condition and route-by-route migration.
+
+**Status:** identity boundary inspected; missing implementation recorded. No code, schema, production settings or deployment changed. Platform-staff bootstrap and support-grant storage remain explicit design decisions, not assumed capabilities.
+
