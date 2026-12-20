@@ -87,7 +87,8 @@ public class PermissionsService {
     }
 
     public boolean notAdmin(long userId) throws StorageException {
-        return traklOperatorAccessGuard.isFleetOperator(userId) || !getUser(userId).getAdministrator();
+        User actor = getUser(userId);
+        return !actor.getAdministrator() || traklOperatorAccessGuard.isFleetOperator(userId);
     }
 
     public void checkAdmin(long userId) throws StorageException, SecurityException {
@@ -241,7 +242,8 @@ public class PermissionsService {
     public <T extends BaseModel> void checkPermission(
             Class<T> clazz, long userId, long objectId) throws StorageException, SecurityException {
         Class<? extends BaseModel> queryClass = clazz.equals(LinkedDevice.class) ? Device.class : clazz;
-        if ((traklOperatorAccessGuard.isFleetOperator(userId) || !getUser(userId).getAdministrator())
+        User actor = getUser(userId);
+        if ((!actor.getAdministrator() || traklOperatorAccessGuard.isFleetOperator(userId))
                 && !(queryClass.equals(User.class) && userId == objectId)) {
             var object = storage.getObject(queryClass, new Request(
                     new Columns.Include("id"),
