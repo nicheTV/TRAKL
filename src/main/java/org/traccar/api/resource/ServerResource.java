@@ -104,7 +104,7 @@ public class ServerResource extends BaseResource {
         server.setOpenIdForce(openIdProvider != null && openIdProvider.getForce());
         User user = permissionsService.getUser(getUserId());
         if (user != null) {
-            if (!permissionsService.notAdmin(getUserId())) {
+            if (user.getAdministrator() && !permissionsService.notAdmin(getUserId())) {
                 server.setStorageSpace(Log.getStorageSpace());
             }
         } else {
