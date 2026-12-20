@@ -3774,3 +3774,17 @@ Consequences:
 - Add tests for empty-store first-user bootstrap, second anonymous registration rejection, ordinary customer attempts to create users, and an administrator-flagged customer attempting platform-only routes.
 - Review whether a configured one-time bootstrap secret or out-of-band enrollment is needed for secure first staff enrollment. Do not invent a permanent public bootstrap route.
 
+#### Q.6 Confirmed legacy administrator bypass surface
+
+Repository search and source inspection confirm that Traccar's `administrator` flag is not an isolated server-settings check. It changes inherited authorization behavior:
+- `PermissionsService.notAdmin` returns the inverse of `User.administrator`.
+- `SimpleObjectResource`, `ExtendedObjectResource` and `DeviceResource` omit ordinary permission-link filtering when the caller is a Traccar administrator.
+- `PermissionsResource` has administrator-specific permission-link behavior.
+- `ServerResource`, `ProtocolResource`, `StatisticsResource`, `AuditResource` and `AttributeResource` include administrator-gated operations.
+- `ServerResource.get` also conditionally exposes storage-space information to an administrator.
+- `UserResource.add` treats an administrator differently from ordinary/manager users.
+
+This means a customer account carrying `administrator=true` could bypass inherited Traccar object filtering on routes that have not yet opted into TRAKL policy. The future shared boundary must classify a customer membership before invoking inherited resource logic and must not allow the Traccar administrator flag to select platform policy. For customer-classified requests, either enforce TRAKL authorization independently of the inherited flag or reject the inconsistent customer/admin account until safely corrected. Do not silently downgrade or mutate the account in a request.
+
+**Priority raised:** administrator-flagged customer identities and inherited list/object filtering are a first-wave regression suite, not a later cleanup item. Test both collection and single-object routes, including inherited CRUD, reports and linked resources.
+
