@@ -3453,3 +3453,37 @@ The first source-tree inventory on `trakl-phase1-domain-foundation` identified *
 
 **Status:** OIDC/health/admin analytics/TRAKL domain route families partially traced. Exact invitation service edge-case tests, TOTP/password/OIDC integration, remaining resource specializations and WebSocket/MCP audit remain open. No source or schema changes.
 
+### M. Invitation service and remaining linked-resource route checkpoint (2026-12-20)
+
+**Source files inspected:** `CustomerInvitationService`, `CustomerInvitationRepository`, `DriverResource`, `GeofenceResource`, `MaintenanceResource`, `CalendarResource`, `OrderResource`, and `EventResource`.
+
+1. **Invitation role validation is enforced in the repository transaction.**
+   - Customer must be active, have a registered root group and at least one active entitlement.
+   - Retail-owner and fleet-owner invitations are denied.
+   - Fleet-manager invitations require fleet customer type, no device grant list and an active fleet owner inviter.
+   - Fleet-operator invitations require fleet customer type, no per-device grant list, active operator-service entitlement, and an active owner or manager with `operator_admin_enabled`.
+   - Family-guardian invitations require family customer type, non-empty resource grants and no command delegation.
+   - Manager capability flags are accepted only for fleet-manager invitations.
+   - Invitation acceptance locks/revalidates the pending invitation and eligible customer, rechecks role/service eligibility and recipient identity, creates membership, copies grants and marks invitation accepted in one transaction. Operator acceptance writes a business audit event.
+   - The service returns the raw token only to its caller; repository stores the token hash. Email delivery and public account creation remain outside this foundation.
+
+2. **Operator-service entitlement validation is deliberately strict.**
+   - The repository requires exactly one active `FLEET_OPERATOR_SERVICE` entitlement with a positive covered-vehicle allowance.
+   - Its covered-vehicle allowance must cover the fleet's active registered device count.
+   - The entitlement is rechecked at invitation creation and acceptance. This matches the approved fleet-level service model and avoids per-operator/per-device grant counters.
+
+3. **Linked resource route inheritance**
+   - `DriverResource`, `GeofenceResource` and `MaintenanceResource` inherit `ExtendedObjectResource`; their collection queries support user/group/device filters and their object CRUD inherits `BaseObjectResource`.
+   - `CalendarResource` and `OrderResource` inherit `SimpleObjectResource` and generic CRUD.
+   - These classes do not add visible TRAKL-specific checks in the inspected source. They therefore remain dependent on the shared Traccar permission path and must be included in the eventual role-aware boundary.
+   - `EventResource.get` loads an event by ID, returns 404 if absent, then checks permission to the event's associated device. This is the expected device-scoped pattern but needs TRAKL resource ownership enforcement and cross-tenant ID tests.
+
+4. **Specific policy decisions still needed before enabling these APIs**
+   - Which roles can manage driver records, geofences, maintenance schedules, calendars and orders.
+   - Whether family guardians can manage any linked objects or are read-only tracking users.
+   - Whether fleet operators remain strictly read-only across all linked resources.
+   - Whether retail owners may manage linked objects for their single registered vehicle.
+   - Until those policies are explicitly mapped, do not infer that a Traccar CRUD permission means the customer role is entitled to that feature.
+
+**Status:** invitation role/entitlement validation has been traced at service and repository level; linked-resource classes are confirmed inherited CRUD. Full tests for replay, races, invitation expiry, membership revocation, entitlement changes, family guardian model and all role/route combinations remain outstanding. No source or schema changes.
+
