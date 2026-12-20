@@ -34,10 +34,10 @@ public class TraklCustomerAccessFilterTest {
 
     @Test
     public void acceptsVerifiedOrdinaryCustomerAndSetsContext() throws Exception {
-        var principal = new UserPrincipal(100, new Date(), 1L);
+        var principal = new UserPrincipal(100, new Date(), 1L, false);
         when(request.getSecurityContext().getUserPrincipal()).thenReturn(principal);
         TraklCustomerContext context = context();
-        when(resolver.resolve(100)).thenReturn(new TraklIdentityResolver.Identity(
+        when(resolver.resolve(100, false)).thenReturn(new TraklIdentityResolver.Identity(
                 TraklIdentityResolver.Classification.CUSTOMER, context));
 
         filter.filter(request);
@@ -59,8 +59,8 @@ public class TraklCustomerAccessFilterTest {
 
     @Test
     public void rejectsUnassignedAdministrator() throws Exception {
-        when(request.getSecurityContext().getUserPrincipal()).thenReturn(new UserPrincipal(200, new Date(), 2L));
-        when(resolver.resolve(200)).thenReturn(new TraklIdentityResolver.Identity(
+        when(request.getSecurityContext().getUserPrincipal()).thenReturn(new UserPrincipal(200, new Date(), 2L, true));
+        when(resolver.resolve(200, true)).thenReturn(new TraklIdentityResolver.Identity(
                 TraklIdentityResolver.Classification.UNASSIGNED_ADMIN, null));
 
         filter.filter(request);
