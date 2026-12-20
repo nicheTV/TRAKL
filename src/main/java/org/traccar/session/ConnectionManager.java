@@ -88,6 +88,7 @@ public class ConnectionManager implements BroadcastInterface {
     private final Map<Long, Set<Long>> userDevices = new HashMap<>();
     private final Map<Long, Set<Long>> deviceUsers = new HashMap<>();
     private final Set<Long> fleetOperatorUsers = new HashSet<>();
+    private boolean operatorAccessRefreshFailed;
 
     @Inject
     public ConnectionManager(
@@ -317,12 +318,12 @@ public class ConnectionManager implements BroadcastInterface {
     }
 
     public synchronized void sendKeepalive() {
+        List<Long> activeUserIds = new ArrayList<>();
         var iterator = listeners.entrySet().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
-            var userListeners = entry.getValue();
-            if (userListeners.isEmpty()) {
-                long userId = entry.getKey();
+            long userId = entry.getKey();
+            if (entry.getValue().isEmpty()) {
                 iterator.remove();
                 var devices = userDevices.remove(userId);
                 fleetOperatorUsers.remove(userId);
@@ -333,22 +334,37 @@ public class ConnectionManager implements BroadcastInterface {
                     }));
                 }
             } else {
-                long userId = entry.getKey();
-                try {
-                    if (traklOperatorAccessGuard.isFleetOperator(userId)) {
-                        fleetOperatorUsers.add(userId);
-                        updateUserDevices(userId);
-                    } else {
-                        fleetOperatorUsers.remove(userId);
-                    }
-                } catch (Exception error) {
+                activeUserIds.add(userId);
+            }
+        }
+
+        try {
+            Set<Long> operatorUserIds = traklOperatorAccessGuard.getFleetOperatorUserIds(activeUserIds);
+            boolean restoreAllSubscriptions = operatorAccessRefreshFailed;
+            for (long userId : activeUserIds) {
+                if (operatorUserIds.contains(userId)) {
                     fleetOperatorUsers.add(userId);
-                    LOGGER.warn("Failed to refresh TRAKL operator device access for user {}", userId, error);
-                    removeUserDevices(userId);
+                    updateUserDevices(userId);
+                } else {
+                    fleetOperatorUsers.remove(userId);
+                    if (restoreAllSubscriptions) {
+                        updateUserDevices(userId);
+                    }
                 }
-                for (UpdateListener listener : userListeners) {
-                    listener.onKeepalive();
-                }
+            }
+            operatorAccessRefreshFailed = false;
+        } catch (Exception error) {
+            operatorAccessRefreshFailed = true;
+            LOGGER.warn("Failed to refresh TRAKL operator device access", error);
+            for (long userId : activeUserIds) {
+                fleetOperatorUsers.add(userId);
+                removeUserDevices(userId);
+            }
+        }
+
+        for (long userId : activeUserIds) {
+            for (UpdateListener listener : listeners.getOrDefault(userId, Set.of())) {
+                listener.onKeepalive();
             }
         }
     }
