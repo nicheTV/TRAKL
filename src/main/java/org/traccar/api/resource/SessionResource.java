@@ -167,6 +167,10 @@ public class SessionResource extends BaseResource {
     public Response revokeToken(
             @FormParam("token") String token) throws Exception {
         TokenManager.TokenData data = tokenManager.decodeToken(token);
+        if (data.getUserId() != getUserId()) {
+            permissionsService.checkWrite(getUserId());
+            permissionsService.checkUser(getUserId(), data.getUserId());
+        }
         RevokedToken revokedToken = new RevokedToken();
         revokedToken.setId(data.getId());
         storage.addObject(revokedToken, new Request(new Columns.Include("id")));
