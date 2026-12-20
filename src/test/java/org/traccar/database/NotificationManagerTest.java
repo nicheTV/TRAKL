@@ -23,12 +23,13 @@ import org.traccar.model.Event;
 import org.traccar.model.Notification;
 import org.traccar.model.Position;
 import org.traccar.model.User;
-import org.traccar.notificators.Notificator;
 import org.traccar.notification.NotificatorManager;
+import org.traccar.notificators.Notificator;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
 import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -51,7 +52,7 @@ class NotificationManagerTest {
 
         fixture.manager.updateEvents(fixture.events());
 
-        verify(fixture.operatorAccessGuard).getFleetOperatorUserIds(Set.of(7L));
+        verify(fixture.operatorAccessGuard).getFleetOperatorUserIds(java.util.List.of(7L));
         verify(fixture.notificatorManager, never()).getNotificator("web");
     }
 
@@ -98,7 +99,7 @@ class NotificationManagerTest {
             manager = new NotificationManager(
                     config, storage, cacheManager, null, notificatorManager, null, operatorAccessGuard);
 
-            event.setEventTime(new java.util.Date());
+            event.setEventTime(new Date());
             when(notification.getId()).thenReturn(12L);
             when(notification.getType()).thenReturn("test");
             when(notification.getNotificatorsTypes()).thenReturn(Set.of("web"));
