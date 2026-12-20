@@ -3522,3 +3522,80 @@ The first source-tree inventory on `trakl-phase1-domain-foundation` identified *
 
 **Status:** WebSocket/MCP transport and enforcement flow traced at code level. Full multi-node authenticated acceptance, immediate membership revocation behavior, and equivalent REST/MCP role tests remain unverified. No source or schema changes.
 
+### O. Consolidated role-by-endpoint authorization matrix — policy baseline (2026-12-20)
+
+This matrix distinguishes approved TRAKL product policy from current Traccar implementation behavior. A route is not customer-enabled merely because Traccar currently permits it. Where product policy is not yet approved, customer access remains deny-by-default until a decision is documented.
+
+#### O.1 Global authorization invariants
+
+Every authenticated customer data/action request must:
+1. Resolve the trusted Traccar principal; never trust a client-supplied user/customer ID as actor identity.
+2. Resolve exactly one current active TRAKL membership/customer context; deny missing, revoked, suspended, expired, ambiguous or inconsistent context.
+3. Enforce customer/account state and the relevant active entitlement.
+4. Resolve requested resources through TRAKL customer ownership and role grants; deny cross-customer, unregistered, transferred or inactive resources.
+5. Apply the action-specific role/capability policy.
+6. Execute with server-derived resource IDs and bounded SQL filtering.
+7. Revalidate authorization for long-lived connections and asynchronous jobs at the appropriate execution boundary.
+
+Underlying Traccar administrator/manager flags are not TRAKL authority. An ordinary TRAKL customer cannot gain platform privileges or cross-customer access from those flags. Platform staff/admin and scoped support require separate identity/policy paths.
+
+#### O.2 Role baseline
+
+| Role | Tracking reads | Resource management | Invitations/admin | Commands |
+|---|---|---|---|---|
+| Retail owner | Own registered vehicle only, while entitled | No generic device/group provisioning; linked-object capabilities remain unapproved | No ordinary customer invitations | No activation until command safety workflow is complete |
+| Fleet owner | Own fleet resources, subject to entitlement | Fleet business capabilities only where explicitly enabled; generic Traccar CRUD is not authority | Appoints/removes managers; operator administration only when service enabled | Own fleet vehicles, subject to approved safety gates |
+| Fleet manager | Own fleet resources | Only delegated management functions; cannot appoint/remove managers or transfer ownership | Operator administration only when owner enables it and service entitlement is active | Only when owner separately enables vehicle-command capability |
+| Fleet operator | Read-only tracking across covered vehicles in own fleet | None | None | None |
+| Family primary guardian | Approved household tracking resources | No generic linked-object administration approved | May invite one complimentary additional guardian; may revoke that guardian | None |
+| Family additional guardian | Same approved household tracking visibility | None | No invitation, revocation or subscription authority | None |
+| Expired/revoked/suspended member | No tracking access | No tracking/resource mutations | No delegated administration | None |
+| TRAKL support | No access by default; ticket/reason/resource-scoped read-only grant only | No customer administration or commands | No impersonation; no privilege escalation | Denied by default |
+| TRAKL platform administrator | Separate platform staff authorization, not ordinary customer membership | Platform operations under least privilege and audit | Platform-controlled onboarding/provisioning | Exceptional separate workflow only; no ordinary customer bypass |
+
+#### O.3 Endpoint-family disposition
+
+| API / transport family | Customer disposition | Enforcement requirement |
+|---|---|---|
+| `/session` login/logout/token | Preserve authentication | Authentication alone never confers TRAKL tracking access; check current membership on every customer API request |
+| `/users` registration/create/delete | Restrict customer lifecycle | TRAKL-controlled onboarding/invitation; preserve secure initial platform bootstrap only |
+| `/password`, OIDC, TOTP | Preserve narrowly scoped identity/recovery functions | No membership/entitlement restoration; current TRAKL authorization required on customer data routes |
+| `/trakl/context`, invitation and delegation routes | TRAKL-controlled | Existing service/repository checks retained; test role, actor, entitlement, replay and revocation |
+| `/devices` | Read only through authorized customer resource filter; lifecycle mutations restricted | TRAKL provisioning/assignment only; no generic customer create/delete/transfer; review accumulator and image operations separately |
+| `/groups` | No shared parent or cross-customer group access | Customer roots and hierarchy server-controlled; generic group mutation restricted |
+| `/permissions` | No direct customer permission-link mutation | Platform/TRA KL-controlled workflow only; never let Traccar links bypass TRAKL grants |
+| `/share` | Disabled for customers at launch | Deny link creation/removal for customer identities |
+| `/positions`, `/events`, `/reports`, exports | Read only for authorized device set and permitted history window | One bounded SQL-filtered device resolution; no per-position/event authorization query; revalidate asynchronous mail/export execution |
+| `/stream` and video segments | Read only for authorized device | Authorize every playlist/segment fetch; no stale token/cache bypass after revocation |
+| `/commands` | Denied for TRAKL devices until full approved command integration | Keep current fail-closed policy; no group dispatch; exact-device only after safety, delegation, confirmation and durable operation flow |
+| `/notifications` | Role/feature policy not yet fully approved | Customer recipients must be derived from current TRAKL customer membership; preserve operator recipient suppression |
+| Drivers, geofences, maintenance, calendars, orders, computed attributes, points | Customer CRUD not yet approved by role | Deny by default until explicit role/entitlement capability matrix is approved; no inference from Traccar permissions |
+| `/server`, `/protocols`, `/statistics`, `/audit` | Platform-only or narrowly public status/health | Distinct platform-admin policy; no customer elevation from Traccar admin flag |
+| `/health`, public JWKS, unsubscribe and recovery routes | Narrow public functions | Minimal disclosure; token purpose/expiry/revocation checks; never expose customer tracking data |
+| WebSocket | Customer tracking events only for current authorized resource set | TRAKL membership/entitlement invalidation and revalidation; promptly remove stale subscriptions; fail closed |
+| MCP | Same policy as equivalent REST operation | Every exposed tool must execute the same route authorization; REST/MCP outcome parity tests |
+
+#### O.4 Shared implementation boundary — proposed, not yet approved for coding
+
+The smallest coherent enforcement design should be evaluated around these seams:
+- Request-scoped customer context resolver using authenticated principal.
+- Shared action/object authorization guard for single-resource reads and mutations.
+- TRAKL-aware SQL permission predicate for collection and bulk queries, using customer resource ownership, membership grants, role and entitlement.
+- Explicit route-policy classification: public identity/recovery, customer data, platform admin, scoped support, disabled.
+- Controlled exceptions for login, recovery, health, OIDC token/JWKS, unsubscribe and platform bootstrap.
+- A revocation/invalidation mechanism for WebSocket subscriptions and asynchronous exports.
+
+Do not perform a TRAKL membership query per position/event. Do not copy GPS positions/events into TRAKL tables. Keep request-scoped resolution bounded. If cross-request caches are proposed, require proven invalidation semantics for membership, entitlement, role, device transfer and resource-grant changes.
+
+#### O.5 Implementation order derived from the matrix
+
+1. Finalize exact route inventory, inherited method mapping, Jersey registration and route policy classifications.
+2. Implement/test current-membership context enforcement and customer-vs-platform identity separation at the shared request boundary.
+3. Implement TRAKL-aware SQL resource filtering and object/action guards.
+4. Close bypass paths: user creation, direct permission mutation, share links, generic device/group CRUD, generic group commands and platform-admin routes.
+5. Integrate reports/history/exports, linked resources and notifications without N+1 authorization queries.
+6. Integrate WebSocket revocation and REST/MCP parity.
+7. Run role-by-route, cross-tenant, expiry/revocation, admin-flag, performance and multi-node acceptance tests.
+
+**Status:** this is a policy baseline and proposed implementation design derived from the approved product decisions and inspected code. Rows marked unapproved remain deny-by-default. No application code, schema, production settings or deployment changed. A separate explicit approval is required before production changes or deployment.
+
