@@ -152,8 +152,9 @@ public class RedisBroadcastService extends BaseBroadcastService {
                 subscriber = null;
             }
 
-            if (connectedAtNanos > 0
-                    && System.nanoTime() - connectedAtNanos >= TimeUnit.MINUTES.toNanos(1)) {
+            boolean stableConnection = connectedAtNanos > 0
+                    && System.nanoTime() - connectedAtNanos >= TimeUnit.MINUTES.toNanos(1);
+            if (stableConnection) {
                 retryDelayMillis = INITIAL_RETRY_DELAY_MILLIS;
             }
 
@@ -165,7 +166,9 @@ public class RedisBroadcastService extends BaseBroadcastService {
                     Thread.currentThread().interrupt();
                     break;
                 }
-                retryDelayMillis = Math.min(retryDelayMillis * 2, MAX_RETRY_DELAY_MILLIS);
+                if (!stableConnection) {
+                    retryDelayMillis = Math.min(retryDelayMillis * 2, MAX_RETRY_DELAY_MILLIS);
+                }
             }
         }
     }
