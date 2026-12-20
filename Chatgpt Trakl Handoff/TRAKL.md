@@ -2940,3 +2940,15 @@ All work in this section remains on the development branch. No production merge,
 - The CI run verifies compilation, configured tests and Checkstyle for this checkpoint. It does not constitute a full authenticated REST/WebSocket end-to-end acceptance test or a production performance benchmark.
 - A GitHub code-search attempt for `trakl_operator_tracking_grants` returned no indexed matches; this is not sufficient evidence for table retirement. The confirmed migration and schema-test references remain. Keep the table and migration unchanged until a reliable branch-wide reference/deployment compatibility review is completed.
 - No new production tables, indexes, jobs or business-state writes were added by this checkpoint. No production merge, migration, deployment, customer permission change, operator-service activation, retention change or vehicle command was performed.
+
+
+### Additional custom REST endpoint review — 2026-12-20
+
+- Reviewed custom endpoint behavior in `AuditResource`, `HealthResource`, `ProtocolResource`, `OidcResource`, `UnsubscribeResource`, `SessionResource`, `PasswordResource`, `UserResource`, `ServerResource` and `TraklApiResource`.
+- `AuditResource`, protocol-setting updates, server configuration/file/cache/reboot operations and other administrative paths use `PermissionsService.checkAdmin`; the central operator-aware guard denies fleet operators, including accounts carrying a Traccar administrator flag.
+- `ProtocolResource.get`, public health/timezone/geocode information and ordinary server capability metadata are read-only endpoints. The server storage-space metric is separately restricted as recorded in the REST authorization checkpoint.
+- OIDC authorize/userinfo paths issue or return identity for the authenticated user; they do not themselves grant additional Traccar resource permissions. OIDC token exchange validates the authorization code, client credentials, redirect URI and PKCE verifier through the existing session manager.
+- Notification unsubscribe is a purpose-specific self-service token flow scoped by the token's user ID and that user's Notification permission. It removes only the selected notification resource; it is not a fleet/device permission grant. Whether fleet operators should be allowed to alter their own notification subscriptions remains a product-policy detail, not an identified cross-tenant tracking leak.
+- Password reset/update and TOTP self-service paths are account-security flows; they do not grant fleet/device visibility. Session creation/login remains a public authentication workflow.
+- TRAKL fleet manager/operator endpoints derive customer context from the authenticated principal and use role-specific service methods; no new client-supplied customer-scope bypass was identified in this pass.
+- This was a targeted custom-resource review, not a proof of exhaustive authorization coverage across every Traccar extension, plugin, websocket message, or deployment integration. Keep the remaining acceptance checklist active.
