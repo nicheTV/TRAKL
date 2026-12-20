@@ -3788,3 +3788,38 @@ This means a customer account carrying `administrator=true` could bypass inherit
 
 **Priority raised:** administrator-flagged customer identities and inherited list/object filtering are a first-wave regression suite, not a later cleanup item. Test both collection and single-object routes, including inherited CRUD, reports and linked resources.
 
+
+
+## TRAKL identity classification groundwork — 2026-12-20
+
+**Implementation checkpoint:** added an explicit identity resolver on `trakl-phase1-domain-foundation`.
+
+- `src/main/java/org/traccar/trakl/domain/TraklIdentityResolver.java`
+- `src/test/java/org/traccar/trakl/domain/TraklIdentityResolverTest.java`
+
+The resolver combines the authenticated Traccar user ID, the current Traccar user record and the existing `CustomerContextRepository` result. It returns an explicit classification:
+- `ANONYMOUS`
+- `UNRESOLVED_PRINCIPAL`
+- `CUSTOMER`
+- `CUSTOMER_ADMIN_FLAGGED`
+- `UNASSIGNED_USER`
+- `UNASSIGNED_ADMIN`
+
+**Security invariant:** an administrator-flagged user with an active TRAKL membership is classified as a customer with an inconsistent legacy administrator flag, not as platform staff. An administrator with no active TRAKL membership is classified as unassigned, never as staff. The resolver contains no platform-staff or support classification because no approved staff authority source or support-grant implementation exists.
+
+The resolver is deliberately not yet registered as a global Jersey request filter and does not change route behavior. This avoids breaking public identity operations and first-user bootstrap before route policy is ready. It is groundwork for the next explicit route-policy stage, not a claim that the REST API is now protected.
+
+### Verified wiring constraints
+
+- `ApiResourceConfig` registers `SecurityRequestFilter` as the authentication filter and scans standard REST resources.
+- `SecurityRequestFilter` authenticates the Traccar user and establishes `UserPrincipal`; it does not resolve TRAKL membership.
+- Jersey injection is bridged to the application's Guice injector by `WebInjectionManagerFactory`.
+- `CustomerContextRepository` uses the existing TRAKL membership/customer tables and fails on ambiguous active memberships.
+- The existing first-user `UserResource.add` bootstrap remains unchanged.
+- No new table, index, migration, persisted state, polling or per-position query was added.
+
+### Tests added; verification pending
+
+The new unit tests cover ordinary customer classification, administrator-flagged customer classification, unassigned administrator, unassigned ordinary user, missing Traccar user record and anonymous/non-positive user ID. They use an isolated H2 context schema and a mocked Traccar `Storage`; they do not access production data.
+
+**Status:** source changes committed; CI/build result not yet verified. Do not treat this slice as route enforcement or production-ready authorization. Next: verify the branch build, fix any compile/test failures, then design the route-policy integration and bootstrap exceptions before enabling enforcement.
