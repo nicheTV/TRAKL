@@ -30,12 +30,14 @@ import org.traccar.model.Event;
 import org.traccar.model.Geofence;
 import org.traccar.model.Maintenance;
 import org.traccar.model.Position;
+import org.traccar.model.User;
 import org.traccar.notification.NotificatorManager;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Request;
+import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -56,6 +58,9 @@ public class NotificationManager {
     private final EventForwarder eventForwarder;
     private final NotificatorManager notificatorManager;
     private final Geocoder geocoder;
+    private final TraklOperatorAccessGuard traklOperatorAccessGuard;
+
+    private record NotificationRecipient(org.traccar.model.Notification notification, User user) {}
 
     private final boolean geocodeOnRequest;
     private final long timeThreshold;
@@ -64,12 +69,14 @@ public class NotificationManager {
     @Inject
     public NotificationManager(
             Config config, Storage storage, CacheManager cacheManager, @Nullable EventForwarder eventForwarder,
-            NotificatorManager notificatorManager, @Nullable Geocoder geocoder) {
+            NotificatorManager notificatorManager, @Nullable Geocoder geocoder,
+            TraklOperatorAccessGuard traklOperatorAccessGuard) {
         this.storage = storage;
         this.cacheManager = cacheManager;
         this.eventForwarder = eventForwarder;
         this.notificatorManager = notificatorManager;
         this.geocoder = geocoder;
+        this.traklOperatorAccessGuard = traklOperatorAccessGuard;
         geocodeOnRequest = config.getBoolean(Keys.GEOCODER_ON_REQUEST);
         timeThreshold = config.getLong(Keys.NOTIFICATOR_TIME_THRESHOLD);
         String blockedUsersString = config.getString(Keys.NOTIFICATION_BLOCK_USERS);
@@ -135,21 +142,40 @@ public class NotificationManager {
                 position.setAddress(geocoder.getAddress(position.getLatitude(), position.getLongitude(), null));
             }
 
-            notifications.forEach(notification -> {
-                cacheManager.getNotificationUsers(notification.getId(), event.getDeviceId()).forEach(user -> {
-                    if (blockedUsers.contains(user.getId()) || user.getDisabled()) {
-                        LOGGER.info("User {} notification blocked", user.getId());
-                        return;
-                    }
-                    for (String notificator : notification.getNotificatorsTypes()) {
-                        notificatorManager.getNotificator(notificator).sendAsync(notification, user, event, position)
-                                .exceptionally(throwable -> {
-                                    LOGGER.warn("Notification failed", throwable);
-                                    return null;
-                                });
-                    }
-                });
-            });
+            var recipients = notifications.stream()
+                    .flatMap(notification -> cacheManager.getNotificationUsers(notification.getId(), event.getDeviceId())
+                            .stream()
+                            .filter(user -> {
+                                if (blockedUsers.contains(user.getId()) || user.getDisabled()) {
+                                    LOGGER.info("User {} notification blocked", user.getId());
+                                    return false;
+                                }
+                                return true;
+                            })
+                            .map(user -> new NotificationRecipient(notification, user)))
+                    .toList();
+            if (!recipients.isEmpty()) {
+                Set<Long> fleetOperatorUserIds;
+                try {
+                    fleetOperatorUserIds = traklOperatorAccessGuard.getFleetOperatorUserIds(
+                            recipients.stream().map(recipient -> recipient.user().getId()).toList());
+                } catch (RuntimeException error) {
+                    LOGGER.warn("Failed to verify TRAKL notification recipients; skipping notifications", error);
+                    return;
+                }
+                recipients.stream()
+                        .filter(recipient -> !fleetOperatorUserIds.contains(recipient.user().getId()))
+                        .forEach(recipient -> {
+                            for (String notificator : recipient.notification().getNotificatorsTypes()) {
+                                notificatorManager.getNotificator(notificator)
+                                        .sendAsync(recipient.notification(), recipient.user(), event, position)
+                                        .exceptionally(throwable -> {
+                                            LOGGER.warn("Notification failed", throwable);
+                                            return null;
+                                        });
+                            }
+                        });
+            }
         }
     }
 
