@@ -3229,3 +3229,51 @@ A code-level check in one resource does not establish safety for sibling resourc
 
 **Next action:** continue Phase 1 route inventory, then produce the endpoint/role matrix and minimal shared enforcement design before changing application code. Treat this section as the authoritative checklist so no identified fix is dropped during implementation.
 
+### G. REST resource inventory checkpoint (2026-12-20)
+
+The first source-tree inventory on `trakl-phase1-domain-foundation` identified **28 REST resource classes** under `org.traccar.api.resource`. This is a fixed audit checklist, not a declaration that every method has passed security review.
+
+| Resource class | Route family | Initial audit classification |
+|---|---|---|
+| `AttributeResource` | `/attributes/computed` | Extended CRUD plus test endpoint; device-scoped read/write review |
+| `AuditResource` | `/audit` | Audit data read; actor/customer scope and platform-only policy |
+| `CalendarResource` | `/calendars` | Inherited simple CRUD |
+| `CommandResource` | `/commands` | Single-device send, group send, command type listing; preserve TRAKL block |
+| `DeviceResource` | `/devices` | Device CRUD, accumulator update, image upload; provisioning-only lifecycle |
+| `DriverResource` | `/drivers` | Extended CRUD and indirect device association review |
+| `EventResource` | `/events` | Event lookup and history scope |
+| `GeofenceResource` | `/geofences` | Extended CRUD and device association review |
+| `GroupResource` | `/groups` | Inherited simple CRUD; tenant hierarchy isolation |
+| `HealthResource` | `/health` | Public/service health disclosure review |
+| `MaintenanceResource` | `/maintenance` | Extended CRUD and device association review |
+| `NotificationResource` | `/notifications` | CRUD, test, notificator listing and send-to-user paths |
+| `OidcResource` | `/oidc` | Authorization, token, userinfo and JWKS authentication boundary |
+| `OrderResource` | `/orders` | Inherited simple CRUD; ownership and business-policy review |
+| `PasswordResource` | `/password` | Reset and authenticated password update |
+| `PermissionsResource` | `/permissions` | Permission-link read/create/delete; TRAKL-controlled restriction |
+| `PointResource` | `/points` | Point CRUD and KML export |
+| `PositionResource` | `/positions` | History, individual position, update/delete, KML/KMZ/CSV/GPX exports |
+| `ProtocolResource` | `/protocols` | Protocol settings read/update; platform-admin boundary |
+| `ReportResource` | `/reports` | All report providers and Excel/mail export paths |
+| `ServerResource` | `/server` | Server config, geocoding, files, cache, GC, reboot; platform-admin boundary |
+| `SessionResource` | `/session` | Login/session, user lookup, account creation, token issue/revoke, OpenID |
+| `ShareResource` | `/share` | Device/group share creation/removal; disabled for customers at launch |
+| `StatisticsResource` | `/statistics` | Platform statistics and device statistics; admin-only review |
+| `TraklApiResource` | `/trakl` | Customer context, manager/operator invitations, delegation and acceptance |
+| `UnsubscribeResource` | `/unsubscribe` | Token-scoped notification unsubscribe |
+| `UserResource` | `/users` | User list/create/delete and TOTP; onboarding and identity lifecycle |
+| `VideoStreamResource` | `/stream` | Live playlist and segment access; device authorization on every fetch |
+
+**Shared inherited endpoint families to include in route testing:**
+- `BaseObjectResource`: object read/create/update/delete paths.
+- `SimpleObjectResource`: collection read and inherited CRUD.
+- `ExtendedObjectResource`: collection queries and inherited CRUD for linked objects.
+- `BaseResource`: shared authentication, actor, permission and response helpers.
+- `PermissionsService`: Traccar user/object permission checks and special operator handling.
+- `DatabaseStorage.formatPermissionQuery`: SQL permission-query enforcement seam.
+- `DeviceUtil.getAccessibleDevices`: device and group-derived device resolution used by report and other paths.
+
+**Inventory caveat:** the resource tree gives the registered resource-class candidates and declared route annotations. The next pass must verify actual Jersey registration, inherited HTTP methods, subresource/parameter behavior, filters, and any non-resource API surfaces (WebSocket, MCP, streaming and notification delivery). Each row remains open until its concrete methods and authorization sequence are recorded.
+
+**Immediate next action:** build the method-level route matrix from these 28 classes, starting with identity/session and permission administration, then device/group lifecycle, tracking/history/report/streaming, linked resources, notifications and platform administration. Record the actor, resource-resolution order, permission check, TRAKL context/entitlement check, mutation side effect and role outcome for each operation.
+
