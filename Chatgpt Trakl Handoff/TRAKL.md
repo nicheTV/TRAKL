@@ -3487,3 +3487,38 @@ The first source-tree inventory on `trakl-phase1-domain-foundation` identified *
 
 **Status:** invitation role/entitlement validation has been traced at service and repository level; linked-resource classes are confirmed inherited CRUD. Full tests for replay, races, invitation expiry, membership revocation, entitlement changes, family guardian model and all role/route combinations remain outstanding. No source or schema changes.
 
+### N. WebSocket and MCP API-surface authorization checkpoint (2026-12-20)
+
+**Source files inspected:** `AsyncSocketServlet`, `AsyncSocket`, `ConnectionManager`, `McpAuthFilter`, `McpServerHolder`, `McpApiInvoker`, `McpToolRegistry`, `WebServer`, and `openapi.yaml`.
+
+1. **WebSocket authentication and lifetime**
+   - `/api/socket` authenticates using a token or authenticated HTTP request through `LoginService`.
+   - The socket lifetime is capped by the earlier of token expiration and Traccar user expiration.
+   - It closes on token revocation and on user disable/delete/expiry update paths.
+   - This is Traccar session authentication/lifecycle. It does not by itself prove current TRAKL membership or entitlement remains active.
+
+2. **WebSocket device subscriptions**
+   - `AsyncSocket.onWebSocketOpen` sends latest positions for the user and registers a listener with `ConnectionManager`.
+   - `ConnectionManager.updateUserDevices` derives a set of currently accessible device IDs using the Traccar permission query, then maintains reverse device-to-user subscriptions.
+   - Device/group permission invalidation updates subscriptions; reconnect removes old subscriptions and resolves a fresh set.
+   - Position/device/event delivery is restricted to users in the current local device subscription set. Event delivery also checks the event's target user.
+   - The TRAKL operator guard refreshes connected-user operator status during keepalive, refreshes device subscriptions, and fails closed by removing device subscriptions if refresh fails. Reconnect also rechecks operator status.
+   - This preserves the targeted operator isolation work. However, the subscription query is still based on Traccar `Condition.Permission` plus the operator-specific override, not the complete TRAKL customer-role authorization model.
+   - TRAKL membership/entitlement changes do not necessarily produce a Traccar permission invalidation event. Revocation freshness for an already-open socket must therefore be explicitly tied to a reliable TRAKL invalidation/revalidation mechanism; periodic operator refresh alone is not a universal membership revocation mechanism.
+
+3. **MCP is an additional API transport, not a separate authorization system.**
+   - MCP is enabled only when `web.mcp.enable` is true; `WebServer` mounts `/api/mcp` and applies `McpAuthFilter`.
+   - The filter requires a Bearer token and validates it through `LoginService`.
+   - `McpApiInvoker` creates an internal Jersey request through the same `ApiResourceConfig`, forwarding the original Authorization header. This means the standard API request filters and resource methods execute again; MCP authentication does not bypass the REST resource checks.
+   - `McpToolRegistry` exposes every OpenAPI operation marked `x-mcp: true`. The current manifest marks 22 operations, including read operations for devices, groups, positions, users, notifications, geofences, reports and linked objects, plus saved-command listing/type listing and command dispatch.
+   - MCP therefore inherits the same standard API authorization gaps and must be included in endpoint acceptance tests. It must not be treated as safe merely because the MCP transport requires a Bearer token.
+   - The generic command-send tool remains blocked by the current TRAKL fail-closed command dispatch policy; do not activate it through MCP.
+
+4. **Transport-specific test obligations**
+   - REST and MCP must produce equivalent authorization outcomes for the same actor, route, resource and current membership state.
+   - WebSocket tests must cover initial snapshot, every device/position/event update, group/device permission mutation, membership revocation, entitlement expiry, device transfer, token revocation, reconnect, keepalive, Redis/node broadcast recovery and failed authorization refresh.
+   - Test that stale WebSocket subscriptions are removed promptly on TRAKL membership revocation, not only after unrelated Traccar permission changes.
+   - Test that all roles, including underlying Traccar administrator-flagged customer identities, remain within their TRAKL customer boundary.
+
+**Status:** WebSocket/MCP transport and enforcement flow traced at code level. Full multi-node authenticated acceptance, immediate membership revocation behavior, and equivalent REST/MCP role tests remain unverified. No source or schema changes.
+
