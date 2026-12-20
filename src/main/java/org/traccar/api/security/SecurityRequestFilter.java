@@ -88,7 +88,7 @@ public class SecurityRequestFilter implements ContainerRequestFilter {
                     User user = loginResult.getUser();
                     statisticsManager.registerRequest(user.getId());
                     securityContext = new UserSecurityContext(
-                            new UserPrincipal(user.getId(), loginResult.getExpiration(), loginResult.getTokenId()));
+                            new UserPrincipal(user.getId(), loginResult.getExpiration(), loginResult.getTokenId(), user.getAdministrator()));
                 }
 
             }
