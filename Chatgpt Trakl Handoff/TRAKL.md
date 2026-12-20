@@ -11,7 +11,7 @@
 - **Backend active development branch:** `trakl-phase1-domain-foundation` (current engineering work; do not switch to production without explicit release authorization)
 - **Frontend repository:** `nicheTV/TRAKL-web` (referenced by the backend Dockerfile)
 - **Frontend branch:** `trakl-production` (confirmed as the frontend repository default branch on 2026-12-15).
-- **Last synchronized:** 2026-12-19 (WebSocket event-delivery authorization hardening and CI verification)
+- **Last synchronized:** 2026-12-20 (fleet-operator indirect resource access and administrator-flag restriction audit)
 
 ---
 
@@ -2993,4 +2993,26 @@ All work in this section remains on the development branch. No production merge,
 - Efficiency: no new table, index, persisted state, scheduled job or per-recipient query was introduced. The notification check is one bounded batch membership query per event that has candidate notification recipients; the existing guard deduplicates IDs and chunks large input sets. This is not a per-GPS-packet audit/write path.
 - Product limitation: fleet operators currently receive no external event notifications, including for devices they are authorized to track. Supporting operator notifications is a separate product-policy and authorization design decision; do not restore legacy notification permissions or add per-event authorization queries without that decision.
 - This CI result verifies compilation, configured tests and Checkstyle for this development commit. It is not a full authenticated REST/WebSocket end-to-end acceptance test, a production-scale query benchmark, or proof of every third-party notification integration.
+- No production merge, migration, deployment, customer permission change, operator-service activation, retention change or vehicle command was performed.
+
+
+### Indirect device-associated resource access restriction — CI verified (2026-12-20)
+
+- Backend development commit: `34750f6aa7c958691de9f4e869c4847cfad1c076`.
+- GitHub Actions run [50576348507](https://github.com/nicheTV/TRAKL/actions/runs/50576348507) completed successfully; the full `./gradlew build --no-daemon --stacktrace` step passed.
+- Audit identified that `ExtendedObjectResource` accepts a `deviceId` filter and then queries legacy device-to-resource permission links. A fleet operator with permission to track a TRAKL fleet device could therefore use that device as a lookup key for associated legacy resource records, even though TRAKL's operator visibility policy only grants tracking access to covered fleet vehicles.
+- Added `PermissionsService.checkDeviceAssociationAccess` before the generic device-associated lookup. Any account with a historical `FLEET_OPERATOR` membership is denied this indirect lookup, including revoked operators, so stale legacy links cannot restore access.
+- The guard applies to the shared extended-resource API path used by geofences, drivers, maintenance records, computed attributes, notifications and related resources. Ordinary non-operator behavior is unchanged. The dedicated command-resource GET path was separately reviewed: its query also requires the operator-suppressed user-to-command permission, so the device association alone does not return legacy commands.
+- Regression tests cover the central guard for operators and non-operators. The full Gradle build, PostgreSQL-backed configured tests and Checkstyle passed.
+- Efficiency: the guard adds one indexed membership existence lookup only to REST requests that explicitly use the generic `deviceId` association filter. It adds no tables, indexes, writes, scheduled jobs or per-position checks.
+- No production merge, migration, deployment or customer permission change was performed.
+
+### Operator restriction handling for Traccar-administrator-flag accounts — CI pending (2026-12-20)
+
+- Implementation commit: `64378fb21ab2ccdeac4719c6ef3d1155a28629d5`; Checkstyle correction: `8255da74f8270a930cfa64d0386ccb476cafd3a4`.
+- The audit found that `PermissionsService.checkRestriction` treated every Traccar administrator as unrestricted, even when that account also had a TRAKL `FLEET_OPERATOR` membership. This was inconsistent with the operator-aware `notAdmin`, `checkPermission`, `checkAdmin` and `checkManager` behavior.
+- Updated `checkRestriction` so a fleet operator with an underlying Traccar administrator flag is treated as a restricted operator, while ordinary Traccar administrators retain the existing bypass.
+- Added regression coverage for administrator-flag operator restrictions, ordinary administrator behavior, and the generic extended-resource device-ID lookup path.
+- The first CI attempt, run [50576511311](https://github.com/nicheTV/TRAKL/actions/runs/50576511311), failed only because Checkstyle required the nested test helper class to be declared `final`. That was corrected in `8255da74...`.
+- The corrective full build is running as GitHub Actions run [50576686232](https://github.com/nicheTV/TRAKL/actions/runs/50576686232). Do not mark this checkpoint CI-verified until that run completes successfully.
 - No production merge, migration, deployment, customer permission change, operator-service activation, retention change or vehicle command was performed.
