@@ -404,10 +404,12 @@ public class ConnectionManager implements BroadcastInterface {
         if (local) {
             broadcastService.updateEvent(true, userId, event);
         }
-        Set<UpdateListener> userListeners = listeners.get(userId);
-        if (userListeners != null) {
-            for (UpdateListener listener : userListeners) {
-                listener.onUpdateEvent(event);
+        if (deviceUsers.getOrDefault(event.getDeviceId(), Collections.emptySet()).contains(userId)) {
+            Set<UpdateListener> userListeners = listeners.get(userId);
+            if (userListeners != null) {
+                for (UpdateListener listener : userListeners) {
+                    listener.onUpdateEvent(event);
+                }
             }
         }
     }
