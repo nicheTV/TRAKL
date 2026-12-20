@@ -68,7 +68,6 @@ public class TraklOperatorAccessGuardTest {
         }
     }
 
-
     @Test
     public void batchLookupIncludesHistoricalOperatorsOnly() {
         assertEquals(Set.of(7L, 8L), guard.getFleetOperatorUserIds(List.of(7L, 8L, 9L, 0L)));
