@@ -187,9 +187,12 @@ public class PermissionsService {
     }
 
     public void checkUser(long userId, long managedUserId) throws StorageException, SecurityException {
+        if (userId == managedUserId) {
+            return;
+        }
         boolean fleetOperator = traklOperatorAccessGuard.isFleetOperator(userId);
         User actor = getUser(userId);
-        if (userId != managedUserId && (fleetOperator || !actor.getAdministrator())) {
+        if (fleetOperator || !actor.getAdministrator()) {
             if (fleetOperator || !actor.getManager()
                     || storage.getPermissions(List.of(new Permission(
                             User.class, userId, ManagedUser.class, managedUserId))).isEmpty()) {
