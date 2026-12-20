@@ -356,12 +356,8 @@ public class ConnectionManager implements BroadcastInterface {
                 }
             }
         } catch (Exception error) {
-            operatorAccessRefreshFailed = true;
+            failClosedForConnectedUsers();
             LOGGER.warn("Failed to refresh TRAKL operator device access", error);
-            for (long userId : activeUserIds) {
-                fleetOperatorUsers.add(userId);
-                removeUserDevices(userId);
-            }
         }
 
         for (long userId : activeUserIds) {
@@ -454,6 +450,14 @@ public class ConnectionManager implements BroadcastInterface {
         }
     }
 
+    private void failClosedForConnectedUsers() {
+        operatorAccessRefreshFailed = true;
+        for (long userId : listeners.keySet()) {
+            fleetOperatorUsers.add(userId);
+            removeUserDevices(userId);
+        }
+    }
+
     private void updateUserDevices(long userId) throws StorageException {
         if (operatorAccessRefreshFailed) {
             return;
@@ -528,23 +532,19 @@ public class ConnectionManager implements BroadcastInterface {
             set = new CopyOnWriteArraySet<>();
             listeners.put(userId, set);
 
-            boolean operatorStatusResolved = true;
             try {
                 if (traklOperatorAccessGuard.isFleetOperator(userId)) {
                     fleetOperatorUsers.add(userId);
                 } else {
                     fleetOperatorUsers.remove(userId);
                 }
-            } catch (Exception error) {
-                operatorStatusResolved = false;
-                operatorAccessRefreshFailed = true;
-                fleetOperatorUsers.add(userId);
-                LOGGER.warn("Failed to resolve TRAKL operator status for user {}", userId, error);
-            }
-            if (operatorStatusResolved) {
                 updateUserDevices(userId);
-            } else {
-                removeUserDevices(userId);
+            } catch (Exception error) {
+                failClosedForConnectedUsers();
+                LOGGER.warn("Failed to resolve TRAKL operator access for user {}", userId, error);
+                if (error instanceof StorageException storageError) {
+                    throw storageError;
+                }
             }
         }
         set.add(listener);
