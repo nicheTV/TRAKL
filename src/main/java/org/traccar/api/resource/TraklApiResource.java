@@ -1,7 +1,6 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.BaseResource;
-import org.traccar.trakl.domain.CustomerContextRepository;
 import org.traccar.trakl.domain.CustomerInvitationService;
 import org.traccar.trakl.domain.FleetManagerDelegationRepository;
 import org.traccar.trakl.domain.FleetManagerDelegationService;
