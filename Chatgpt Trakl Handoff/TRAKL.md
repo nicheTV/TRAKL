@@ -3333,3 +3333,43 @@ The first source-tree inventory on `trakl-phase1-domain-foundation` identified *
 
 **Test obligations:** direct and inherited single-object reads; list queries with user/group/device filters; create/update/delete; linked-device traversal; group hierarchy and nested group cases; retail one-device invariant; fleet ownership and vehicle limits; family visibility; operator-service coverage; manager capabilities; membership revocation/expiry; and Traccar administrator-flag non-bypass. No source or schema changes.
 
+### J. Tracking history, reports, exports and live-stream authorization checkpoint (2026-12-20)
+
+**Source files inspected:** `PositionResource`, `EventResource`, `ReportResource`, `VideoStreamResource`, `PointResource`, `DeviceUtil`, `ReportUtils`, `CombinedReportProvider`, `RouteReportProvider`, and `EventsReportProvider`.
+
+1. **Position history uses device-level permission checks.**
+   - Device-based history checks access to the requested device before calling `PositionUtil`.
+   - Individual position-ID lookup loads the position, then checks permission to its associated device before returning it.
+   - Position update/delete and CSV/KML/KMZ/GPX export paths also perform device permission checks.
+   - The query pattern avoids per-position authorization queries, but the permission decision currently depends on Traccar permissions rather than general TRAKL customer context.
+
+2. **Event lookup is similarly device-scoped.**
+   - Individual event lookup resolves the event and checks permission for its associated device before returning it.
+   - Confirm cross-customer IDs, missing IDs and indirect association cases in tests.
+
+3. **Report providers share a useful set-based device-resolution path.**
+   - `DeviceUtil.getAccessibleDevices` first retrieves devices using `Condition.Permission(User, userId, Device)`.
+   - It separately retrieves permitted groups and traverses group descendants to derive devices.
+   - Report providers then run bulk position/event queries for the resolved device set.
+   - This avoids per-position/per-event authorization queries and should be preserved. The central TRAKL SQL permission filter must make the initial device and group resolution tenant-safe.
+   - Requested device/group IDs are intersected with the accessible device/group-derived result rather than being treated as authorization proof.
+
+4. **Report output includes multiple data paths requiring shared enforcement.**
+   - Route, event, combined, geofence, summary, trip, stop and device report endpoints use provider methods and Excel/mail export variants.
+   - Event reports additionally resolve linked geofence/maintenance objects through `ReportUtils.getObject`.
+   - Each provider and export path must use the same authorized device set, including asynchronous email delivery; no export path may accept raw client IDs as proof of access.
+   - Some provider paths were inspected for pattern confirmation; complete provider-by-provider tracing remains open.
+
+5. **Live video stream checks device access on each request.**
+   - Playlist and segment endpoints call `PermissionsService.checkPermission(Device, userId, deviceId)`.
+   - This is a useful per-request gate, but still depends on the legacy permission service and must be replaced/extended with TRAKL customer resource authorization.
+   - Validate that segment URLs cannot be fetched after membership revocation or device reassignment, and that no token/cache path bypasses the check.
+
+6. **Point/KML and specialized export routes remain open.**
+   - `PointResource` exposes point CRUD and KML output; its complete method-level authorization path remains to be traced.
+   - Review all export providers, file/stream caching and mail delivery for actor/customer revalidation.
+
+**Performance rule:** retain one bounded authorized device resolution per report request and set-based history queries. Do not introduce per-position/event TRAKL membership queries or duplicate tracking data. Any request-context cache must not outlive the request; cross-request permission caches require explicit invalidation/revocation guarantees.
+
+**Status:** history/report/live-stream access patterns partially mapped; complete provider/export and cache/token tests remain outstanding. No source or schema changes.
+
