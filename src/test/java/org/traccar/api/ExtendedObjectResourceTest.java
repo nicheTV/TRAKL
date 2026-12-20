@@ -27,7 +27,7 @@ public class ExtendedObjectResourceTest {
                 () -> resource.get(false, 0, 0, 101, false, 0, 0, null));
     }
 
-    private static class TestGeofenceResource extends ExtendedObjectResource<Geofence> {
+    private static final class TestGeofenceResource extends ExtendedObjectResource<Geofence> {
 
         private TestGeofenceResource(PermissionsService permissionsService) {
             super(Geofence.class, "name", List.of("name"));
