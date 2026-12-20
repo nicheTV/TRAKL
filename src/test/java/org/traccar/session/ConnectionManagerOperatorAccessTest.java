@@ -49,6 +49,45 @@ import static org.mockito.Mockito.when;
 
 public class ConnectionManagerOperatorAccessTest {
 
+
+    @Test
+    public void initialOperatorStatusLookupFailureDoesNotGrantLiveUpdates() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class))).thenReturn(List.of(device));
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenThrow(new IllegalStateException("membership lookup failed"));
+        when(accessGuard.getFleetOperatorUserIds(anyCollection())).thenReturn(Set.of(7L));
+
+        ConnectionManager connectionManager = new ConnectionManager(
+                config,
+                mock(CacheManager.class),
+                storage,
+                mock(NotificationManager.class),
+                mock(BroadcastService.class),
+                mock(DeviceLookupService.class),
+                mock(DeviceUpdateManager.class),
+                accessGuard);
+
+        ConnectionManager.UpdateListener listener = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, listener);
+
+        Position position = new Position();
+        position.setDeviceId(101);
+        connectionManager.updatePosition(true, position);
+        verify(listener, never()).onUpdatePosition(position);
+
+        connectionManager.sendKeepalive();
+        connectionManager.updatePosition(true, position);
+        verify(listener).onUpdatePosition(position);
+    }
+
     @Test
     public void unknownDeviceLogsAreNotBroadcastToFleetOperators() throws Exception {
         Config config = mock(Config.class);
