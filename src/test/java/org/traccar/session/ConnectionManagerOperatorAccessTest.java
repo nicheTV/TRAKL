@@ -28,6 +28,7 @@ import org.traccar.model.Device;
 import org.traccar.model.Event;
 import org.traccar.model.LogRecord;
 import org.traccar.model.Position;
+import org.traccar.model.User;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
@@ -256,7 +257,7 @@ public class ConnectionManagerOperatorAccessTest {
         verify(listener).onUpdatePosition(position);
 
         assertThrows(StorageException.class, () -> connectionManager.invalidatePermission(
-                false, org.traccar.model.User.class, 7, Device.class, 101, false));
+                false, User.class, 7, Device.class, 101, false));
         connectionManager.updatePosition(true, position);
 
         verify(listener, times(1)).onUpdatePosition(position);
