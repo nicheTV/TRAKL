@@ -3373,3 +3373,39 @@ The first source-tree inventory on `trakl-phase1-domain-foundation` identified *
 
 **Status:** history/report/live-stream access patterns partially mapped; complete provider/export and cache/token tests remain outstanding. No source or schema changes.
 
+### K. Linked-resource, notification and platform-control route checkpoint (2026-12-20)
+
+**Source files inspected:** `NotificationResource`, `AttributeResource`, `UnsubscribeResource`, `PasswordResource`, `ShareResource`, `ProtocolResource`, and `ServerResource`.
+
+1. **Notification test/send routes use Traccar write and manager rules.**
+   - Test-notification methods call `checkWrite`.
+   - Send-to-user calls `checkWrite` and `checkManager`; recipient lists are derived from managed-user permission links for non-admin managers, while administrators can address all users.
+   - Fleet-operator write blocking is an existing protection.
+   - TRAKL needs an explicit decision for which customer roles can test notifications, manage notification configuration, or send messages; customer recipient scope must be derived from active TRAKL customer membership, not only Traccar managed-user links.
+   - Preserve the existing event-notification recipient suppression protections for operators.
+
+2. **Computed attributes are Traccar-admin-only in the inspected resource.**
+   - Test/add/update/delete require `checkAdmin`; test also checks device permission.
+   - This is a platform administration feature unless TRAKL explicitly designs a customer-facing capability. Underlying Traccar administrator status must not silently elevate an ordinary TRAKL customer.
+
+3. **Unsubscribe is token-scoped and intentionally public.**
+   - GET/DELETE use a notification-purpose token to resolve the user and filter notification records by that user's Traccar permission.
+   - Preserve this narrow public unsubscribe capability; verify token purpose, revocation, expiration and whether TRAKL membership revocation should invalidate notification tokens.
+
+4. **Password reset is intentionally public and account-scoped.**
+   - Reset looks up account email and sends a password-reset token; update verifies password token and updates the Traccar account password.
+   - Preserve recovery behavior while ensuring password recovery does not itself restore expired/revoked TRAKL tracking access. Authentication can succeed while customer tracking authorization remains denied.
+
+5. **Share links directly create temporary Traccar identities and permission links.**
+   - Device/group sharing creates temporary read-only users and attaches Traccar permissions; removal deletes the temporary share user.
+   - This is a confirmed conflict with the launch decision disabling customer share links. Ordinary TRAKL customer routes must deny this feature; no replacement share mechanism is authorized.
+
+6. **Platform control endpoints need explicit classification.**
+   - `ProtocolResource.update` requires Traccar admin; protocol settings read is available to authenticated callers in the inspected method.
+   - `ServerResource.update`, file listing/upload/delete, garbage collection, cache inspection and reboot require Traccar admin.
+   - `ServerResource.get` is `@PermitAll` and returns server configuration/status fields; verify its disclosure contract and ensure no sensitive operational values are exposed.
+   - Geocoding and timezone routes are utility endpoints; classify whether they are public or authenticated by policy.
+   - These routes must use a distinct platform-admin policy rather than customer role elevation through the Traccar administrator flag.
+
+**Open follow-up:** finish method-level review for OIDC, health, statistics, audit, point/KML, event details, driver/geofence/maintenance/calendar/order CRUD specializations, notification CRUD, invitation APIs, and WebSocket/MCP. Verify each endpoint's actual Jersey route, filters, token semantics and authorization order. No source or schema changes.
+
