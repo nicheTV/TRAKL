@@ -2952,3 +2952,14 @@ All work in this section remains on the development branch. No production merge,
 - Password reset/update and TOTP self-service paths are account-security flows; they do not grant fleet/device visibility. Session creation/login remains a public authentication workflow.
 - TRAKL fleet manager/operator endpoints derive customer context from the authenticated principal and use role-specific service methods; no new client-supplied customer-scope bypass was identified in this pass.
 - This was a targeted custom-resource review, not a proof of exhaustive authorization coverage across every Traccar extension, plugin, websocket message, or deployment integration. Keep the remaining acceptance checklist active.
+
+
+### MCP API surface review — 2026-12-20
+
+- Reviewed `McpAuthFilter`, `McpServerHolder`, `McpApiInvoker`, `McpToolRegistry`, `LoginService`, `WebServer` and the root `openapi.yaml` tool declarations.
+- MCP requests require a Bearer token. `McpAuthFilter` validates it through `LoginService.login(token)`; `LoginService` verifies the ACCESS token, checks revocation/expiry through `TokenManager`, resolves the user and rejects disabled accounts.
+- `McpApiInvoker` forwards the same Authorization header into a separately constructed Jersey API application. Therefore MCP tools pass through the normal API resource methods and central TRAKL/Traccar authorization checks; the MCP transport's user-ID attribute is not treated as an authorization source.
+- The currently MCP-exposed API operations in `openapi.yaml` are primarily reads (devices, groups, positions, reports, users, notifications and related resources). The exposed write operation is command submission at `POST /commands/send`; it routes to the same `CommandResource` path protected by the TRAKL operator write guard and the central command-dispatch safety barrier.
+- No separate MCP command execution implementation or MCP-specific resource permission store was found in the inspected code. This review does not replace an authenticated MCP protocol integration test for an operator account.
+- MCP is conditional on `WEB_MCP_ENABLE`; its servlet/filter is registered only when enabled. No configuration change was made.
+- Potential efficiency note: the MCP filter authenticates once and the internal API invocation authenticates the forwarded Bearer token again. This is bounded per MCP tool call, not per GPS packet. Do not optimize or cache authorization without measurement and a clear revocation/expiry design.
