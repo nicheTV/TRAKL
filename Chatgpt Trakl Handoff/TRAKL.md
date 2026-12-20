@@ -11,7 +11,7 @@
 - **Backend active development branch:** `trakl-phase1-domain-foundation` (current engineering work; do not switch to production without explicit release authorization)
 - **Frontend repository:** `nicheTV/TRAKL-web` (referenced by the backend Dockerfile)
 - **Frontend branch:** `trakl-production` (confirmed as the frontend repository default branch on 2026-12-15).
-- **Last synchronized:** 2026-12-19 (operator authorization work and commercial/database-efficiency engineering standard)
+- **Last synchronized:** 2026-12-19 (operator authorization, batched live-session refresh/recovery and CI verification)
 
 ---
 
@@ -2907,3 +2907,20 @@ All work in this section remains on the development branch. No production merge,
 - Migration `schema/changelog-trakl-1.2.xml` creates `trakl_operator_tracking_grants` and its index. The current fleet-wide operator permission query derives visibility from active membership, fleet resources and the service entitlement; the old exact-resource grant model is not used by that query. Do not drop the table yet: finish a branch-wide source/test reference scan and confirm no deployed schema or compatibility dependency before designing a forward-only retirement migration.
 - Synthetic PostgreSQL query-plan test `TraklOperatorPermissionQueryPlanTest` is part of the full Gradle test task and asserts that PostgreSQL returns an EXPLAIN plan containing execution-time output while using a synthetic dataset (10,001 customers, 10,001 memberships, 50,002 active device resources and 10,001 entitlements). GitHub Actions captures test stdout only on failure, so this run verifies the test passed but does not expose the actual plan text for review. This is a synthetic diagnostic, not a production benchmark. No index change is justified from it alone.
 - No production merge, migration, deployment, customer permission change, retention change, operator-service activation or vehicle command was performed.
+
+
+### Batched operator refresh and recovery hardening — CI verified (2026-12-19)
+
+- Latest backend development commit: `35792b6d88b08a6df110e31ac045d393242f1c43` — `Keep device subscriptions closed until operator refresh recovers`.
+- GitHub Actions run [50557709243](https://github.com/nicheTV/TRAKL/actions/runs/50557709243) completed successfully. The PostgreSQL 16 test container initialized successfully and the full `./gradlew build --no-daemon --stacktrace` step passed.
+- `TraklOperatorAccessGuard.getFleetOperatorUserIds(Collection<Long>)` performs a deduplicated, bounded batch lookup (maximum 500 IDs per SQL batch) for users with any historical `FLEET_OPERATOR` membership. Historical membership remains relevant to suppressing legacy Traccar permissions and enforcing read-only restrictions after revocation.
+- `ConnectionManager.sendKeepalive()` now batches operator-status lookup for connected listeners instead of issuing a separate membership lookup for each connected user. It refreshes operator device subscriptions through the central TRAKL permission query.
+- Initial operator-status lookup failure does not grant live device subscriptions. A refresh failure closes device subscriptions and restricts unknown-device log delivery. While refresh remains failed, permission-change events cannot re-add subscriptions from potentially stale state.
+- After a successful refresh, subscriptions are rebuilt for all connected users, including ordinary Traccar users, so a temporary database failure does not permanently leave ordinary users without live updates.
+- Unknown-device logs are not broadcast to fleet operators. Ordinary Traccar users retain the configured unknown-device log behavior.
+- Regression tests cover operator revocation, refresh failure, ordinary-user subscription recovery, initial lookup failure, unknown-device log isolation, and batch lookup including historical operator memberships.
+- The implementation adds no database tables, indexes, persisted state, scheduled jobs or writes. It reuses the existing 55-second WebSocket keepalive and uses bounded membership reads.
+- Expected revocation refresh latency remains nominally about 55 seconds after a membership or entitlement change, plus scheduler, database and delivery delays; revocation is not instantaneous. During a database/permission-refresh failure, live device subscriptions for connected users may be temporarily suspended until a successful refresh rebuilds them.
+- These tests exercise connection-manager listener routing with mocked storage and PostgreSQL-backed guard/query tests. They are not a full network-level WebSocket handshake or authenticated end-to-end REST acceptance test.
+- The successful build verifies the latest code and configured test suite. It does not expose a production-scale query benchmark or the actual synthetic EXPLAIN plan text. No index change is justified without reviewing representative PostgreSQL plans and realistic workload measurements.
+- No production merge, Neon migration, deployment, customer permission change, operator-service activation, retention change or vehicle command was performed.
