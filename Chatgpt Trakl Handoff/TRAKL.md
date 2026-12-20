@@ -3823,3 +3823,13 @@ The resolver is deliberately not yet registered as a global Jersey request filte
 The new unit tests cover ordinary customer classification, administrator-flagged customer classification, unassigned administrator, unassigned ordinary user, missing Traccar user record and anonymous/non-positive user ID. They use an isolated H2 context schema and a mocked Traccar `Storage`; they do not access production data.
 
 **Status:** source changes committed; CI/build result not yet verified. Do not treat this slice as route enforcement or production-ready authorization. Next: verify the branch build, fix any compile/test failures, then design the route-policy integration and bootstrap exceptions before enabling enforcement.
+
+
+### Verification update — identity resolver CI passed
+
+The implementation and test commit `d2aba55836d234a5c5897b36fc889179d319e366` completed GitHub Actions **Build Project run #329** successfully:
+- Run: https://github.com/nicheTV/TRAKL/actions/runs/50586925864
+- Full `./gradlew build --no-daemon --stacktrace`: success.
+- Redis lifecycle CI setup and all build/test steps: success.
+
+This verifies compilation and the repository test suite for the resolver slice. It does not prove request-level enforcement because the resolver is not yet registered in a route filter or called by standard Traccar resource routes. The resolver remains groundwork only.
