@@ -11,7 +11,7 @@
 - **Backend active development branch:** `trakl-phase1-domain-foundation` (current engineering work; do not switch to production without explicit release authorization)
 - **Frontend repository:** `nicheTV/TRAKL-web` (referenced by the backend Dockerfile)
 - **Frontend branch:** `trakl-production` (confirmed as the frontend repository default branch on 2026-12-15).
-- **Last synchronized:** 2026-12-19 (operator authorization, batched live-session refresh/recovery and CI verification)
+- **Last synchronized:** 2026-12-19 (WebSocket event-delivery authorization hardening and CI verification)
 
 ---
 
@@ -2963,3 +2963,18 @@ All work in this section remains on the development branch. No production merge,
 - No separate MCP command execution implementation or MCP-specific resource permission store was found in the inspected code. This review does not replace an authenticated MCP protocol integration test for an operator account.
 - MCP is conditional on `WEB_MCP_ENABLE`; its servlet/filter is registered only when enabled. No configuration change was made.
 - Potential efficiency note: the MCP filter authenticates once and the internal API invocation authenticates the forwarded Bearer token again. This is bounded per MCP tool call, not per GPS packet. Do not optimize or cache authorization without measurement and a clear revocation/expiry design.
+
+
+### WebSocket event delivery authorization — CI verified (2026-12-19)
+
+- Backend development commit: `4383667ff9981a89e4a1a1f0ab14da0cfc6c7aca`.
+- GitHub Actions run [50571808757](https://github.com/nicheTV/TRAKL/actions/runs/50571808757) completed successfully. The PostgreSQL test service initialized and the full `./gradlew build --no-daemon --stacktrace` step passed.
+- Review identified that web notification events can be routed through Traccar's notification/cache permission graph, while the final `ConnectionManager.updateEvent` listener delivery previously did not independently verify the recipient's current device subscription.
+- `ConnectionManager.updateEvent` now broadcasts a local event to other server instances first, preserving cluster propagation, then delivers it to a local listener only when that user is present in the in-memory `deviceUsers` subscription set for the event's device. Each receiving node applies its own local subscription check.
+- Regression test `webNotificationEventsRequireCurrentDeviceSubscription` verifies delivery for a subscribed device, denial for an unsubscribed device, and preservation of cluster broadcast for an event denied to the local listener.
+- This is a final-delivery defense-in-depth check. It adds no database reads, writes, tables, indexes, jobs or persisted state; it reuses the existing device-subscription map.
+- Operator event-notification capability remains unresolved. The change prevents unauthorized event delivery but does not create notification recipients for operators based solely on TRAKL fleet visibility. Do not add legacy notification grants or per-event database authorization checks without an explicit product decision and design.
+- Additional `ConnectionManager` / `AsyncSocket` callback review: device, position, event and device-log payloads are routed through the device subscription map; unknown-device logs are excluded for fleet operators. User updates and token-revocation notifications are account/session lifecycle signals, not device tracking payloads. Initial latest-position payload is obtained through the standard permission-filtered latest-position query before listener registration.
+- This remains a code-level review plus mocked listener-routing regression coverage, not a full authenticated network WebSocket handshake/integration acceptance test. The notification cache graph and every optional extension/integration have not been exhaustively proven.
+- The nominal live permission refresh interval remains approximately 55 seconds through the existing keepalive cycle, subject to scheduler, database and delivery delays. Event delivery uses the currently established subscription set; it does not introduce a separate event-specific refresh.
+- No production merge, migration, deployment, customer permission change, operator-service activation, retention change or vehicle command was performed.
