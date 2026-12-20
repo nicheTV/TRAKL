@@ -536,7 +536,11 @@ public class ConnectionManager implements BroadcastInterface {
 
     public synchronized void addListener(long userId, UpdateListener listener) throws StorageException {
         var set = listeners.get(userId);
-        if (set == null) {
+        if (set == null || set.isEmpty()) {
+            if (set != null) {
+                // A reconnect must not inherit subscriptions from the previous session.
+                removeUserDevices(userId);
+            }
             set = new CopyOnWriteArraySet<>();
             listeners.put(userId, set);
 
