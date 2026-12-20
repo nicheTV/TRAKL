@@ -168,7 +168,7 @@ class RedisBroadcastServiceTest {
 
     private static int countPubSubClients(String clientList) {
         int count = 0;
-        for (String client : clientList.split("\\n")) {
+        for (String client : clientList.split("\n")) {
             if (client.contains("flags=P")) {
                 count++;
             }
@@ -190,12 +190,12 @@ class RedisBroadcastServiceTest {
         try (Socket socket = new Socket(uri.getHost(), uri.getPort());
                 BufferedOutputStream output = new BufferedOutputStream(socket.getOutputStream());
                 BufferedInputStream input = new BufferedInputStream(socket.getInputStream())) {
-            output.write(("*" + arguments.length + "\\r\\n").getBytes(StandardCharsets.UTF_8));
+            output.write(("*" + arguments.length + "\r\n").getBytes(StandardCharsets.UTF_8));
             for (String argument : arguments) {
                 byte[] bytes = argument.getBytes(StandardCharsets.UTF_8);
-                output.write(("$" + bytes.length + "\\r\\n").getBytes(StandardCharsets.UTF_8));
+                output.write(("$" + bytes.length + "\r\n").getBytes(StandardCharsets.UTF_8));
                 output.write(bytes);
-                output.write("\\r\\n".getBytes(StandardCharsets.UTF_8));
+                output.write("\r\n".getBytes(StandardCharsets.UTF_8));
             }
             output.flush();
 
@@ -219,7 +219,7 @@ class RedisBroadcastServiceTest {
         int previous = -1;
         int current;
         while ((current = input.read()) != -1) {
-            if (previous == '\\r' && current == '\\n') {
+            if (previous == '\r' && current == '\n') {
                 result.setLength(result.length() - 1);
                 return result.toString();
             }
