@@ -66,6 +66,12 @@ public class PermissionsService {
         }
     }
 
+    public void checkDeviceAssociationAccess(long userId) {
+        if (traklOperatorAccessGuard.isFleetOperator(userId)) {
+            throw new SecurityException("Fleet operators cannot access device-associated resources");
+        }
+    }
+
     public Server getServer() throws StorageException {
         if (server == null) {
             server = storage.getObject(

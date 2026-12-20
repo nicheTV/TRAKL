@@ -47,6 +47,28 @@ public class PermissionsServiceTest {
     }
 
     @Test
+    public void fleetOperatorCannotQueryDeviceAssociatedResourcesEvenWithAdministratorFlag() {
+        Storage storage = mock(Storage.class);
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(true);
+
+        PermissionsService permissionsService = new PermissionsService(storage, accessGuard);
+
+        assertThrows(SecurityException.class, () -> permissionsService.checkDeviceAssociationAccess(7));
+    }
+
+    @Test
+    public void nonOperatorCanQueryDeviceAssociatedResources() {
+        Storage storage = mock(Storage.class);
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(false);
+
+        PermissionsService permissionsService = new PermissionsService(storage, accessGuard);
+
+        assertDoesNotThrow(() -> permissionsService.checkDeviceAssociationAccess(7));
+    }
+
+    @Test
     public void nonOperatorAdministratorRetainsCrossUserAccess() throws Exception {
         Storage storage = mock(Storage.class);
         TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);

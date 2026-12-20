@@ -71,6 +71,7 @@ public class ExtendedObjectResource<T extends BaseModel> extends BaseObjectResou
             conditions.add(new Condition.Permission(Group.class, groupId, baseClass).excludeGroups());
         }
         if (deviceId > 0) {
+            permissionsService.checkDeviceAssociationAccess(getUserId());
             permissionsService.checkPermission(Device.class, getUserId(), deviceId);
             conditions.add(new Condition.Permission(Device.class, deviceId, baseClass).excludeGroups());
         }
