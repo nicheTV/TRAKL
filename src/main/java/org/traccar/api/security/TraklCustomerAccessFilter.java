@@ -2,10 +2,9 @@ package org.traccar.api.security;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.traccar.storage.StorageException;
 import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.trakl.domain.TraklIdentityResolver.Classification;
-import org.traccar.trakl.domain.TraklCustomerContext;
-import org.traccar.storage.StorageException;
 
 import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
