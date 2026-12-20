@@ -10,9 +10,12 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class TraklOperatorAccessGuardTest {
@@ -63,6 +66,12 @@ public class TraklOperatorAccessGuardTest {
                 statement.execute("DROP SCHEMA " + schema + " CASCADE");
             }
         }
+    }
+
+
+    @Test
+    public void batchLookupIncludesHistoricalOperatorsOnly() {
+        assertEquals(Set.of(7L, 8L), guard.getFleetOperatorUserIds(List.of(7L, 8L, 9L, 0L)));
     }
 
     @Test
