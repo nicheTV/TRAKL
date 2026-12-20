@@ -2886,7 +2886,7 @@ No production branch merge, Neon migration, production deployment, retention cha
 All work in this section remains on the development branch. No production merge, migration, deployment, live membership change, operator-service activation, retention change or vehicle command was performed or authorized. Operator tracking must not be declared launch-ready until the outstanding live-session revocation and end-to-end endpoint acceptance tests pass.
 
 
-### Connected-session regression tests added (pending CI)
+### Connected-session regression tests — CI verified
 
 - Added `src/test/java/org/traccar/session/ConnectionManagerOperatorAccessTest.java`.
 - The first test keeps a listener registered (representing an authenticated connected session), confirms an authorized device update is delivered, changes the authoritative permission-query result to an empty device set, invokes the existing keepalive refresh, and asserts subsequent position updates are no longer delivered.
@@ -2894,4 +2894,16 @@ All work in this section remains on the development branch. No production merge,
 - These tests exercise the `ConnectionManager` listener-routing layer with mocked storage and dependencies. They are not a full network/WebSocket integration test and do not replace authenticated endpoint acceptance testing.
 - Initial test commit: `dfdfaeb574378e2de7719ad930ea1114805fabba`.
 - Assertion correction: `3c6abfbc752536109a680cd00b9ddb98ec07614b`.
-- CI has not yet been confirmed for these test commits. Do not claim these new tests passed until a full build completes successfully.
+- CI verification: GitHub Actions run [50552798316](https://github.com/nicheTV/TRAKL/actions/runs/50552798316) completed successfully on commit `653ab6ee2716d0355ac522e09bf08173521a8915`. The full `./gradlew build --no-daemon --stacktrace` step passed with the disposable PostgreSQL 16 service and all configured test environment variables present. The log confirms `compileJava`, `compileTestJava`, `checkstyleTest`, `checkstyleMain`, `test`, `check` and `build` completed successfully. The two connected-session tests therefore passed as part of the full test task.
+
+
+### Follow-up audit — export, broadcast and legacy grant review (2026-12-19)
+
+- Reviewed `PointResource` and `KmlExportProvider.generatePoints`. The points KML endpoint streams only `Point` records selected through `Condition.Permission(User.class, userId, Point.class)`; it is not an alternate device-position export path. The ordinary `/positions/{kml|kmz}` export checks device permission and the report restriction before invoking the KML provider.
+- The separate KML provider's internal device lookup is not itself permission-filtered, but the inspected public call path is guarded in `PositionResource.getKml`. Do not expose or reuse that provider method through a new route without adding equivalent authorization at the resource boundary.
+- The connected-session test commit is now verified by run `50552798316`; the tests exercise listener routing with mocked storage, not a full HTTP/WebSocket handshake.
+- `TaskWebSocketKeepalive` confirms the refresh scheduler runs every 55 seconds after a 55-second initial delay. The nominal revocation refresh interval remains approximately 55 seconds, subject to scheduler, database and delivery delays.
+- Reviewed Redis and multicast broadcast implementations: they relay broadcast messages between server instances; user/device authorization remains in the receiving `ConnectionManager` listener/device subscription maps. No independent user-facing device subscription store was identified in these implementations.
+- Migration `schema/changelog-trakl-1.2.xml` creates `trakl_operator_tracking_grants` and its index. The current fleet-wide operator permission query derives visibility from active membership, fleet resources and the service entitlement; the old exact-resource grant model is not used by that query. Do not drop the table yet: finish a branch-wide source/test reference scan and confirm no deployed schema or compatibility dependency before designing a forward-only retirement migration.
+- Synthetic PostgreSQL query-plan test `TraklOperatorPermissionQueryPlanTest` is part of the full Gradle test task and asserts that PostgreSQL returns an EXPLAIN plan containing execution-time output while using a synthetic dataset (10,001 customers, 10,001 memberships, 50,002 active device resources and 10,001 entitlements). GitHub Actions captures test stdout only on failure, so this run verifies the test passed but does not expose the actual plan text for review. This is a synthetic diagnostic, not a production benchmark. No index change is justified from it alone.
+- No production merge, migration, deployment, customer permission change, retention change, operator-service activation or vehicle command was performed.
