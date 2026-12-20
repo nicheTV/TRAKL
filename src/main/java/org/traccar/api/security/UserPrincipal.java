@@ -23,11 +23,13 @@ public class UserPrincipal implements Principal {
     private final long userId;
     private final Date expiration;
     private final Long tokenId;
+    private final boolean administrator;
 
-    public UserPrincipal(long userId, Date expiration, Long tokenId) {
+    public UserPrincipal(long userId, Date expiration, Long tokenId, boolean administrator) {
         this.userId = userId;
         this.expiration = expiration;
         this.tokenId = tokenId;
+        this.administrator = administrator;
     }
 
     public Long getUserId() {
@@ -40,6 +42,10 @@ public class UserPrincipal implements Principal {
 
     public Long getTokenId() {
         return tokenId;
+    }
+
+    public boolean isAdministrator() {
+        return administrator;
     }
 
     @Override
