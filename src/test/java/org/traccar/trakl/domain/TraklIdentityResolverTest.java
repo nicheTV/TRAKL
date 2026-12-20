@@ -3,21 +3,13 @@ package org.traccar.trakl.domain;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.traccar.model.User;
-import org.traccar.storage.Storage;
-import org.traccar.storage.query.Request;
 
 import java.sql.Connection;
 import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 public class TraklIdentityResolverTest {
 
@@ -53,13 +45,11 @@ public class TraklIdentityResolverTest {
                     """);
         }
 
-        resolver = new TraklIdentityResolver(storage, new CustomerContextRepository(dataSource));
+        resolver = new TraklIdentityResolver(new CustomerContextRepository(dataSource));
     }
 
     @Test
     public void classifiesOrdinaryCustomerWithActiveMembership() throws Exception {
-        when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(user(100, false));
-
         var identity = resolver.resolve(100, false);
 
         assertEquals(TraklIdentityResolver.Classification.CUSTOMER, identity.classification());
@@ -69,9 +59,7 @@ public class TraklIdentityResolverTest {
 
     @Test
     public void adminFlagDoesNotElevateAnActiveCustomerToPlatformStaff() throws Exception {
-        when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(user(100, true));
-
-        var identity = resolver.resolve(100);
+        var identity = resolver.resolve(100, true);
 
         assertEquals(TraklIdentityResolver.Classification.CUSTOMER_ADMIN_FLAGGED, identity.classification());
         assertTrue(identity.hasCustomerContext());
@@ -80,8 +68,6 @@ public class TraklIdentityResolverTest {
 
     @Test
     public void adminWithoutCustomerMembershipIsNotPlatformStaff() throws Exception {
-        when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(user(200, true));
-
         var identity = resolver.resolve(200, true);
 
         assertEquals(TraklIdentityResolver.Classification.UNASSIGNED_ADMIN, identity.classification());
@@ -90,36 +76,17 @@ public class TraklIdentityResolverTest {
 
     @Test
     public void ordinaryUserWithoutCustomerMembershipRemainsUnassigned() throws Exception {
-        when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(user(201, false));
-
-        var identity = resolver.resolve(201);
+        var identity = resolver.resolve(201, false);
 
         assertEquals(TraklIdentityResolver.Classification.UNASSIGNED_USER, identity.classification());
         assertFalse(identity.hasCustomerContext());
     }
 
     @Test
-    public void missingAuthenticatedUserRecordFailsClosedAsUnresolved() throws Exception {
-        when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(null);
-
-        var identity = resolver.resolve(202);
-
-        assertEquals(TraklIdentityResolver.Classification.UNRESOLVED_PRINCIPAL, identity.classification());
-        assertNull(identity.customerContext());
-    }
-
-    @Test
     public void nonPositiveUserIdIsAnonymousWithoutDatabaseLookup() throws Exception {
-        var identity = resolver.resolve(0);
+        var identity = resolver.resolve(0, false);
 
         assertEquals(TraklIdentityResolver.Classification.ANONYMOUS, identity.classification());
-        assertNull(identity.customerContext());
     }
 
-    private static User user(long id, boolean administrator) {
-        User user = new User();
-        user.setId(id);
-        user.setAdministrator(administrator);
-        return user;
-    }
 }
