@@ -37,7 +37,6 @@ public final class TraklIdentityResolver {
 
     public enum Classification {
         ANONYMOUS,
-        UNRESOLVED_PRINCIPAL,
         CUSTOMER,
         CUSTOMER_ADMIN_FLAGGED,
         UNASSIGNED_USER,
