@@ -27,20 +27,11 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       TRAKL_TEST_POSTGRES_URL: jdbc:postgresql://localhost:5432/trakl_test
       TRAKL_TEST_POSTGRES_USER: trakl_test
       TRAKL_TEST_POSTGRES_PASSWORD: trakl_test_password
-      TRAKL_TEST_REDIS_URL: redis://localhost:6379
+      TRAKL_TEST_REDIS_SERVER: redis-server
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-java@v6
@@ -48,4 +39,9 @@ jobs:
         distribution: temurin
         java-version: 21
         cache: gradle
+    - name: Install Redis server for lifecycle integration tests
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes redis-server
+        redis-server --version
     - run: ./gradlew build --no-daemon --stacktrace
