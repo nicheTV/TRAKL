@@ -3759,3 +3759,18 @@ A dedicated TRAKL staff-capability relation is likely cleaner than overloading `
 
 **Status:** identity boundary inspected; missing implementation recorded. No code, schema, production settings or deployment changed. Platform-staff bootstrap and support-grant storage remain explicit design decisions, not assumed capabilities.
 
+#### Q.5 Initial-user bootstrap finding
+
+Further inspection of `UserResource.add` found a material bootstrap edge case:
+- `POST /users` is annotated `@PermitAll`.
+- The method calls Traccar `checkWrite`, then, when no current user exists and the Traccar user store is empty, it marks the first created user `administrator=true`.
+- When the user store is non-empty and public registration is disabled, anonymous creation is rejected.
+- This is inherited Traccar first-user bootstrap behavior, not a TRAKL staff-provisioning workflow.
+
+Consequences:
+- Do not globally disable or break first-user bootstrap without an explicit replacement/bootstrap plan; that could lock out a fresh installation.
+- Do not treat every account with `administrator=true` as TRAKL platform staff. The bootstrap account must be explicitly enrolled/authorized through the future TRAKL staff authority model.
+- After bootstrap, customer-facing public registration must remain disabled; customer account creation belongs to TRAKL-controlled onboarding.
+- Add tests for empty-store first-user bootstrap, second anonymous registration rejection, ordinary customer attempts to create users, and an administrator-flagged customer attempting platform-only routes.
+- Review whether a configured one-time bootstrap secret or out-of-band enrollment is needed for secure first staff enrollment. Do not invent a permanent public bootstrap route.
+
