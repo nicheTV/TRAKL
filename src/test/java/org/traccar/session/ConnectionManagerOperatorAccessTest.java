@@ -17,11 +17,11 @@ package org.traccar.session;
 
 import io.netty.channel.Channel;
 import org.junit.jupiter.api.Test;
+import org.traccar.Protocol;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 import org.traccar.database.DeviceLookupService;
-import org.traccar.Protocol;
 import org.traccar.database.DeviceUpdateManager;
 import org.traccar.database.NotificationManager;
 import org.traccar.model.Device;
