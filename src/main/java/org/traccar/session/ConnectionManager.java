@@ -525,6 +525,7 @@ public class ConnectionManager implements BroadcastInterface {
             set = new CopyOnWriteArraySet<>();
             listeners.put(userId, set);
 
+            boolean operatorStatusResolved = true;
             try {
                 if (traklOperatorAccessGuard.isFleetOperator(userId)) {
                     fleetOperatorUsers.add(userId);
@@ -532,10 +533,16 @@ public class ConnectionManager implements BroadcastInterface {
                     fleetOperatorUsers.remove(userId);
                 }
             } catch (Exception error) {
+                operatorStatusResolved = false;
+                operatorAccessRefreshFailed = true;
                 fleetOperatorUsers.add(userId);
                 LOGGER.warn("Failed to resolve TRAKL operator status for user {}", userId, error);
             }
-            updateUserDevices(userId);
+            if (operatorStatusResolved) {
+                updateUserDevices(userId);
+            } else {
+                removeUserDevices(userId);
+            }
         }
         set.add(listener);
     }
