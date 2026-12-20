@@ -35,9 +35,11 @@ import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
 import java.net.InetSocketAddress;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -64,6 +66,7 @@ public class ConnectionManagerOperatorAccessTest {
         TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
         when(accessGuard.isFleetOperator(7)).thenReturn(true);
         when(accessGuard.isFleetOperator(8)).thenReturn(false);
+        when(accessGuard.getFleetOperatorUserIds(anyCollection())).thenReturn(Set.of());
 
         ConnectionManager connectionManager = new ConnectionManager(
                 config,
@@ -91,6 +94,51 @@ public class ConnectionManagerOperatorAccessTest {
         verify(customerListener).onUpdateLog(record);
     }
 
+
+    @Test
+    public void ordinaryUserSubscriptionsRecoverAfterOperatorRefreshFailure() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class)))
+                .thenReturn(List.of(device), List.of(device));
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(8)).thenReturn(false);
+        when(accessGuard.getFleetOperatorUserIds(anyCollection()))
+                .thenThrow(new IllegalStateException("temporary permission lookup failure"))
+                .thenReturn(Set.of());
+
+        ConnectionManager connectionManager = new ConnectionManager(
+                config,
+                mock(CacheManager.class),
+                storage,
+                mock(NotificationManager.class),
+                mock(BroadcastService.class),
+                mock(DeviceLookupService.class),
+                mock(DeviceUpdateManager.class),
+                accessGuard);
+
+        ConnectionManager.UpdateListener listener = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(8, listener);
+
+        Position position = new Position();
+        position.setDeviceId(101);
+        connectionManager.updatePosition(true, position);
+        verify(listener).onUpdatePosition(position);
+
+        connectionManager.sendKeepalive();
+        connectionManager.sendKeepalive();
+        connectionManager.updatePosition(true, position);
+
+        verify(listener, times(2)).onUpdatePosition(position);
+        verify(listener, times(2)).onKeepalive();
+    }
+
     @Test
     public void connectedOperatorLosesLiveDeviceUpdatesAfterAccessRevocation() throws Exception {
         Config config = mock(Config.class);
@@ -105,6 +153,7 @@ public class ConnectionManagerOperatorAccessTest {
 
         TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
         when(accessGuard.isFleetOperator(7)).thenReturn(true);
+        when(accessGuard.getFleetOperatorUserIds(anyCollection())).thenReturn(Set.of(7L));
 
         ConnectionManager connectionManager = new ConnectionManager(
                 config,
@@ -147,6 +196,8 @@ public class ConnectionManagerOperatorAccessTest {
 
         TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
         when(accessGuard.isFleetOperator(7)).thenReturn(true);
+        when(accessGuard.getFleetOperatorUserIds(anyCollection()))
+                .thenThrow(new IllegalStateException("permission refresh failed"));
 
         ConnectionManager connectionManager = new ConnectionManager(
                 config,
