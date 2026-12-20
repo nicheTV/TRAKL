@@ -3409,3 +3409,47 @@ The first source-tree inventory on `trakl-phase1-domain-foundation` identified *
 
 **Open follow-up:** finish method-level review for OIDC, health, statistics, audit, point/KML, event details, driver/geofence/maintenance/calendar/order CRUD specializations, notification CRUD, invitation APIs, and WebSocket/MCP. Verify each endpoint's actual Jersey route, filters, token semantics and authorization order. No source or schema changes.
 
+### L. OIDC, health, statistics, audit and TRAKL invitation route checkpoint (2026-12-20)
+
+**Source files inspected:** `OidcResource`, `HealthResource`, `StatisticsResource`, `AuditResource`, `TraklApiResource`, `CustomerContextRepository`, `FleetOperatorManagementService/Repository`, and `FleetManagerDelegationService/Repository`.
+
+1. **OIDC route classification**
+   - `/oidc/authorize` is authenticated; it resolves the Traccar user and validates client configuration and redirect URI before issuing an authorization code.
+   - `/oidc/token` is `@PermitAll` and exchanges a one-time authorization code after client/secret/redirect/PKCE validation; it issues an ordinary Traccar access token.
+   - `/oidc/userinfo` is authenticated and returns user ID, name and email.
+   - `/oidc/jwks` is intentionally public.
+   - OIDC is an authentication surface, not proof of TRAKL customer entitlement. Tokens issued to users whose TRAKL membership later expires/revokes must not retain customer API access. Preserve OIDC compatibility while applying current TRAKL authorization on customer data routes. Review token audience/scope semantics and client registration separately.
+
+2. **Health endpoint**
+   - `/health` is `@PermitAll`; it checks tracking message activity and database availability and returns a simple OK/error response.
+   - It does not expose detailed operational metrics in the inspected method. Keep health response minimal; do not make it a customer data API.
+
+3. **Statistics endpoint**
+   - Both statistics routes require `checkAdmin`.
+   - Device statistics accepts an optional `userId`, then resolves devices with Traccar `Condition.Permission`; platform-admin status therefore controls access to another user's device statistics.
+   - The implementation then runs a separate position count query for each device (N+1 query pattern). This is an administrative analytics path, not customer tracking ingestion. Measure actual scale before changing it; if it becomes material, replace with a bounded grouped aggregate query over authorized device IDs and validate the query plan/indexes. Do not introduce a new persisted statistics table solely to optimize this path.
+
+4. **Audit endpoint**
+   - `/audit` requires `checkAdmin`.
+   - It loads all Traccar users into an in-memory ID/email map, then streams matching actions for the requested date range.
+   - This may be memory/query-costly at scale and the request range is not visibly bounded in the inspected method. Measure and consider bounded date ranges or a join/projection if needed. Keep this platform audit distinct from TRAKL's targeted business/security audit events; do not duplicate every GPS event or packet.
+
+5. **TRAKL customer context and invitation routes**
+   - `CustomerContextRepository.findActiveContext` queries by Traccar user ID, requires active membership and active customer, limits to two rows and fails on ambiguity. This is a strong fail-closed context resolver.
+   - `/trakl/context` uses that active context.
+   - Fleet manager listing/invitation and manager capability routes require fleet-owner context.
+   - Fleet operator listing/invitation/revocation routes accept owner or manager at the API/service boundary; the repository rechecks the exact actor membership and `operator_admin_enabled = TRUE` for managers. Revocation locks actor and target rows, restricts target to active operator in same fleet, and writes a business audit event transactionally.
+   - Manager capability changes are owner-only; repository rechecks active owner, same-fleet active manager and entitlement when enabling, then updates capability and writes audit in one transaction.
+   - Invitation acceptance requires authenticated user ID plus token; the invitation service remains responsible for token, recipient, expiry, user and entitlement validation.
+   - These domain routes have a stronger TRAKL-specific boundary than standard Traccar APIs. Their existence does not close the wider standard API gap.
+
+6. **Important remaining verification**
+   - Verify invitation actor authorization at the service/repository layer, including manager invitation eligibility and operator service entitlement, not merely API context.
+   - Test acceptance replay, expired/revoked invitation, email mismatch, disabled/admin/manager Traccar user, duplicate membership and entitlement revocation.
+   - Confirm current active membership is rechecked for every customer request after token issuance and during long-lived WebSocket/stream sessions.
+   - OIDC/password-reset/session tokens must not cache TRAKL role/entitlement indefinitely.
+
+**Efficiency findings:** two admin-only paths have potential avoidable cost (per-device statistics count queries; full-user audit map). They are recorded for measurement, not immediate optimization. Core high-volume GPS/position/event data remains in Traccar; no duplicate TRAKL telemetry store is proposed.
+
+**Status:** OIDC/health/admin analytics/TRAKL domain route families partially traced. Exact invitation service edge-case tests, TOTP/password/OIDC integration, remaining resource specializations and WebSocket/MCP audit remain open. No source or schema changes.
+
