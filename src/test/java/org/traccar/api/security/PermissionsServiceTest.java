@@ -69,6 +69,34 @@ public class PermissionsServiceTest {
     }
 
     @Test
+    public void fleetOperatorAdministratorCannotBypassUserRestrictions() throws Exception {
+        Storage storage = mock(Storage.class);
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        User actor = new User();
+        actor.setAdministrator(true);
+        when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(actor);
+        when(accessGuard.isFleetOperator(7)).thenReturn(true);
+
+        PermissionsService permissionsService = new PermissionsService(storage, accessGuard);
+
+        assertThrows(SecurityException.class, () -> permissionsService.checkRestriction(7, restrictions -> true));
+    }
+
+    @Test
+    public void nonOperatorAdministratorRetainsRestrictionBypass() throws Exception {
+        Storage storage = mock(Storage.class);
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        User actor = new User();
+        actor.setAdministrator(true);
+        when(storage.getObject(eq(User.class), any(Request.class))).thenReturn(actor);
+        when(accessGuard.isFleetOperator(7)).thenReturn(false);
+
+        PermissionsService permissionsService = new PermissionsService(storage, accessGuard);
+
+        assertDoesNotThrow(() -> permissionsService.checkRestriction(7, restrictions -> true));
+    }
+
+    @Test
     public void nonOperatorAdministratorRetainsCrossUserAccess() throws Exception {
         Storage storage = mock(Storage.class);
         TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);

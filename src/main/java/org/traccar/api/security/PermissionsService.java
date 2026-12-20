@@ -117,8 +117,9 @@ public class PermissionsService {
 
     public void checkRestriction(
             long userId, CheckRestrictionCallback callback) throws StorageException, SecurityException {
-        if (!getUser(userId).getAdministrator()
-                && (callback.denied(getServer()) || callback.denied(getUser(userId)))) {
+        User actor = getUser(userId);
+        if ((!actor.getAdministrator() || traklOperatorAccessGuard.isFleetOperator(userId))
+                && (callback.denied(getServer()) || callback.denied(actor))) {
             throw new SecurityException("Operation restricted");
         }
     }
