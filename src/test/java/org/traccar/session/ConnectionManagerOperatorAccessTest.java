@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
@@ -218,6 +219,47 @@ public class ConnectionManagerOperatorAccessTest {
 
         verify(listener, times(2)).onUpdatePosition(position);
         verify(listener, times(2)).onKeepalive();
+    }
+
+    @Test
+    public void permissionInvalidationRefreshFailureImmediatelyClosesSubscriptions() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class)))
+                .thenReturn(List.of(device))
+                .thenThrow(new StorageException("permission invalidation refresh failed"));
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(true);
+
+        ConnectionManager connectionManager = new ConnectionManager(
+                config,
+                mock(CacheManager.class),
+                storage,
+                mock(NotificationManager.class),
+                mock(BroadcastService.class),
+                mock(DeviceLookupService.class),
+                mock(DeviceUpdateManager.class),
+                accessGuard);
+
+        ConnectionManager.UpdateListener listener = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, listener);
+
+        Position position = new Position();
+        position.setDeviceId(101);
+        connectionManager.updatePosition(true, position);
+        verify(listener).onUpdatePosition(position);
+
+        assertThrows(StorageException.class, () -> connectionManager.invalidatePermission(
+                false, org.traccar.model.User.class, 7, Device.class, 101, false));
+        connectionManager.updatePosition(true, position);
+
+        verify(listener, times(1)).onUpdatePosition(position);
     }
 
     @Test
