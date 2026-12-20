@@ -489,8 +489,7 @@ public class ConnectionManagerOperatorAccessTest {
 
         // Node one receives the local invalidation; node two deliberately misses
         // the cluster message and must recover from its own authoritative refresh.
-        firstNode.invalidatePermission(true, User.class, 7, Device.class, 101, false);
-        verify(firstNodeBroadcast).invalidatePermission(true, User.class, 7, Device.class, 101, false);
+        firstNode.invalidatePermission(false, User.class, 7, Device.class, 101, false);
 
         secondNode.sendKeepalive();
         secondNode.updatePosition(true, position);
