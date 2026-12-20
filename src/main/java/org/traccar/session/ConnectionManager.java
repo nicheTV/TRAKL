@@ -87,6 +87,7 @@ public class ConnectionManager implements BroadcastInterface {
     private final Map<Long, Set<UpdateListener>> listeners = new HashMap<>();
     private final Map<Long, Set<Long>> userDevices = new HashMap<>();
     private final Map<Long, Set<Long>> deviceUsers = new HashMap<>();
+    private final Set<Long> fleetOperatorUsers = new HashSet<>();
 
     @Inject
     public ConnectionManager(
@@ -324,6 +325,7 @@ public class ConnectionManager implements BroadcastInterface {
                 long userId = entry.getKey();
                 iterator.remove();
                 var devices = userDevices.remove(userId);
+                fleetOperatorUsers.remove(userId);
                 if (devices != null) {
                     devices.forEach(deviceId -> deviceUsers.computeIfPresent(deviceId, (id, userIds) -> {
                         userIds.remove(userId);
@@ -334,9 +336,13 @@ public class ConnectionManager implements BroadcastInterface {
                 long userId = entry.getKey();
                 try {
                     if (traklOperatorAccessGuard.isFleetOperator(userId)) {
+                        fleetOperatorUsers.add(userId);
                         updateUserDevices(userId);
+                    } else {
+                        fleetOperatorUsers.remove(userId);
                     }
                 } catch (Exception error) {
+                    fleetOperatorUsers.add(userId);
                     LOGGER.warn("Failed to refresh TRAKL operator device access for user {}", userId, error);
                     removeUserDevices(userId);
                 }
@@ -462,9 +468,10 @@ public class ConnectionManager implements BroadcastInterface {
             UnknownEntry unknown = unknownByEndpoint.get(record.getConnectionKey());
             if (unknown != null && showUnknownDevices) {
                 record.setUniqueId(unknown.uniqueId());
-                listeners.values().stream()
-                        .flatMap(Set::stream)
-                        .forEach((listener) -> listener.onUpdateLog(record));
+                listeners.entrySet().stream()
+                        .filter(entry -> !fleetOperatorUsers.contains(entry.getKey()))
+                        .flatMap(entry -> entry.getValue().stream())
+                        .forEach(listener -> listener.onUpdateLog(record));
             }
         } else if (sessions.size() == 1) {
             var firstEntry = sessions.entrySet().iterator().next();
@@ -500,6 +507,16 @@ public class ConnectionManager implements BroadcastInterface {
             set = new CopyOnWriteArraySet<>();
             listeners.put(userId, set);
 
+            try {
+                if (traklOperatorAccessGuard.isFleetOperator(userId)) {
+                    fleetOperatorUsers.add(userId);
+                } else {
+                    fleetOperatorUsers.remove(userId);
+                }
+            } catch (Exception error) {
+                fleetOperatorUsers.add(userId);
+                LOGGER.warn("Failed to resolve TRAKL operator status for user {}", userId, error);
+            }
             updateUserDevices(userId);
         }
         set.add(listener);
