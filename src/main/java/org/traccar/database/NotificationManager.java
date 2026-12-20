@@ -29,6 +29,7 @@ import org.traccar.model.Device;
 import org.traccar.model.Event;
 import org.traccar.model.Geofence;
 import org.traccar.model.Maintenance;
+import org.traccar.model.Notification;
 import org.traccar.model.Position;
 import org.traccar.model.User;
 import org.traccar.notification.NotificatorManager;
@@ -60,7 +61,7 @@ public class NotificationManager {
     private final Geocoder geocoder;
     private final TraklOperatorAccessGuard traklOperatorAccessGuard;
 
-    private record NotificationRecipient(org.traccar.model.Notification notification, User user) {}
+    private record NotificationRecipient(Notification notification, User user) {}
 
     private final boolean geocodeOnRequest;
     private final long timeThreshold;
