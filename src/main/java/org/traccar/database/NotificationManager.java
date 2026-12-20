@@ -158,8 +158,9 @@ public class NotificationManager {
             if (!recipients.isEmpty()) {
                 Set<Long> fleetOperatorUserIds;
                 try {
-                    fleetOperatorUserIds = traklOperatorAccessGuard.getFleetOperatorUserIds(
-                            recipients.stream().map(recipient -> recipient.user().getId()).toList());
+                    var recipientUserIds = recipients.stream()
+                            .map(recipient -> recipient.user().getId()).toList();
+                    fleetOperatorUserIds = traklOperatorAccessGuard.getFleetOperatorUserIds(recipientUserIds);
                 } catch (RuntimeException error) {
                     LOGGER.warn("Failed to verify TRAKL notification recipients; skipping notifications", error);
                     return;
