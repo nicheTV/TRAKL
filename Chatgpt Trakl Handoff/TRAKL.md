@@ -3840,7 +3840,7 @@ This verifies compilation and the repository test suite for the resolver slice. 
 
 **Implemented on `trakl-phase1-domain-foundation`:**
 - Liquibase `changelog-trakl-1.6.xml` creates `trakl_platform_staff`, separate from `trakl_memberships`.
-- Staff records reference an existing `tc_users.id`; each Traccar user can have at most one staff row.
+- Staff records reference an existing `tc_users.id`; a partial unique index allows at most one active staff row per Traccar user while retaining revoked enrollment rows as history. Re-enrollment creates a new row rather than overwriting the revoked record.
 - Staff roles are constrained to `PLATFORM_ADMIN`, `PLATFORM_OPERATIONS`, and `SUPPORT_AGENT`.
 - Staff status is `ACTIVE` or `REVOKED`; revoked rows retain history and require `revoked_at`.
 - Enrollment source is recorded as `OUT_OF_BAND` for the first controlled enrollment or `PLATFORM_ADMIN` for a future approved staff-admin workflow.
@@ -3867,4 +3867,3 @@ This verifies compilation and the repository test suite for the resolver slice. 
 - CI verification for the latest implementation is pending. Do not describe this work as production-ready or as complete platform authorization.
 
 **Efficiency constraint:** identity classification uses one set-based lookup rather than separate customer and staff reads. No per-position query, telemetry duplication, polling loop or additional GPS persistence was introduced.
-
