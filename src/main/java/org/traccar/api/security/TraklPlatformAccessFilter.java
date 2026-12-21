@@ -33,13 +33,16 @@ public final class TraklPlatformAccessFilter implements ContainerRequestFilter {
 
     private final TraklIdentityResolver identityResolver;
     private final TraklPlatformAuthorizationService authorizationService;
+    private final TraklPlatformCapability capability;
 
     @Inject
     public TraklPlatformAccessFilter(
             TraklIdentityResolver identityResolver,
-            TraklPlatformAuthorizationService authorizationService) {
+            TraklPlatformAuthorizationService authorizationService,
+            TraklPlatformCapability capability) {
         this.identityResolver = identityResolver;
         this.authorizationService = authorizationService;
+        this.capability = capability;
     }
 
     @Override
@@ -53,16 +56,6 @@ public final class TraklPlatformAccessFilter implements ContainerRequestFilter {
             return;
         }
 
-        var handlingMethod = request.getUriInfo().getMatchedResourceMethod()
-                .getInvocable().getHandlingMethod();
-        TraklPlatformAccess access = handlingMethod.getAnnotation(TraklPlatformAccess.class);
-        if (access == null) {
-            access = handlingMethod.getDeclaringClass().getAnnotation(TraklPlatformAccess.class);
-        }
-        if (access == null) {
-            request.abortWith(Response.status(Response.Status.FORBIDDEN).build());
-            return;
-        }
 
         final TraklIdentityResolver.Identity identity;
         try {
@@ -79,7 +72,7 @@ public final class TraklPlatformAccessFilter implements ContainerRequestFilter {
             return;
         }
 
-        if (!authorizationService.hasCapability(identity.platformStaff(), access.value())) {
+        if (!authorizationService.hasCapability(identity.platformStaff(), capability)) {
             request.abortWith(Response.status(Response.Status.FORBIDDEN).build());
             return;
         }
