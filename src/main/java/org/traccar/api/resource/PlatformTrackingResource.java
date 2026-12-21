@@ -9,6 +9,8 @@ import org.traccar.trakl.domain.TraklPlatformStaff;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.ForbiddenException;
+import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -66,9 +68,15 @@ public final class PlatformTrackingResource {
             throw new IllegalArgumentException("Tracking history pagination is outside the permitted bounds");
         }
 
-        List<PlatformTrackingPosition> positions = trackingRepository.readDevicePositions(
-                staff, customerId, deviceId, fromInstant, toInstant, limit, offset, reason.trim());
-        return Response.ok(new TrackingHistoryResponse(positions, limit, offset)).build();
+        try {
+            List<PlatformTrackingPosition> positions = trackingRepository.readDevicePositions(
+                    staff, customerId, deviceId, fromInstant, toInstant, limit, offset, reason.trim());
+            return Response.ok(new TrackingHistoryResponse(positions, limit, offset)).build();
+        } catch (SecurityException error) {
+            throw new ForbiddenException();
+        } catch (IllegalStateException error) {
+            throw new ServiceUnavailableException("Tracking oversight data is temporarily unavailable");
+        }
     }
 
     private TraklPlatformStaff requirePlatformStaff() {
@@ -77,7 +85,7 @@ public final class PlatformTrackingResource {
                 && staff.role().name().equals("PLATFORM_ADMIN")) {
             return staff;
         }
-        throw new SecurityException("Verified platform administrator identity is required");
+        throw new ForbiddenException();
     }
 
     public record TrackingHistoryResponse(
