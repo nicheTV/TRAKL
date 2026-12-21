@@ -13,11 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TraklIdentityResolverTest {
 
+    private JdbcDataSource dataSource;
     private TraklIdentityResolver resolver;
 
     @BeforeEach
     public void setUp() throws Exception {
-        JdbcDataSource dataSource = new JdbcDataSource();
+        dataSource = new JdbcDataSource();
         dataSource.setURL("jdbc:h2:mem:traklidentity" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
 
         try (Connection connection = dataSource.getConnection();
@@ -55,8 +56,7 @@ public class TraklIdentityResolverTest {
             statement.execute("""
                     INSERT INTO trakl_platform_staff VALUES
                     (20, 200, 'PLATFORM_ADMIN', 'ACTIVE', NULL),
-                    (21, 201, 'SUPPORT_AGENT', 'REVOKED', CURRENT_TIMESTAMP),
-                    (22, 100, 'PLATFORM_ADMIN', 'ACTIVE', NULL)
+                    (21, 201, 'SUPPORT_AGENT', 'REVOKED', CURRENT_TIMESTAMP)
                     """);
         }
 
@@ -103,6 +103,15 @@ public class TraklIdentityResolverTest {
 
     @Test
     public void simultaneousCustomerAndStaffIdentityFailsClosedAsConflict() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    INSERT INTO trakl_platform_staff
+                        (id, traccar_user_id, staff_role, status, revoked_at)
+                    VALUES (22, 100, 'PLATFORM_ADMIN', 'ACTIVE', NULL)
+                    """);
+        }
+
         var identity = resolver.resolve(100, false);
 
         assertEquals(TraklIdentityResolver.Classification.IDENTITY_CONFLICT, identity.classification());
