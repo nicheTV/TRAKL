@@ -3922,7 +3922,7 @@ This section defines the least-privilege baseline to implement before any platfo
 | Staff enrollment, role changes and revocation | Allow only through controlled audited workflow | Deny | Deny |
 | Customer creation, suspension, provisioning and entitlement administration | Allow; audited | Deny | Deny |
 | Cross-customer account overview | Allow for platform administration; access audited where sensitive | Deny | Deny |
-| Customer tracking positions, routes, reports and personal data | No blanket browsing shortcut; access only through an explicitly authorized administrative/support workflow with audit | Deny | Deny by default |
+| Customer tracking positions, routes, reports and personal data | Platform administrator may inspect customer tracking data through explicitly guarded routes; sensitive reads are audited. Vehicle commands remain denied | Deny | Deny by default |
 | Infrastructure health, service status and non-customer diagnostics | Allow | Allow, read-only by default | Deny unless needed for an approved support case |
 | Device connectivity/technical diagnostics | Allow | Allow only operational metadata needed to diagnose platform/device service; no location/history or customer content | Only within active support grant and named resource |
 | Customer configuration or resource mutation | Allow only through TRAKL-controlled audited workflows | Deny | Deny |
@@ -3959,7 +3959,7 @@ This section defines the least-privilege baseline to implement before any platfo
 - Added TraklPlatformCapability with explicit capabilities for platform configuration, staff identity management, customer account administration/overview, infrastructure diagnostics, device technical metadata, audit visibility and scoped support reads.
 - Added TraklPlatformAuthorizationService as the single role-to-capability decision point.
 - Added unit tests for the three staff roles, null identity/capability denial, and the intended separation between platform administration, operations and support.
-- PLATFORM_ADMIN receives explicit platform administration capabilities, but no direct tracking-data or vehicle-command capability.
+- PLATFORM_ADMIN receives explicit platform administration and customer tracking-read capabilities for oversight, with sensitive reads audited; vehicle commands remain denied.
 - PLATFORM_OPERATIONS is limited to infrastructure diagnostics, device technical metadata and operational audit visibility.
 - SUPPORT_AGENT is eligible only for SUPPORT_SCOPED_READ; this is not sufficient by itself to read customer data. A separately validated, active, ticket/reason/resource-bound support grant is still mandatory and has not yet been implemented.
 - No customer route or platform route was annotated or opened by this slice. No staff account was enrolled.
@@ -3967,3 +3967,6 @@ This section defines the least-privilege baseline to implement before any platfo
 **Important boundary:** the service is a pure policy decision point. It does not resolve identity, validate support grants, write audit records, or provide endpoint enforcement. Every future route must be explicitly guarded and must call the appropriate policy plus any resource/grant checks. The staff record represents an active identity because TraklIdentityRepository returns active rows only; revoked staff resolve as non-staff before this service is reached.
 
 **Next:** add an explicit platform route annotation/filter that resolves identity once, rejects customer/staff conflicts and unassigned administrators, checks the declared capability, and leaves unannotated routes inaccessible. Then build scoped support grants and revocation enforcement. Full Gradle CI verification is pending for this capability-policy slice.
+
+
+**Owner-alignment clarification:** PLATFORM_ADMIN is the owner's top-level platform authority and may oversee customer accounts and inspect customer tracking data through explicitly guarded, audited routes. This is not a Traccar administrator-flag bypass and does not authorize vehicle commands. PLATFORM_OPERATIONS and SUPPORT_AGENT do not inherit this cross-customer visibility.
