@@ -3898,3 +3898,14 @@ The corrected full build exposed a test-isolation defect rather than an implemen
 - This preserves all eight behavioral cases while removing cross-test contamination.
 
 **Verification status:** a fresh full Gradle CI run is required for commit `257662204b87f563534dca4d0eb65348a894019f`. Do not mark the platform identity slice verified until that run passes. No production migration, deployment or staff-account enrollment has occurred.
+
+
+### Platform staff identity — full build verified (2026-12-21)
+
+The corrected identity resolver and test fixture passed GitHub Actions **Build Project run #376**:
+- Run: https://github.com/nicheTV/TRAKL/actions/runs/50750225191
+- Commit under test: `257662204b87f563534dca4d0eb65348a894019f`
+- Full `./gradlew build --no-daemon --stacktrace`: success.
+- Redis lifecycle integration-test setup and all build steps: success.
+
+The test-fixture isolation correction is verified. The platform staff identity schema/resolver implementation now passes the repository's full build and test suite on the development branch. This does **not** mean staff route authorization or operational enrollment is complete: no production migration, staff enrollment, deployment, or broad platform access has occurred. The existing top-level Traccar administrator account remains untouched and is to be explicitly enrolled later after identity verification.
