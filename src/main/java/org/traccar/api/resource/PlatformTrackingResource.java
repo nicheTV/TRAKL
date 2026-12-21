@@ -8,8 +8,8 @@ import org.traccar.trakl.domain.TraklPlatformCapability;
 import org.traccar.trakl.domain.TraklPlatformStaff;
 
 import jakarta.inject.Inject;
-import jakarta.ws.rs.GET;
 import jakarta.ws.rs.ForbiddenException;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
