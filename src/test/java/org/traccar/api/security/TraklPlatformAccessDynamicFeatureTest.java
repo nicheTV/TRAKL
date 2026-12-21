@@ -17,6 +17,7 @@ import java.util.Date;
 
 import org.mockito.ArgumentCaptor;
 
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,7 +32,7 @@ public class TraklPlatformAccessDynamicFeatureTest {
         ResourceInfo resourceInfo = mock(ResourceInfo.class);
         FeatureContext featureContext = mock(FeatureContext.class);
         Method method = MethodProtectedResource.class.getDeclaredMethod("positions");
-        when(resourceInfo.getResourceClass()).thenReturn(MethodProtectedResource.class);
+        doReturn(MethodProtectedResource.class).when(resourceInfo).getResourceClass();
         when(resourceInfo.getResourceMethod()).thenReturn(method);
 
         feature.configure(resourceInfo, featureContext);
@@ -59,7 +60,7 @@ public class TraklPlatformAccessDynamicFeatureTest {
         ResourceInfo resourceInfo = mock(ResourceInfo.class);
         FeatureContext featureContext = mock(FeatureContext.class);
         Method method = ClassProtectedResource.class.getDeclaredMethod("diagnostics");
-        when(resourceInfo.getResourceClass()).thenReturn(ClassProtectedResource.class);
+        doReturn(ClassProtectedResource.class).when(resourceInfo).getResourceClass();
         when(resourceInfo.getResourceMethod()).thenReturn(method);
 
         feature.configure(resourceInfo, featureContext);
