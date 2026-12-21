@@ -39,7 +39,7 @@ public class TraklCustomerAccessFilterTest {
         when(request.getSecurityContext().getUserPrincipal()).thenReturn(principal);
         TraklCustomerContext context = context();
         when(resolver.resolve(100, false)).thenReturn(new TraklIdentityResolver.Identity(
-                TraklIdentityResolver.Classification.CUSTOMER, context));
+                TraklIdentityResolver.Classification.CUSTOMER, context, null));
 
         filter.filter(request);
 
@@ -50,7 +50,7 @@ public class TraklCustomerAccessFilterTest {
     public void rejectsCustomerWithLegacyAdministratorFlag() throws Exception {
         when(request.getSecurityContext().getUserPrincipal()).thenReturn(new UserPrincipal(100, new Date(), 1L, true));
         when(resolver.resolve(100, true)).thenReturn(new TraklIdentityResolver.Identity(
-                TraklIdentityResolver.Classification.CUSTOMER_ADMIN_FLAGGED, context()));
+                TraklIdentityResolver.Classification.CUSTOMER_ADMIN_FLAGGED, context(), null));
 
         filter.filter(request);
 
@@ -62,7 +62,7 @@ public class TraklCustomerAccessFilterTest {
     public void rejectsUnassignedAdministrator() throws Exception {
         when(request.getSecurityContext().getUserPrincipal()).thenReturn(new UserPrincipal(200, new Date(), 2L, true));
         when(resolver.resolve(200, true)).thenReturn(new TraklIdentityResolver.Identity(
-                TraklIdentityResolver.Classification.UNASSIGNED_ADMIN, null));
+                TraklIdentityResolver.Classification.UNASSIGNED_ADMIN, null, null));
 
         filter.filter(request);
 
