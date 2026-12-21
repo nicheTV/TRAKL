@@ -3874,3 +3874,16 @@ This verifies compilation and the repository test suite for the resolver slice. 
 The first full build for the staff identity implementation, run #369 (`50747291281`), completed with a Checkstyle failure limited to three import-order violations in `TraklIdentityRepository.java`. The build log identified the exact file and rule; no migration, SQL, compilation or test assertion failure was reported in the captured failure details.
 
 Corrected the import grouping in commit `a8f30bc39b84a383e12fdd42c16335f654a4d126` on `trakl-phase1-domain-foundation`. A fresh full CI result is still required before this implementation is considered verified. No production migration, enrollment or deployment has occurred.
+
+
+### Platform staff identity — build findings and correction (2026-12-21)
+
+The first full build for this implementation, run #369 (`50747291281`), failed for two concrete reasons:
+- Three stale `TraklIdentityResolver.Identity` test constructors in `TraklCustomerAccessFilterTest` still supplied two arguments after the record gained the `TraklPlatformStaff` field.
+- Three Checkstyle import-order violations in `TraklIdentityRepository.java`.
+
+Corrections are committed on `trakl-phase1-domain-foundation`:
+- `a8f30bc39b84a383e12fdd42c16335f654a4d126` — correct repository import grouping.
+- `7b12599bce9ef01a20dbe3ce2b960a115af4220e` — update the three customer-filter test fixtures with a null staff identity.
+
+The failing run did not establish a migration or SQL failure; however, the updated code and tests still require a fresh full Gradle CI run. The available GitHub Actions lookup has not yet returned a run for the correction commits, so do not mark the build as passed. No production migration, staff enrollment or deployment has occurred.
