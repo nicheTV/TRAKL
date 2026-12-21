@@ -50,6 +50,10 @@ public class TraklSchemaMigrationTest {
             assertTableExists(connection, "trakl_invitations");
             assertTableExists(connection, "trakl_invitation_resource_grants");
             assertTableExists(connection, "trakl_operator_tracking_grants");
+            assertTableExists(connection, "trakl_platform_staff");
+            assertColumnExists(connection, "trakl_platform_staff", "traccar_user_id");
+            assertColumnExists(connection, "trakl_platform_staff", "staff_role");
+            assertColumnExists(connection, "trakl_platform_staff", "enrollment_source");
             assertColumnExists(connection, "trakl_memberships", "operator_admin_enabled");
             assertColumnExists(connection, "trakl_memberships", "vehicle_command_enabled");
             assertColumnExists(connection, "trakl_invitations", "vehicle_command_enabled");
