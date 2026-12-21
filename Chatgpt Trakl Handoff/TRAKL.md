@@ -4011,3 +4011,28 @@ The platform route guard has passed full CI (run #406, commit f855c476b0a620bcdd
 ### Current status
 
 Repository review and constraints are complete. The dedicated oversight repository/service, transactional audit write, route, and tests are **not implemented yet**. No customer positions are exposed; no production changes have occurred.
+
+
+## Platform-admin tracking oversight — first implementation slice (2026-12-21)
+
+Implemented on `trakl-phase1-domain-foundation`; CI verification is pending.
+
+### Added
+- `PlatformTrackingResource`: opt-in read-only route at `GET /platform/customers/{customerId}/devices/{deviceId}/positions`, protected by `@TraklPlatformAccess(CUSTOMER_TRACKING_READ)`.
+- `PlatformTrackingRepository`: reads the existing `tc_positions` table and joins through active `trakl_customer_resources` and active `trakl_customers`. Client-supplied device IDs are accepted only in the exact customer path and must match the active TRAKL registry assignment.
+- `PlatformTrackingPosition`: minimal response record containing position ID, fix time, validity, coordinates, speed, course and accuracy. No raw device identifier, arbitrary attributes, network payload or commands are returned.
+- One audit row in existing `trakl_audit_events` per successful read request, recording actor, customer, device target, required reason and requested time/pagination scope. Audit insert and position read share one database transaction; audit failure, staff revocation, inactive customer or inactive assignment fails closed and returns no position data.
+- Repository tests cover correct customer/device scoping, successful audit recording, revoked staff, retired assignment and inactive customer.
+- Access reason is supplied through `X-TRAKL-Access-Reason`, not a URL query parameter, to avoid putting the reason into URL logs.
+
+### Limits and boundaries
+- Required time range, maximum seven days; default page size 200, maximum 500; offset capped at 5,000.
+- The endpoint does not expose inherited Traccar `/positions`, reports, exports, device APIs, WebSocket or MCP.
+- No positions are copied into TRAKL tables; no new schema, index, polling or per-position authorization lookup was added.
+- This remains a development-only implementation. No production migration, deployment, staff enrollment or customer data exposure has occurred.
+
+### Verification still required
+- Full Gradle CI must pass.
+- Review endpoint behavior and transaction semantics against PostgreSQL as well as H2 tests.
+- Confirm API-level 401/403/400/404 behavior and route discovery through Jersey; current tests cover repository behavior, not a live HTTP integration path.
+- Review operational query plans against realistic position volume before considering any index.
