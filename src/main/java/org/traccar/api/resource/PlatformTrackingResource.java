@@ -9,6 +9,7 @@ import org.traccar.trakl.domain.TraklPlatformStaff;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -46,7 +47,7 @@ public final class PlatformTrackingResource {
             @QueryParam("to") Date to,
             @QueryParam("limit") Integer requestedLimit,
             @QueryParam("offset") Integer requestedOffset,
-            @QueryParam("reason") String reason) {
+            @HeaderParam("X-TRAKL-Access-Reason") String reason) {
         TraklPlatformStaff staff = requirePlatformStaff();
         if (customerId <= 0 || deviceId <= 0 || from == null || to == null
                 || reason == null || reason.isBlank() || reason.length() > 500) {
