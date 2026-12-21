@@ -11,7 +11,6 @@ import org.traccar.trakl.domain.TraklPlatformStaffRole;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
-import java.lang.reflect.Method;
 import java.util.Date;
 
 import static org.mockito.Mockito.mock;
@@ -36,13 +35,6 @@ public class TraklPlatformAccessFilterTest {
         SecurityContext securityContext = mock(SecurityContext.class);
         when(request.getSecurityContext()).thenReturn(securityContext);
         when(request.getMethod()).thenReturn("GET");
-        var uriInfo = mock(jakarta.ws.rs.core.UriInfo.class);
-        var matched = mock(org.glassfish.jersey.server.model.ResourceMethod.class);
-        var invocable = mock(org.glassfish.jersey.server.model.Invocable.class);
-        when(request.getUriInfo()).thenReturn(uriInfo);
-        when(uriInfo.getMatchedResourceMethod()).thenReturn(matched);
-        when(matched.getInvocable()).thenReturn(invocable);
-        when(invocable.getHandlingMethod()).thenReturn(ProtectedResource.class.getMethod("read"));
     }
 
     @Test
@@ -122,9 +114,4 @@ public class TraklPlatformAccessFilterTest {
                 TraklIdentityResolver.Classification.PLATFORM_STAFF, null, staff);
     }
 
-    @TraklPlatformAccess(TraklPlatformCapability.CUSTOMER_TRACKING_READ)
-    public static class ProtectedResource {
-        public void read() {
-        }
-    }
 }
