@@ -20,6 +20,7 @@ import org.glassfish.jersey.server.ResourceConfig;
 import org.traccar.api.resource.ServerResource;
 import org.traccar.api.security.SecurityRequestFilter;
 import org.traccar.api.security.TraklCustomerAccessFilter;
+import org.traccar.api.security.TraklPlatformAccessFilter;
 import org.traccar.helper.ObjectMapperContextResolver;
 
 public final class ApiResourceConfig {
@@ -36,6 +37,7 @@ public final class ApiResourceConfig {
                 DateParameterConverterProvider.class,
                 SecurityRequestFilter.class,
                 TraklCustomerAccessFilter.class,
+                TraklPlatformAccessFilter.class,
                 ReportRateLimitFilter.class,
                 ResourceErrorHandler.class,
                 StreamWriter.class);
