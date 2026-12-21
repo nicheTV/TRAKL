@@ -2,8 +2,6 @@ package org.traccar.trakl.domain;
 
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -46,24 +44,17 @@ public class TraklPlatformAuthorizationServiceTest {
     }
 
     @Test
-    public void nullOrRevokedStaffFailsClosed() {
-        var revoked = new TraklPlatformStaff(
-                9, 900, TraklPlatformStaffRole.PLATFORM_ADMIN, TraklPlatformStaff.Status.REVOKED,
-                null, TraklPlatformStaff.EnrollmentSource.OUT_OF_BAND, Instant.now(), Instant.now());
-
+    public void nullIdentityAndCapabilityFailClosed() {
         assertFalse(service.hasCapability(null, TraklPlatformCapability.PLATFORM_CONFIGURATION_READ));
         assertFalse(service.hasCapability(staff(TraklPlatformStaffRole.PLATFORM_ADMIN), null));
-        assertFalse(service.hasCapability(revoked, TraklPlatformCapability.PLATFORM_CONFIGURATION_READ));
         assertThrows(SecurityException.class,
-                () -> service.authorize(revoked, TraklPlatformCapability.PLATFORM_CONFIGURATION_READ));
+                () -> service.authorize(null, TraklPlatformCapability.PLATFORM_CONFIGURATION_READ));
         assertDoesNotThrow(() ->
                 service.authorize(staff(TraklPlatformStaffRole.PLATFORM_ADMIN),
                         TraklPlatformCapability.CUSTOMER_ACCOUNT_MANAGE));
     }
 
     private TraklPlatformStaff staff(TraklPlatformStaffRole role) {
-        return new TraklPlatformStaff(
-                1, 100, role, TraklPlatformStaff.Status.ACTIVE,
-                null, TraklPlatformStaff.EnrollmentSource.OUT_OF_BAND, Instant.now(), null);
+        return new TraklPlatformStaff(1, 100, role);
     }
 }
