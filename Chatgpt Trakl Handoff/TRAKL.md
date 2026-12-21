@@ -4036,3 +4036,20 @@ Implemented on `trakl-phase1-domain-foundation`; CI verification is pending.
 - Review endpoint behavior and transaction semantics against PostgreSQL as well as H2 tests.
 - Confirm API-level 401/403/400/404 behavior and route discovery through Jersey; current tests cover repository behavior, not a live HTTP integration path.
 - Review operational query plans against realistic position volume before considering any index.
+
+
+## Platform-admin tracking oversight — CI verification checkpoint (2026-12-21)
+
+The first platform-admin tracking oversight implementation passed GitHub Actions **Build Project run #415**:
+- Run: https://github.com/nicheTV/TRAKL/actions/runs/50757758346
+- Commit under test: `07924db07ce2fb6debdfeff0bf239e088febc10a`
+- Full `./gradlew build --no-daemon --stacktrace`: success.
+- Redis lifecycle integration-test setup and all build steps: success.
+
+This verifies compilation, Checkstyle, and the repository's full automated test suite for the tracking oversight implementation, including its H2 repository tests and staff-revocation transaction lock.
+
+**Remaining validation:** no live PostgreSQL integration test or HTTP/Jersey end-to-end route test has yet been run. The endpoint remains development-only and opt-in. The query plan has not been benchmarked against realistic production position volume; do not add indexes without evidence. No production migration, deployment, staff enrollment, or customer data exposure has occurred.
+
+The revocation lock protects a single audited tracking-read transaction: a concurrent staff-row revocation must wait for that transaction to finish, or the read observes the revoked state first. This does not replace the broader outstanding REST/WebSocket/MCP revocation and subscription invalidation work.
+
+**Next:** add route-level/API integration coverage and PostgreSQL-compatible verification for the new endpoint before considering broader platform oversight access. Keep the existing administrator account untouched until the separately documented, controlled first-staff enrollment procedure is approved and executed.
