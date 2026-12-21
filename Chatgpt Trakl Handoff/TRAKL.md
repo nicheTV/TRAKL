@@ -3951,3 +3951,19 @@ This section defines the least-privilege baseline to implement before any platfo
 - Add route-by-route tests for staff/customer separation, default-deny behavior, role boundaries and revocation before exposing any platform endpoint.
 
 **Data minimization:** do not duplicate positions, create per-position staff authorization queries, or add polling. Resolve staff authority once per request and enforce customer/resource scope with bounded set-based queries.
+
+
+### Platform staff capability policy — first implementation slice (2026-12-21)
+
+**Implemented on the development branch:**
+- Added TraklPlatformCapability with explicit capabilities for platform configuration, staff identity management, customer account administration/overview, infrastructure diagnostics, device technical metadata, audit visibility and scoped support reads.
+- Added TraklPlatformAuthorizationService as the single role-to-capability decision point.
+- Added unit tests for the three staff roles, null identity/capability denial, and the intended separation between platform administration, operations and support.
+- PLATFORM_ADMIN receives explicit platform administration capabilities, but no direct tracking-data or vehicle-command capability.
+- PLATFORM_OPERATIONS is limited to infrastructure diagnostics, device technical metadata and operational audit visibility.
+- SUPPORT_AGENT is eligible only for SUPPORT_SCOPED_READ; this is not sufficient by itself to read customer data. A separately validated, active, ticket/reason/resource-bound support grant is still mandatory and has not yet been implemented.
+- No customer route or platform route was annotated or opened by this slice. No staff account was enrolled.
+
+**Important boundary:** the service is a pure policy decision point. It does not resolve identity, validate support grants, write audit records, or provide endpoint enforcement. Every future route must be explicitly guarded and must call the appropriate policy plus any resource/grant checks. The staff record represents an active identity because TraklIdentityRepository returns active rows only; revoked staff resolve as non-staff before this service is reached.
+
+**Next:** add an explicit platform route annotation/filter that resolves identity once, rejects customer/staff conflicts and unassigned administrators, checks the declared capability, and leaves unannotated routes inaccessible. Then build scoped support grants and revocation enforcement. Full Gradle CI verification is pending for this capability-policy slice.
