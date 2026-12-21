@@ -3970,3 +3970,18 @@ This section defines the least-privilege baseline to implement before any platfo
 
 
 **Owner-alignment clarification:** PLATFORM_ADMIN is the owner's top-level platform authority and may oversee customer accounts and inspect customer tracking data through explicitly guarded, audited routes. This is not a Traccar administrator-flag bypass and does not authorize vehicle commands. PLATFORM_OPERATIONS and SUPPORT_AGENT do not inherit this cross-customer visibility.
+
+
+## Platform capability route guard — first enforcement slice (2026-12-21)
+
+Implemented on `trakl-phase1-domain-foundation`:
+- Added opt-in `@TraklPlatformAccess(TraklPlatformCapability)` route annotation and registered `TraklPlatformAccessFilter` in `ApiResourceConfig`.
+- Filter requires an authenticated `UserPrincipal`, resolves the explicit TRAKL identity (never trusts the Traccar administrator flag as staff authority), requires `PLATFORM_STAFF`, and checks the requested capability through `TraklPlatformAuthorizationService`.
+- Customer/staff conflicts, customers, admin-flagged customers, and unassigned administrators fail closed. Identity resolution failure returns 503; missing authentication returns 401; authorization denial returns 403.
+- On success, the active `TraklPlatformStaff` identity is attached to the request so the protected resource can consume the verified identity without another lookup.
+- Added focused filter tests for platform-admin success, operations-role denial for customer tracking, support-agent denial absent scoped-grant enforcement, identity conflict denial, missing principal, and OPTIONS handling.
+- Registered the filter without annotating/opening any existing route. No existing endpoint gains staff access in this slice.
+
+Important boundary: `SUPPORT_SCOPED_READ` is only a capability policy placeholder. This filter does not yet evaluate a ticket-bound, resource-scoped, time-limited support grant. No support-agent data route may be annotated until that grant check exists. Likewise, `CUSTOMER_TRACKING_READ` is not yet attached to a tracking endpoint; future tracking routes must add SQL-level customer/device scope and audit sensitive reads rather than relying on this identity gate alone.
+
+Validation status: CI is triggered by the route-guard commits and is pending. No production migration, deployment, staff enrollment, or route exposure has occurred.
