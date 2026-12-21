@@ -44,29 +44,37 @@ public final class PlatformTrackingRepository {
     private static void recordAccess(
             Connection connection, TraklPlatformStaff staff, long customerId, int deviceId,
             Instant from, Instant to, int limit, int offset, String reason) throws SQLException {
+        try (PreparedStatement lock = connection.prepareStatement("""
+                SELECT id
+                FROM trakl_platform_staff
+                WHERE id = ?
+                  AND traccar_user_id = ?
+                  AND staff_role = 'PLATFORM_ADMIN'
+                  AND status = 'ACTIVE'
+                  AND revoked_at IS NULL
+                FOR UPDATE
+                """)) {
+            lock.setLong(1, staff.id());
+            lock.setInt(2, staff.traccarUserId());
+            try (ResultSet resultSet = lock.executeQuery()) {
+                if (!resultSet.next()) {
+                    throw new SecurityException("Active platform-admin authority is required for tracking oversight");
+                }
+            }
+        }
+
         try (PreparedStatement statement = connection.prepareStatement("""
                 INSERT INTO trakl_audit_events
                     (customer_id, actor_user_id, event_type, target_type, target_id, reason, details)
-                SELECT ?, ?, 'PLATFORM_CUSTOMER_TRACKING_READ', 'DEVICE', ?, ?, ?
-                WHERE EXISTS (
-                    SELECT 1
-                    FROM trakl_platform_staff
-                    WHERE id = ?
-                      AND traccar_user_id = ?
-                      AND staff_role = 'PLATFORM_ADMIN'
-                      AND status = 'ACTIVE'
-                      AND revoked_at IS NULL
-                )
+                VALUES (?, ?, 'PLATFORM_CUSTOMER_TRACKING_READ', 'DEVICE', ?, ?, ?)
                 """)) {
             statement.setLong(1, customerId);
             statement.setInt(2, staff.traccarUserId());
             statement.setString(3, Integer.toString(deviceId));
             statement.setString(4, reason);
             statement.setString(5, "from=" + from + ";to=" + to + ";limit=" + limit + ";offset=" + offset);
-            statement.setLong(6, staff.id());
-            statement.setInt(7, staff.traccarUserId());
             if (statement.executeUpdate() != 1) {
-                throw new SecurityException("Active platform-admin authority is required for tracking oversight");
+                throw new SQLException("Platform tracking access audit event was not recorded");
             }
         }
     }
