@@ -9,7 +9,7 @@ public final class TraklPlatformAuthorizationService {
     }
 
     public boolean hasCapability(TraklPlatformStaff staff, TraklPlatformCapability capability) {
-        if (staff == null || capability == null || staff.status() != TraklPlatformStaff.Status.ACTIVE) {
+        if (staff == null || capability == null) {
             return false;
         }
 
