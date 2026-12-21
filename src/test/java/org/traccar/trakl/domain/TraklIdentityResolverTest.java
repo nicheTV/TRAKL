@@ -60,8 +60,7 @@ public class TraklIdentityResolverTest {
                     """);
         }
 
-        resolver = new TraklIdentityResolver(
-                new CustomerContextRepository(dataSource), new PlatformStaffRepository(dataSource));
+        resolver = new TraklIdentityResolver(new TraklIdentityRepository(dataSource));
     }
 
     @Test
