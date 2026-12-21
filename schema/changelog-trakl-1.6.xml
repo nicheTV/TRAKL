@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd"
+  logicalFilePath="changelog-trakl-1.6">
+
+  <changeSet author="trakl" id="trakl-1.6-platform-staff-identity">
+    <createTable tableName="trakl_platform_staff">
+      <column name="id" type="BIGINT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="traccar_user_id" type="INT">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="staff_role" type="VARCHAR(32)">
+        <constraints nullable="false" />
+      </column>
+      <column name="status" type="VARCHAR(16)">
+        <constraints nullable="false" />
+      </column>
+      <column name="created_by_user_id" type="INT" />
+      <column name="enrollment_source" type="VARCHAR(24)">
+        <constraints nullable="false" />
+      </column>
+      <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+      <column name="revoked_at" type="TIMESTAMP" />
+    </createTable>
+    <addForeignKeyConstraint baseTableName="trakl_platform_staff" baseColumnNames="traccar_user_id"
+      constraintName="fk_trakl_platform_staff_user" referencedTableName="tc_users"
+      referencedColumnNames="id" onDelete="RESTRICT" />
+    <addForeignKeyConstraint baseTableName="trakl_platform_staff" baseColumnNames="created_by_user_id"
+      constraintName="fk_trakl_platform_staff_creator" referencedTableName="tc_users"
+      referencedColumnNames="id" onDelete="SET NULL" />
+    <createIndex tableName="trakl_platform_staff" indexName="idx_trakl_platform_staff_status_role">
+      <column name="status" />
+      <column name="staff_role" />
+    </createIndex>
+  </changeSet>
+
+  <changeSet author="trakl" id="trakl-1.6-platform-staff-integrity" dbms="postgresql">
+    <sql>
+      ALTER TABLE trakl_platform_staff
+        ADD CONSTRAINT ck_trakl_platform_staff_role
+        CHECK (staff_role IN ('PLATFORM_ADMIN', 'PLATFORM_OPERATIONS', 'SUPPORT_AGENT'));
+      ALTER TABLE trakl_platform_staff
+        ADD CONSTRAINT ck_trakl_platform_staff_status
+        CHECK (status IN ('ACTIVE', 'REVOKED'));
+      ALTER TABLE trakl_platform_staff
+        ADD CONSTRAINT ck_trakl_platform_staff_source
+        CHECK (enrollment_source IN ('OUT_OF_BAND', 'PLATFORM_ADMIN'));
+      ALTER TABLE trakl_platform_staff
+        ADD CONSTRAINT ck_trakl_platform_staff_revocation
+        CHECK ((status = 'ACTIVE' AND revoked_at IS NULL)
+            OR (status = 'REVOKED' AND revoked_at IS NOT NULL));
+    </sql>
+  </changeSet>
+
+</databaseChangeLog>
