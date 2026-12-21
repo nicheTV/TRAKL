@@ -3833,3 +3833,38 @@ The implementation and test commit `d2aba55836d234a5c5897b36fc889179d319e366` co
 - Redis lifecycle CI setup and all build/test steps: success.
 
 This verifies compilation and the repository test suite for the resolver slice. It does not prove request-level enforcement because the resolver is not yet registered in a route filter or called by standard Traccar resource routes. The resolver remains groundwork only.
+
+## Platform staff identity authority — implementation checkpoint (2026-12-21)
+
+**Approval:** The dedicated TRAKL platform-staff authority with controlled out-of-band initial enrollment is approved.
+
+**Implemented on `trakl-phase1-domain-foundation`:**
+- Liquibase `changelog-trakl-1.6.xml` creates `trakl_platform_staff`, separate from `trakl_memberships`.
+- Staff records reference an existing `tc_users.id`; each Traccar user can have at most one staff row.
+- Staff roles are constrained to `PLATFORM_ADMIN`, `PLATFORM_OPERATIONS`, and `SUPPORT_AGENT`.
+- Staff status is `ACTIVE` or `REVOKED`; revoked rows retain history and require `revoked_at`.
+- Enrollment source is recorded as `OUT_OF_BAND` for the first controlled enrollment or `PLATFORM_ADMIN` for a future approved staff-admin workflow.
+- No staff row is inserted by migration, first-user Traccar bootstrap, public registration, customer invitation or the Traccar administrator flag.
+- `TraklIdentityRepository` resolves active customer context and active staff identity in one bounded SQL lookup / database connection per request. It detects a simultaneous active customer and staff identity as `IDENTITY_CONFLICT`, which must fail closed.
+- `TraklIdentityResolver` classifies explicitly enrolled staff as `PLATFORM_STAFF` independently of the Traccar administrator flag. A revoked staff row does not confer staff authority.
+- Unit coverage includes ordinary customer, admin-flagged customer, explicit staff without Traccar admin flag, revoked staff, simultaneous customer/staff conflict, unassigned admin, unassigned user and anonymous identity.
+- PostgreSQL migration test now asserts the staff table and key columns exist.
+
+**Controlled first enrollment runbook (not automated):**
+1. Create or verify a dedicated Traccar login for the human platform administrator through the controlled installation/operator process. Do not reuse a customer identity.
+2. Verify account ownership out of band and require strong authentication; enable the existing TOTP/MFA capability where supported.
+3. Apply the Liquibase migration through the normal deployment process.
+4. Insert exactly one `trakl_platform_staff` row for the verified `tc_users.id`, with `staff_role='PLATFORM_ADMIN'`, `status='ACTIVE'`, `enrollment_source='OUT_OF_BAND'`, and no `created_by_user_id` for the initial row. Keep the SQL operation restricted to trusted database operators and record the change in the deployment/change log.
+5. Verify the identity resolver recognizes that account as `PLATFORM_STAFF`; verify an administrator-flagged customer and an unassigned Traccar administrator remain non-staff.
+6. Do not expose a public bootstrap endpoint or self-enrollment UI. Later staff enrollment/revocation must be implemented as a platform-admin-only audited workflow before using `PLATFORM_ADMIN` as an in-app enrollment source.
+
+**Important limitations / not yet complete:**
+- The migration has been committed to the development branch only. It has not been applied to production or any live database.
+- No initial staff account has been enrolled.
+- Staff role values are identity classifications, not yet a complete capability matrix. `PLATFORM_OPERATIONS` and `SUPPORT_AGENT` must not receive implicit broad access.
+- Platform route policy, staff administration/revocation service, supervisor-approved ticket/resource-bound support grants, audit integration and WebSocket/MCP revocation remain outstanding.
+- The existing customer-only filter continues to reject staff identities; no platform access has been opened by this slice.
+- CI verification for the latest implementation is pending. Do not describe this work as production-ready or as complete platform authorization.
+
+**Efficiency constraint:** identity classification uses one set-based lookup rather than separate customer and staff reads. No per-position query, telemetry duplication, polling loop or additional GPS persistence was introduced.
+
