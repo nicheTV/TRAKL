@@ -56,7 +56,6 @@ public final class TraklPlatformAccessFilter implements ContainerRequestFilter {
             return;
         }
 
-
         final TraklIdentityResolver.Identity identity;
         try {
             identity = identityResolver.resolve(principal.getUserId(), principal.isAdministrator());
