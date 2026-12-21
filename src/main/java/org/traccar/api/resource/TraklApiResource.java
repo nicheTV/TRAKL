@@ -1,6 +1,8 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.BaseResource;
+import org.traccar.api.security.TraklCustomerAccess;
+import org.traccar.api.security.TraklCustomerAccessFilter;
 import org.traccar.trakl.domain.CustomerInvitationService;
 import org.traccar.trakl.domain.FleetManagerDelegationRepository;
 import org.traccar.trakl.domain.FleetManagerDelegationService;
@@ -10,8 +12,6 @@ import org.traccar.trakl.domain.TraklCustomerContext;
 import org.traccar.trakl.domain.TraklCustomerType;
 import org.traccar.trakl.domain.TraklFleetManagerSummary;
 import org.traccar.trakl.domain.TraklFleetOperatorSummary;
-import org.traccar.api.security.TraklCustomerAccess;
-import org.traccar.api.security.TraklCustomerAccessFilter;
 import org.traccar.trakl.domain.TraklRole;
 
 import jakarta.inject.Inject;
