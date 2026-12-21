@@ -79,7 +79,7 @@ public final class TraklPlatformAccessFilter implements ContainerRequestFilter {
             return;
         }
 
-        if (!authorizationService.hasCapability(identity.platformStaff(), capability)) {
+        if (!authorizationService.hasCapability(identity.platformStaff(), access.value())) {
             request.abortWith(Response.status(Response.Status.FORBIDDEN).build());
             return;
         }
