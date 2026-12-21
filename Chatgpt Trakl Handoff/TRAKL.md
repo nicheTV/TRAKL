@@ -3985,3 +3985,29 @@ Implemented on `trakl-phase1-domain-foundation`:
 Important boundary: `SUPPORT_SCOPED_READ` is only a capability policy placeholder. This filter does not yet evaluate a ticket-bound, resource-scoped, time-limited support grant. No support-agent data route may be annotated until that grant check exists. Likewise, `CUSTOMER_TRACKING_READ` is not yet attached to a tracking endpoint; future tracking routes must add SQL-level customer/device scope and audit sensitive reads rather than relying on this identity gate alone.
 
 Validation: CI run #403 exposed two follow-up defects: the test fixture still referenced the unsupported UriInfo.getMatchedResourceMethod() API, and Checkstyle found an extra blank line. Both were corrected in commits 42522a509914a563cf4993a3cbe4f2dfd5ebe516 and af53a9dc7fbe9d8f59ab341cff1e59422929d821. Full Gradle CI run #405 passed against the final code commit af53a9dc7fbe9d8f59ab341cff1e59422929d821. The corrected implementation uses Jersey DynamicFeature to detect the route annotation at resource registration and register a filter instance carrying that route's exact capability; it does not depend on unsupported request-time route reflection. The filter remains opt-in: no existing route has been annotated or opened. No production migration, deployment, staff enrollment, or route exposure has occurred.
+
+
+## Platform-admin tracking oversight — repository review checkpoint (2026-12-21)
+
+The platform route guard has passed full CI (run #406, commit f855c476b0a620bcdd94627dc2464df16b8503d0). The next feature remains opt-in and is not exposed yet.
+
+### Findings from the existing Traccar API and TRAKL schema
+
+- The inherited `PositionResource` is not a suitable platform-admin entry point. Its read methods authorize through Traccar `Device` permissions and its history path delegates to `PositionUtil`; those checks do not establish TRAKL customer ownership or platform staff capability.
+- The inherited `AuditResource` is Traccar's user/action audit API, not the TRAKL business/security audit trail. It must not be treated as the audit implementation for platform customer-data reads.
+- `trakl_audit_events` already exists with actor, customer, event type, target, reason, correlation ID, details and timestamp fields. No TRAKL `AuditService` or `AuditRepository` exists in the current branch tree. Reuse this table through a small repository/service; do not add another audit table.
+- `trakl_customer_resources` is the authoritative active assignment mapping. A device is eligible only when its registry row is `resource_type='DEVICE'`, `status='ACTIVE'`, and its customer is active. The registry row's `id` is the TRAKL resource ID; `device_id` is the Traccar device ID.
+- The platform identity filter verifies staff identity and capability, but it does not scope customer/device data and does not audit reads. A tracking endpoint must enforce all three independently.
+
+### Locked implementation constraints
+
+1. Add a dedicated, read-only platform oversight route; do not annotate or broaden inherited `/positions`, `/devices`, reports, exports, or WebSocket routes.
+2. Resolve a requested customer and its active device assignments in one bounded SQL query, then join the existing `tc_positions` data by the assigned Traccar device IDs. Do not copy GPS positions into TRAKL tables.
+3. Enforce active customer, active resource, and active staff/capability conditions in the data query itself; do not rely only on a preflight authorization check followed by a separately scoped read.
+4. Require a bounded time interval for history, cap page size server-side, and return only the fields needed for oversight. No unbounded cross-customer history or arbitrary client-supplied device IDs.
+5. Write one meaningful audit event per oversight request (including actor, customer, requested scope, reason and correlation context) using the existing `trakl_audit_events` table. Fail closed if the audit write cannot be committed; do not stream sensitive rows before the audit succeeds.
+6. Do not add indexes until query plans and realistic data volume demonstrate a need. Do not add schema or deployment changes for this feature without separate approval.
+
+### Current status
+
+Repository review and constraints are complete. The dedicated oversight repository/service, transactional audit write, route, and tests are **not implemented yet**. No customer positions are exposed; no production changes have occurred.
