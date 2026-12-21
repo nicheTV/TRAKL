@@ -1,12 +1,5 @@
 package org.traccar.api.security;
 
-import org.junit.jupiter.api.Test;
-import org.traccar.trakl.domain.TraklIdentityResolver;
-import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
-import org.traccar.trakl.domain.TraklPlatformCapability;
-import org.traccar.trakl.domain.TraklPlatformStaff;
-import org.traccar.trakl.domain.TraklPlatformStaffRole;
-
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.FeatureContext;
@@ -15,7 +8,13 @@ import jakarta.ws.rs.core.SecurityContext;
 import java.lang.reflect.Method;
 import java.util.Date;
 
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.traccar.trakl.domain.TraklIdentityResolver;
+import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
+import org.traccar.trakl.domain.TraklPlatformCapability;
+import org.traccar.trakl.domain.TraklPlatformStaff;
+import org.traccar.trakl.domain.TraklPlatformStaffRole;
 
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
