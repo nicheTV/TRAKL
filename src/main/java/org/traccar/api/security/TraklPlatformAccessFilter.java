@@ -53,11 +53,11 @@ public final class TraklPlatformAccessFilter implements ContainerRequestFilter {
             return;
         }
 
-        TraklPlatformAccess access = request.getUriInfo().getMatchedResourceMethod()
-                .getInvocable().getHandlingMethod().getAnnotation(TraklPlatformAccess.class);
+        var handlingMethod = request.getUriInfo().getMatchedResourceMethod()
+                .getInvocable().getHandlingMethod();
+        TraklPlatformAccess access = handlingMethod.getAnnotation(TraklPlatformAccess.class);
         if (access == null) {
-            access = request.getUriInfo().getMatchedResourceMethod().getInvocable()
-                    .getHandler().getHandlerClass().getAnnotation(TraklPlatformAccess.class);
+            access = handlingMethod.getDeclaringClass().getAnnotation(TraklPlatformAccess.class);
         }
         if (access == null) {
             request.abortWith(Response.status(Response.Status.FORBIDDEN).build());
