@@ -1,7 +1,6 @@
 package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
-
 import java.sql.SQLException;
 import java.util.Optional;
 import javax.sql.DataSource;
@@ -12,7 +11,7 @@ public final class TraklIdentityRepository {
             SELECT c.id AS customer_id, m.id AS membership_id,
                    m.traccar_user_id, c.customer_type, m.role,
                    s.id AS staff_id, s.staff_role
-            FROM (SELECT ? AS user_id) requested
+            FROM (SELECT CAST(? AS INTEGER) AS user_id) requested
             LEFT JOIN trakl_memberships m
                 ON m.traccar_user_id = requested.user_id
                AND m.status = 'ACTIVE'
