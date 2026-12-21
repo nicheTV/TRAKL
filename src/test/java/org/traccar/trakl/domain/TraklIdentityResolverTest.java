@@ -38,14 +38,30 @@ public class TraklIdentityResolverTest {
                         status VARCHAR(24)
                     )
                     """);
+            statement.execute("""
+                    CREATE TABLE trakl_platform_staff (
+                        id BIGINT PRIMARY KEY,
+                        traccar_user_id INT,
+                        staff_role VARCHAR(32),
+                        status VARCHAR(16),
+                        revoked_at TIMESTAMP
+                    )
+                    """);
             statement.execute("INSERT INTO trakl_customers VALUES (1, 'FLEET', 'ACTIVE')");
             statement.execute("""
                     INSERT INTO trakl_memberships VALUES
                     (10, 1, 100, 'FLEET_OWNER', 'ACTIVE')
                     """);
+            statement.execute("""
+                    INSERT INTO trakl_platform_staff VALUES
+                    (20, 200, 'PLATFORM_ADMIN', 'ACTIVE', NULL),
+                    (21, 201, 'SUPPORT_AGENT', 'REVOKED', CURRENT_TIMESTAMP),
+                    (22, 100, 'PLATFORM_ADMIN', 'ACTIVE', NULL)
+                    """);
         }
 
-        resolver = new TraklIdentityResolver(new CustomerContextRepository(dataSource));
+        resolver = new TraklIdentityResolver(
+                new CustomerContextRepository(dataSource), new PlatformStaffRepository(dataSource));
     }
 
     @Test
@@ -54,6 +70,7 @@ public class TraklIdentityResolverTest {
 
         assertEquals(TraklIdentityResolver.Classification.CUSTOMER, identity.classification());
         assertTrue(identity.hasCustomerContext());
+        assertFalse(identity.hasPlatformStaff());
         assertEquals(1, identity.customerContext().customerId());
     }
 
@@ -63,23 +80,53 @@ public class TraklIdentityResolverTest {
 
         assertEquals(TraklIdentityResolver.Classification.CUSTOMER_ADMIN_FLAGGED, identity.classification());
         assertTrue(identity.hasCustomerContext());
+        assertFalse(identity.hasPlatformStaff());
         assertEquals(TraklRole.FLEET_OWNER, identity.customerContext().role());
     }
 
     @Test
-    public void adminWithoutCustomerMembershipIsNotPlatformStaff() throws Exception {
-        var identity = resolver.resolve(200, true);
+    public void explicitlyEnrolledStaffIsRecognizedIndependentlyOfAdminFlag() throws Exception {
+        var identity = resolver.resolve(200, false);
+
+        assertEquals(TraklIdentityResolver.Classification.PLATFORM_STAFF, identity.classification());
+        assertFalse(identity.hasCustomerContext());
+        assertTrue(identity.hasPlatformStaff());
+        assertEquals(TraklPlatformStaffRole.PLATFORM_ADMIN, identity.platformStaff().role());
+    }
+
+    @Test
+    public void revokedStaffDoesNotRetainPlatformAuthority() throws Exception {
+        var identity = resolver.resolve(201, true);
+
+        assertEquals(TraklIdentityResolver.Classification.UNASSIGNED_ADMIN, identity.classification());
+        assertFalse(identity.hasPlatformStaff());
+    }
+
+    @Test
+    public void simultaneousCustomerAndStaffIdentityFailsClosedAsConflict() throws Exception {
+        var identity = resolver.resolve(100, false);
+
+        assertEquals(TraklIdentityResolver.Classification.IDENTITY_CONFLICT, identity.classification());
+        assertTrue(identity.hasCustomerContext());
+        assertTrue(identity.hasPlatformStaff());
+    }
+
+    @Test
+    public void adminWithoutCustomerMembershipOrStaffEnrollmentIsNotPlatformStaff() throws Exception {
+        var identity = resolver.resolve(202, true);
 
         assertEquals(TraklIdentityResolver.Classification.UNASSIGNED_ADMIN, identity.classification());
         assertFalse(identity.hasCustomerContext());
+        assertFalse(identity.hasPlatformStaff());
     }
 
     @Test
     public void ordinaryUserWithoutCustomerMembershipRemainsUnassigned() throws Exception {
-        var identity = resolver.resolve(201, false);
+        var identity = resolver.resolve(203, false);
 
         assertEquals(TraklIdentityResolver.Classification.UNASSIGNED_USER, identity.classification());
         assertFalse(identity.hasCustomerContext());
+        assertFalse(identity.hasPlatformStaff());
     }
 
     @Test
