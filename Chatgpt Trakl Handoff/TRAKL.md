@@ -3887,3 +3887,14 @@ Corrections are committed on `trakl-phase1-domain-foundation`:
 - `7b12599bce9ef01a20dbe3ce2b960a115af4220e` — update the three customer-filter test fixtures with a null staff identity.
 
 The failing run did not establish a migration or SQL failure; however, the updated code and tests still require a fresh full Gradle CI run. The available GitHub Actions lookup has not yet returned a run for the correction commits, so do not mark the build as passed. No production migration, staff enrollment or deployment has occurred.
+
+
+### Platform staff identity — test-fixture correction (2026-12-21)
+
+The corrected full build exposed a test-isolation defect rather than an implementation defect:
+- Checkstyle passed and the H2 type-inference/database errors were resolved.
+- Two identity resolver tests failed because the shared fixture enrolled Traccar user 100 as both an active customer and active platform staff. That made customer-only assertions inconsistent with the fixture; the separate identity-conflict test also relied on the same shared row.
+- Corrected in commit `257662204b87f563534dca4d0eb65348a894019f` on `trakl-phase1-domain-foundation`: shared setup now contains only independent customer user 100, explicit staff user 200, and revoked staff user 201. The identity-conflict test inserts its own active staff row for user 100 immediately before resolving the identity.
+- This preserves all eight behavioral cases while removing cross-test contamination.
+
+**Verification status:** a fresh full Gradle CI run is required for commit `257662204b87f563534dca4d0eb65348a894019f`. Do not mark the platform identity slice verified until that run passes. No production migration, deployment or staff-account enrollment has occurred.
