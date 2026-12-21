@@ -14,6 +14,7 @@ import java.util.Date;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 public class TraklCustomerAccessFilterTest {
@@ -75,6 +76,28 @@ public class TraklCustomerAccessFilterTest {
 
         verify(request).abortWith(org.mockito.ArgumentMatchers.argThat(
                 response -> response.getStatus() == Response.Status.UNAUTHORIZED.getStatusCode()));
+    }
+
+    @Test
+    public void returnsServiceUnavailableWhenIdentityCannotBeResolved() throws Exception {
+        var principal = new UserPrincipal(100, new Date(), 1L, false);
+        when(request.getSecurityContext().getUserPrincipal()).thenReturn(principal);
+        when(resolver.resolve(100, false)).thenThrow(new IllegalStateException("database unavailable"));
+
+        filter.filter(request);
+
+        verify(request).abortWith(org.mockito.ArgumentMatchers.argThat(
+                response -> response.getStatus() == Response.Status.SERVICE_UNAVAILABLE.getStatusCode()));
+    }
+
+    @Test
+    public void skipsIdentityResolutionForOptionsRequest() throws Exception {
+        when(request.getMethod()).thenReturn("OPTIONS");
+
+        filter.filter(request);
+
+        verifyNoInteractions(resolver);
+        verify(request, org.mockito.Mockito.never()).abortWith(org.mockito.ArgumentMatchers.any());
     }
 
     private static TraklCustomerContext context() {
