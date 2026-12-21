@@ -18,6 +18,7 @@ public class TraklPlatformAuthorizationServiceTest {
         assertTrue(service.hasCapability(staff, TraklPlatformCapability.CUSTOMER_ACCOUNT_MANAGE));
         assertTrue(service.hasCapability(staff, TraklPlatformCapability.STAFF_IDENTITY_MANAGE));
         assertTrue(service.hasCapability(staff, TraklPlatformCapability.AUDIT_SECURITY_READ));
+        assertTrue(service.hasCapability(staff, TraklPlatformCapability.CUSTOMER_TRACKING_READ));
         assertFalse(service.hasCapability(staff, TraklPlatformCapability.SUPPORT_SCOPED_READ));
     }
 
@@ -29,6 +30,7 @@ public class TraklPlatformAuthorizationServiceTest {
         assertTrue(service.hasCapability(staff, TraklPlatformCapability.DEVICE_TECHNICAL_METADATA_READ));
         assertTrue(service.hasCapability(staff, TraklPlatformCapability.AUDIT_OPERATIONAL_READ));
         assertFalse(service.hasCapability(staff, TraklPlatformCapability.CUSTOMER_OVERVIEW_READ));
+        assertFalse(service.hasCapability(staff, TraklPlatformCapability.CUSTOMER_TRACKING_READ));
         assertFalse(service.hasCapability(staff, TraklPlatformCapability.CUSTOMER_ACCOUNT_MANAGE));
         assertFalse(service.hasCapability(staff, TraklPlatformCapability.AUDIT_SECURITY_READ));
     }
