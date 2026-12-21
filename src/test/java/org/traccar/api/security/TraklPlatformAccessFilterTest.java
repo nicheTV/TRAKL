@@ -30,7 +30,8 @@ public class TraklPlatformAccessFilterTest {
     public void setUp() throws Exception {
         resolver = mock(TraklIdentityResolver.class);
         authorization = new TraklPlatformAuthorizationService();
-        filter = new TraklPlatformAccessFilter(resolver, authorization);
+        filter = new TraklPlatformAccessFilter(
+                resolver, authorization, TraklPlatformCapability.CUSTOMER_TRACKING_READ);
         request = mock(ContainerRequestContext.class);
         SecurityContext securityContext = mock(SecurityContext.class);
         when(request.getSecurityContext()).thenReturn(securityContext);
