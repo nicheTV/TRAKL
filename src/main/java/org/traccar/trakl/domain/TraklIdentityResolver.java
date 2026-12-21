@@ -11,15 +11,11 @@ import jakarta.inject.Inject;
  */
 public final class TraklIdentityResolver {
 
-    private final CustomerContextRepository customerContextRepository;
-    private final PlatformStaffRepository platformStaffRepository;
+    private final TraklIdentityRepository identityRepository;
 
     @Inject
-    public TraklIdentityResolver(
-            CustomerContextRepository customerContextRepository,
-            PlatformStaffRepository platformStaffRepository) {
-        this.customerContextRepository = customerContextRepository;
-        this.platformStaffRepository = platformStaffRepository;
+    public TraklIdentityResolver(TraklIdentityRepository identityRepository) {
+        this.identityRepository = identityRepository;
     }
 
     public Identity resolve(long traccarUserId, boolean administrator) throws StorageException {
@@ -27,20 +23,25 @@ public final class TraklIdentityResolver {
             return new Identity(Classification.ANONYMOUS, null, null);
         }
 
-        int userId = Math.toIntExact(traccarUserId);
-        var customerContext = customerContextRepository.findActiveContext(userId);
-        var platformStaff = platformStaffRepository.findActiveStaff(userId);
-
-        if (customerContext.isPresent() && platformStaff.isPresent()) {
-            return new Identity(Classification.IDENTITY_CONFLICT, customerContext.get(), platformStaff.get());
+        var snapshot = identityRepository.findIdentity(Math.toIntExact(traccarUserId));
+        if (snapshot.isEmpty()) {
+            return new Identity(administrator
+                    ? Classification.UNASSIGNED_ADMIN : Classification.UNASSIGNED_USER, null, null);
         }
-        if (customerContext.isPresent()) {
+
+        var customerContext = snapshot.get().customerContext();
+        var platformStaff = snapshot.get().platformStaff();
+
+        if (customerContext != null && platformStaff != null) {
+            return new Identity(Classification.IDENTITY_CONFLICT, customerContext, platformStaff);
+        }
+        if (customerContext != null) {
             Classification classification = administrator
                     ? Classification.CUSTOMER_ADMIN_FLAGGED : Classification.CUSTOMER;
-            return new Identity(classification, customerContext.get(), null);
+            return new Identity(classification, customerContext, null);
         }
-        if (platformStaff.isPresent()) {
-            return new Identity(Classification.PLATFORM_STAFF, null, platformStaff.get());
+        if (platformStaff != null) {
+            return new Identity(Classification.PLATFORM_STAFF, null, platformStaff);
         }
 
         return new Identity(administrator
