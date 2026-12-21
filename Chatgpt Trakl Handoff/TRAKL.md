@@ -3909,3 +3909,45 @@ The corrected identity resolver and test fixture passed GitHub Actions **Build P
 - Redis lifecycle integration-test setup and all build steps: success.
 
 The test-fixture isolation correction is verified. The platform staff identity schema/resolver implementation now passes the repository's full build and test suite on the development branch. This does **not** mean staff route authorization or operational enrollment is complete: no production migration, staff enrollment, deployment, or broad platform access has occurred. The existing top-level Traccar administrator account remains untouched and is to be explicitly enrolled later after identity verification.
+
+## Platform staff capability boundary — next authorization design (2026-12-21)
+
+This section defines the least-privilege baseline to implement before any platform-staff route is opened. The staff identity resolver is verified, but identity classification alone grants no route capability.
+
+### Staff role matrix
+
+| Capability area | PLATFORM_ADMIN | PLATFORM_OPERATIONS | SUPPORT_AGENT |
+|---|---|---|---|
+| Platform configuration and global policy | Allow; sensitive changes audited | Deny | Deny |
+| Staff enrollment, role changes and revocation | Allow only through controlled audited workflow | Deny | Deny |
+| Customer creation, suspension, provisioning and entitlement administration | Allow; audited | Deny | Deny |
+| Cross-customer account overview | Allow for platform administration; access audited where sensitive | Deny | Deny |
+| Customer tracking positions, routes, reports and personal data | No blanket browsing shortcut; access only through an explicitly authorized administrative/support workflow with audit | Deny | Deny by default |
+| Infrastructure health, service status and non-customer diagnostics | Allow | Allow, read-only by default | Deny unless needed for an approved support case |
+| Device connectivity/technical diagnostics | Allow | Allow only operational metadata needed to diagnose platform/device service; no location/history or customer content | Only within active support grant and named resource |
+| Customer configuration or resource mutation | Allow only through TRAKL-controlled audited workflows | Deny | Deny |
+| Customer impersonation or credential/session takeover | Deny | Deny | Deny |
+| Vehicle commands, including engine stop/resume | No ordinary staff bypass; deny unless a separate, explicit, safety-approved workflow is later designed | Deny | Deny |
+| Support grant creation/approval | Supervisor/platform-admin controlled; no self-approval | Deny | Cannot grant or approve own access |
+| Audit/security records | Full platform security audit access | Operational audit subset only | Only records directly relevant to the active scoped case |
+
+### Enforcement rules
+
+1. **Default deny:** an authenticated PLATFORM_STAFF identity is not sufficient by itself. Each platform route must declare the exact capability it requires; unannotated routes remain inaccessible to staff.
+2. **No Traccar-admin shortcut:** administrator=true is not a TRAKL capability. It cannot satisfy a platform-staff policy check or bypass customer/staff identity conflict detection.
+3. **No implicit customer membership:** staff identity must not be converted into a customer context. A principal with both active customer membership and active staff enrollment remains IDENTITY_CONFLICT and is denied.
+4. **Support is grant-based:** a support agent receives no customer data access until a separate grant is active and validated for the named customer/resource, ticket/reason, permitted read-only actions, approver, start/expiry and revocation state. Initial maximum duration remains 60 minutes; extensions require fresh approval. Support grants do not allow commands, customer administration, privilege changes, impersonation or broader resource discovery.
+5. **Operations is not support:** PLATFORM_OPERATIONS may inspect platform health and narrowly defined technical metadata, but cannot browse customer positions/history, change customer subscriptions/roles/resources, or issue commands.
+6. **Platform administration is auditable:** high-impact staff actions require actor, target, action, reason, outcome and correlation context in the TRAKL audit trail. Read access to sensitive customer data must also be auditable.
+7. **Long-lived access is revocable:** REST checks current authority per request; WebSocket subscriptions and MCP calls must revalidate staff identity/capability and close or deny on revocation. Cache invalidation cannot be the only enforcement layer.
+8. **No production enablement:** this matrix is a development authorization design. It does not enroll the existing administrator, apply migrations, deploy, or enable any live staff route.
+
+### Implementation sequence
+
+- Add a central staff capability enum/policy service with explicit role-to-capability decisions and unit tests; no route gets access merely by adding a staff annotation.
+- Add a platform route annotation/filter that resolves identity once per request and requires the declared capability.
+- Add scoped support-grant schema/service and approval/audit lifecycle only after its data model and query paths are reviewed.
+- Integrate revocation with REST, WebSocket and MCP; test stale subscriptions and reconnect behavior.
+- Add route-by-route tests for staff/customer separation, default-deny behavior, role boundaries and revocation before exposing any platform endpoint.
+
+**Data minimization:** do not duplicate positions, create per-position staff authorization queries, or add polling. Resolve staff authority once per request and enforce customer/resource scope with bounded set-based queries.
