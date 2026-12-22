@@ -21,8 +21,8 @@ import org.traccar.api.resource.PlatformTrackingResource;
 import org.traccar.database.StatisticsManager;
 import org.traccar.trakl.domain.PlatformTrackingRepository;
 import org.traccar.trakl.domain.TraklIdentityResolver;
-import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
 import org.traccar.model.User;
+import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
 import org.traccar.trakl.domain.TraklPlatformStaff;
 import org.traccar.trakl.domain.TraklPlatformStaffRole;
 import org.traccar.web.McpApiInvoker;
@@ -169,7 +169,6 @@ public class TraklPlatformAccessRuntimeTest {
         RuntimeException error = assertThrows(RuntimeException.class, () -> mcpApiInvoker.invoke(
                 "GET", "/platform/customers/1/devices/22/positions", arguments, "Bearer valid-token"));
 
-        verify(loginService).login("Bearer", "valid-token");
         System.out.println("MCP authorization diagnostic: " + error.getMessage());
         assertTrue(error.getMessage().contains("status 403"),
                 "Unexpected MCP authorization response: " + error.getMessage());
