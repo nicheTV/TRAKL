@@ -181,9 +181,10 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to,
             @QueryParam("mail") boolean mail) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
+        List<Long> authorizedIds = authorizedDeviceIds(deviceIds, groupIds);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "route", from, to, deviceIds, groupIds);
-            routeReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
+            routeReportProvider.getExcel(stream, getUserId(), authorizedIds, List.of(), from, to);
         });
     }
 
@@ -225,9 +226,10 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to,
             @QueryParam("mail") boolean mail) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
+        List<Long> authorizedIds = authorizedDeviceIds(deviceIds, groupIds);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "events", from, to, deviceIds, groupIds);
-            eventsReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), types, alarms, from, to);
+            eventsReportProvider.getExcel(stream, getUserId(), authorizedIds, List.of(), types, alarms, from, to);
         });
     }
 
@@ -282,9 +284,10 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("daily") boolean daily,
             @QueryParam("mail") boolean mail) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
+        List<Long> authorizedIds = authorizedDeviceIds(deviceIds, groupIds);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "summary", from, to, deviceIds, groupIds);
-            summaryReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to, daily);
+            summaryReportProvider.getExcel(stream, getUserId(), authorizedIds, List.of(), from, to, daily);
         });
     }
 
@@ -323,9 +326,10 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to,
             @QueryParam("mail") boolean mail) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
+        List<Long> authorizedIds = authorizedDeviceIds(deviceIds, groupIds);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "trips", from, to, deviceIds, groupIds);
-            tripsReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
+            tripsReportProvider.getExcel(stream, getUserId(), authorizedIds, List.of(), from, to);
         });
     }
 
@@ -363,9 +367,10 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to,
             @QueryParam("mail") boolean mail) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
+        List<Long> authorizedIds = authorizedDeviceIds(deviceIds, groupIds);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "stops", from, to, deviceIds, groupIds);
-            stopsReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
+            stopsReportProvider.getExcel(stream, getUserId(), authorizedIds, List.of(), from, to);
         });
     }
 
@@ -387,8 +392,9 @@ public class ReportResource extends SimpleObjectResource<Report> {
     public Response getDevicesExcel(
             @PathParam("type") String type) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
+        List<Long> authorizedIds = authorizedDeviceIds(List.of(), List.of());
         return executeReport(getUserId(), type.equals("mail"), stream -> {
-            devicesReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(List.of(), List.of()));
+            devicesReportProvider.getExcel(stream, getUserId(), authorizedIds);
         });
     }
 
