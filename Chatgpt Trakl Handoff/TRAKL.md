@@ -4160,3 +4160,29 @@ No Neon or production database was accessed. No production migration, deployment
 - No production migration, schema/index change, deployment, or staff enrollment occurred. No extra production index was added.
 
 **Conclusion:** the test environment's TimescaleDB hypertable conversion creates a usable device/time index and the tested selective history query uses it. Keep the extension version and full migration-chain compatibility as release checks if TimescaleDB is selected for deployment; do not generalize this synthetic CI plan to all workloads.
+
+
+## WebSocket and MCP platform-identity boundary — investigation checkpoint (2026-12-21)
+
+### Confirmed source behavior
+- `AsyncSocketServlet` authenticates the WebSocket using the Traccar `LoginService` and constructs `AsyncSocket` with the Traccar user ID, token expiry, and token ID. It does not resolve a TRAKL identity or inspect the authenticated user's administrator flag before accepting the socket.
+- `AsyncSocket` sends latest positions on open, registers a user listener, and closes on Traccar user disablement, token revocation, or token/user expiry. It has no TRAKL membership/staff revalidation of its own.
+- `ConnectionManager` builds live device subscriptions from Traccar `Condition.Permission`. It has a TRAKL-specific fleet-operator overlay and refreshes operator device access on keepalive, permission changes, and rapid reconnect. That overlay is not a complete customer/staff identity boundary.
+- The periodic `ConnectionManager.sendKeepalive` path batch-refreshes fleet-operator membership only. Ordinary customer membership revocation and newly enrolled/revoked platform-staff identity are not independently revalidated there.
+- Traccar administrator permissions can produce a broad device set through the inherited permission query. The WebSocket path currently has no TRAKL role-specific block or audited tracking-read path for platform staff. Platform-admin tracking oversight is implemented separately as an audited REST endpoint; the WebSocket must not become an unaudited alternative.
+- `McpAuthFilter` validates the bearer token and stores the Traccar user ID. `McpApiInvoker` forwards the Authorization header into a Jersey `ApplicationHandler` created from `ApiResourceConfig.create()`. Consequently, registered Jersey authentication and TRAKL route filters apply to MCP-invoked REST operations; MCP is not a separate route-level authorization bypass in this path.
+- MCP tools are exposed only for OpenAPI operations marked `x-mcp`. The current platform tracking endpoint is not assumed to be MCP-exposed unless its OpenAPI operation is explicitly marked.
+
+### Security conclusion
+The WebSocket channel remains an authorization gap for TRAKL identity lifecycle changes. It is not enough to validate only at socket creation or only for fleet operators. A connected user whose TRAKL membership is revoked, whose customer becomes inactive, or whose identity becomes platform staff/conflicted must not retain an inherited Traccar device subscription. Platform staff tracking oversight must continue through the separately scoped and audited platform tracking route, not the generic WebSocket stream.
+
+### Next implementation sequence
+1. Add a fail-closed TRAKL identity check at WebSocket handshake. Only a single valid active customer identity may use the customer tracking socket; platform staff, Traccar-admin-flagged customer identities, ambiguous identities, unassigned users, and identity-resolution failures must be rejected.
+2. Add bounded, batched revalidation for all connected WebSocket users on the existing keepalive cycle. Do not perform one identity query per position/event or add a new polling loop.
+3. On loss of valid customer identity, remove that user's device subscriptions immediately and close the associated socket(s); on lookup failure, fail closed for affected connected users.
+4. Preserve the existing fleet-operator entitlement/device-capacity overlay and its regression tests.
+5. Add tests for handshake denial, ordinary customer revocation, platform-staff enrollment/revocation, identity conflict, refresh failure, reconnect, and no data delivery after revocation.
+6. Confirm MCP route-guard inheritance with runtime tests for both allowed and denied principals, without duplicating the authorization policy in MCP.
+
+### Scope and release status
+This is an evidence-backed source audit only. No WebSocket behavior, MCP behavior, schema, production configuration, deployment, or staff enrollment was changed in this checkpoint. The existing top-level Traccar administrator account remains untouched.
