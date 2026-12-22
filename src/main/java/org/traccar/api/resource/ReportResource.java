@@ -162,7 +162,8 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "combined", from, to, deviceIds, groupIds);
-        return combinedReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
+        return combinedReportProvider.getObjects(
+                getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
     }
 
     @Path("route")
@@ -174,7 +175,8 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "route", from, to, deviceIds, groupIds);
-        return routeReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
+        return routeReportProvider.getObjects(
+                getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
     }
 
     @Path("route")
@@ -217,7 +219,8 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "events", from, to, deviceIds, groupIds);
-        return eventsReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), types, alarms, from, to);
+        return eventsReportProvider.getObjects(
+                getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), types, alarms, from, to);
     }
 
     @Path("events")
@@ -263,7 +266,8 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "geofences", from, to, deviceIds, groupIds);
-        return geofenceReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), geofenceIds, from, to);
+        return geofenceReportProvider.getObjects(
+                getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), geofenceIds, from, to);
     }
 
     @Path("summary")
@@ -276,7 +280,8 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("daily") boolean daily) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "summary", from, to, deviceIds, groupIds);
-        return summaryReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to, daily);
+        return summaryReportProvider.getObjects(
+                getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to, daily);
     }
 
     @Path("summary")
@@ -319,7 +324,8 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "trips", from, to, deviceIds, groupIds);
-        return tripsReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
+        return tripsReportProvider.getObjects(
+                getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
     }
 
     @Path("trips")
@@ -360,7 +366,8 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "stops", from, to, deviceIds, groupIds);
-        return stopsReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
+        return stopsReportProvider.getObjects(
+                getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
     }
 
     @Path("stops")
