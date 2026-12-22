@@ -4227,3 +4227,29 @@ Implemented connected-session identity revalidation on the existing `ConnectionM
 - `McpApiInvoker` still constructs its internal Jersey application from `ApiResourceConfig.create()`, which registers the standard authentication filter and TRAKL customer/platform route enforcement components. This is source-level wiring evidence only; it does not close inherited Traccar API authorization gaps for other `x-mcp: true` routes.
 - MCP tools that are exposed remain subject to the same REST route authorization actually present on their underlying resource. Any unguarded inherited REST route remains an MCP risk if exposed as a tool. The broader route-by-route authorization audit and shared customer boundary work remain required.
 - Test replacement and cleanup are committed on `trakl-phase1-domain-foundation`. GitHub Actions run #476 (`50980272743`) completed successfully at head `9b18d6de09fbae3bf54d68f63b7fcc7e171256ec`; the full Gradle build passed. This confirms the registry exclusion test and build checks, not authorization of every other MCP-exposed route. No production changes.
+
+
+## MCP published-tool authorization inventory — initial review (2026-12-22)
+
+- Parsed the development-branch `openapi.yaml` using the same `x-mcp: true` selection rule implemented by `McpToolRegistry`. It currently publishes 22 operations:
+  - Commands: `GET /commands`, `POST /commands/send`, `GET /commands/types`
+  - Orders: `GET /orders`
+  - Devices: `GET /devices`
+  - Groups: `GET /groups`
+  - Positions: `GET /positions`
+  - Server: `GET /server`
+  - Users: `GET /users`
+  - Notifications: `GET /notifications`
+  - Points of interest: `GET /points`
+  - Geofences: `GET /geofences`
+  - Reports: `GET /reports/combined`, `GET /reports/events`, `GET /reports/geofences`, `GET /reports/summary`, `GET /reports/trips`, `GET /reports/stops`
+  - Calendars: `GET /calendars`
+  - Computed attributes: `GET /attributes/computed`
+  - Drivers: `GET /drivers`
+  - Maintenance: `GET /maintenance`
+- The platform tracking oversight route is not among those 22 tools.
+- `McpServerHolder` creates tools from the registry and forwards the authenticated Authorization header to `McpApiInvoker`; the invoker builds its internal Jersey application with `ApiResourceConfig.create()`. Therefore the underlying REST resource and registered Jersey filters are the effective authorization boundary for each published tool.
+- Initial resource inspection found no `@TraklCustomerAccess` or `@TraklPlatformAccess` annotations on the inspected inherited Traccar resource classes for commands, devices, positions, reports, users, and groups. Traccar's existing permission checks and the TRAKL operator overlay are not a complete replacement for the planned customer/role authorization boundary. Full method-by-method review of all 22 tools remains open; do not treat this inventory as a complete bypass finding.
+- Command safety nuance: `CommandResource.send` invokes the injected `CommandDispatchPolicy` for each target device, including each device selected by group dispatch. The bound `TraklCommandDispatchPolicy` fails closed for devices represented in `trakl_customer_resources`, including retired registry devices, preventing the inherited Traccar command path from dispatching to TRAKL-managed devices. This is a containment guard, not the finished TRAKL command authorization workflow; the approved engine-stop/restore policy and role/delegation integration remain outstanding. Ordinary non-TRAKL Traccar devices retain the inherited command flow.
+- No MCP tool list changes or endpoint authorization changes were made in this review. No production changes.
+- Next: complete a method-by-method audit of all 22 published operations, identify data/action leakage and cross-tenant risks, then close each confirmed gap at the shared REST authorization layer before considering any additional MCP exposure. Keep the existing TRAKL-device command dispatch block until the dedicated command policy is fully implemented and tested.
