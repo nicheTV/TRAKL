@@ -4147,3 +4147,16 @@ No Neon or production database was accessed. No production migration, deployment
 - The migration does not explicitly recreate a named device/time index. It relies on `create_hypertable` default index creation. Current Timescale documentation describes default indexes on time and partitioning columns: https://docs.timescale.com/api/latest/hypertable/create_hypertable/ and https://docs.timescale.com/use-timescale/latest/hypertables/
 - This source review is not proof of the exact index definition or query plan produced by the TimescaleDB version used in any deployment. The existing PostgreSQL 16 query-plan test does not load TimescaleDB and does not cover this migration path.
 - No migration or index change was made. Before relying on the Timescale path for platform tracking, verify the installed extension version, inspect the actual indexes after the migration, and run `EXPLAIN (ANALYZE, BUFFERS)` against representative device/time queries. Keep this as an explicit verification item rather than assuming ordinary PostgreSQL test results transfer to TimescaleDB.
+
+
+## TimescaleDB hypertable index/query-plan integration — CI checkpoint (2026-12-22)
+
+- GitHub Actions **Build Project run #444** passed: https://github.com/nicheTV/TRAKL/actions/runs/50965309915
+- Verified workflow head: `8be0c622a4d7dca8b96e510de1278e63ddbcd308` (test change: include `_timescaledb_functions` in the isolated test connection search path).
+- The preceding run #443 failed before hypertable creation because the custom-schema test connection search path omitted the schema where this TimescaleDB image exposes `create_hypertable`. This was a test-harness namespace issue, not evidence of a failed index plan.
+- Run #444 used the dedicated TimescaleDB service (`timescale/timescaledb:latest-pg16`), supplied the Timescale test URL/user/password, and completed the full Gradle build successfully. The test converts a synthetic `tc_positions` table using the same `create_hypertable` call shape as Liquibase, inspects the generated device/time index, then runs the selective device/time history query with `EXPLAIN (ANALYZE, BUFFERS)` and asserts index use.
+- The test's isolated search path now includes the custom test schema, `public`, and `_timescaledb_functions`, allowing the extension function to resolve without changing the production Liquibase migration.
+- This is CI evidence against the moving `latest-pg16` TimescaleDB image, not a pinned extension version or a production/Neon test. The synthetic row volume and distribution are not a production workload benchmark. It does not apply the complete Liquibase chain to a production-like Traccar database or verify a managed Timescale service.
+- No production migration, schema/index change, deployment, or staff enrollment occurred. No extra production index was added.
+
+**Conclusion:** the test environment's TimescaleDB hypertable conversion creates a usable device/time index and the tested selective history query uses it. Keep the extension version and full migration-chain compatibility as release checks if TimescaleDB is selected for deployment; do not generalize this synthetic CI plan to all workloads.
