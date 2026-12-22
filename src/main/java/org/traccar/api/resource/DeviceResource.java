@@ -16,6 +16,8 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.BaseObjectResource;
+import org.traccar.api.security.TraklCustomerAccess;
+import org.traccar.api.security.TraklCustomerAccessFilter;
 import org.traccar.database.DeviceUpdateManager;
 import org.traccar.database.MediaManager;
 import org.traccar.helper.LogAction;
@@ -32,11 +34,14 @@ import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Order;
 import org.traccar.storage.query.Request;
+import org.traccar.trakl.domain.TraklCustomerContext;
+import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
@@ -44,6 +49,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
@@ -83,11 +89,40 @@ public class DeviceResource extends BaseObjectResource<Device> {
     @Context
     private HttpServletRequest request;
 
+    @Inject
+    private TraklReportDeviceAuthorizationService reportDeviceAuthorizationService;
+
+    @Context
+    private ContainerRequestContext requestContext;
+
     public DeviceResource() {
         super(Device.class);
     }
 
+    private Set<Long> authorizedDeviceIds(List<Long> requestedDeviceIds) throws StorageException {
+        TraklCustomerContext context = (TraklCustomerContext) requestContext.getProperty(
+                TraklCustomerAccessFilter.CUSTOMER_CONTEXT_PROPERTY);
+        if (context == null) {
+            throw new ForbiddenException("An active TRAKL customer context is required for devices");
+        }
+        return reportDeviceAuthorizationService.findAuthorizedDeviceIds(
+                context, getUserId(), requestedDeviceIds, List.of());
+    }
+
+    @Override
+    @Path("{id}")
     @GET
+    @TraklCustomerAccess
+    public Response getSingle(@PathParam("id") long id) throws StorageException {
+        permissionsService.checkPermission(Device.class, getUserId(), id);
+        if (!authorizedDeviceIds(List.of(id)).contains(id)) {
+            throw new ForbiddenException("Device is not assigned to the active TRAKL customer");
+        }
+        return super.getSingle(id);
+    }
+
+    @GET
+    @TraklCustomerAccess
     public Stream<Device> get(
             @QueryParam("all") boolean all, @QueryParam("userId") long userId,
             @QueryParam("uniqueId") List<String> uniqueIds,
@@ -99,40 +134,34 @@ public class DeviceResource extends BaseObjectResource<Device> {
 
         Columns columns = excludeAttributes ? new Columns.Exclude("attributes") : new Columns.All();
 
+        List<Device> devices;
         if (!uniqueIds.isEmpty() || !deviceIds.isEmpty()) {
-
-            List<Device> result = new LinkedList<>();
+            devices = new LinkedList<>();
             for (String uniqueId : uniqueIds) {
-                result.addAll(storage.getObjects(Device.class, new Request(
+                devices.addAll(storage.getObjects(Device.class, new Request(
                         columns,
                         new Condition.And(
                                 new Condition.Equals("uniqueId", uniqueId),
                                 new Condition.Permission(User.class, getUserId(), Device.class)))));
             }
             for (Long deviceId : deviceIds) {
-                result.addAll(storage.getObjects(Device.class, new Request(
+                devices.addAll(storage.getObjects(Device.class, new Request(
                         columns,
                         new Condition.And(
                                 new Condition.Equals("id", deviceId),
                                 new Condition.Permission(User.class, getUserId(), Device.class)))));
             }
-            return result.stream();
-
         } else {
-
             var conditions = new LinkedList<Condition>();
-
             if (all) {
                 if (permissionsService.notAdmin(getUserId())) {
                     conditions.add(new Condition.Permission(User.class, getUserId(), baseClass));
                 }
+            } else if (userId == 0) {
+                conditions.add(new Condition.Permission(User.class, getUserId(), baseClass));
             } else {
-                if (userId == 0) {
-                    conditions.add(new Condition.Permission(User.class, getUserId(), baseClass));
-                } else {
-                    permissionsService.checkUser(getUserId(), userId);
-                    conditions.add(new Condition.Permission(User.class, userId, baseClass).excludeGroups());
-                }
+                permissionsService.checkUser(getUserId(), userId);
+                conditions.add(new Condition.Permission(User.class, userId, baseClass).excludeGroups());
             }
 
             if (linkedFromDeviceId > 0) {
@@ -141,16 +170,20 @@ public class DeviceResource extends BaseObjectResource<Device> {
                 conditions.add(new Condition.Permission(
                         Device.class, linkedFromDeviceId, LinkedDevice.class).excludeGroups());
             }
-
             if (keyword != null && !keyword.isEmpty()) {
                 conditions.add(new Condition.Contains(
                         List.of("name", "uniqueId", "phone", "model", "contact"), keyword));
             }
 
-            return storage.getObjectsStream(baseClass, new Request(
-                    columns, Condition.merge(conditions), new Order("name", false, limit, offset)));
-
+            try (var stream = storage.getObjectsStream(baseClass, new Request(
+                    columns, Condition.merge(conditions), new Order("name", false, limit, offset)))) {
+                devices = stream.toList();
+            }
         }
+
+        Set<Long> authorizedIds = authorizedDeviceIds(devices.stream().map(Device::getId).toList());
+        return devices.stream().filter(device -> authorizedIds.contains(device.getId()));
+
     }
 
     @Path("{id}/accumulators")
