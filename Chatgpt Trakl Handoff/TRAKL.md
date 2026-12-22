@@ -4310,3 +4310,9 @@ Source investigation is complete enough to begin the shared report-device bounda
 - CI run #488 (`50989085813`) is queued against `daac87a1c078db71eee580bb935a47e506abd36d`; do not mark the implementation verified until the full Gradle build passes.
 - Runtime/Jersey tests proving report route filter wiring and an explicit provider-level Traccar/TRAKL intersection test remain follow-up verification. Existing customer filter runtime tests and existing report-provider tests are not a substitute for these new integration checks.
 - No production database, schema, deployment, configuration, or command behavior changed.
+
+
+### CI #490 result and formatting correction (2026-12-22)
+- CI #490 (run ID `50989205306`) completed against `784fb00adab1297a73c36d3944a0bcefef54f5cc` and failed only at `checkstyleMain`: seven line-length violations in `ReportResource.java`. The Gradle test task executed; this run is not accepted as a passing full build.
+- Corrected the seven overlong report-provider invocation lines without changing behavior in commit `1d076a762f6be72261be7978db3ce2a2339d4b3a`.
+- A fresh full CI run is required against the corrected branch head before this implementation is marked verified. Runtime/provider-level authorization integration tests remain outstanding.
