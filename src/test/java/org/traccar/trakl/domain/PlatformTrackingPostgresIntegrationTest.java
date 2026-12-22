@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public class PlatformTrackingPostgresIntegrationTest {
@@ -169,6 +170,11 @@ public class PlatformTrackingPostgresIntegrationTest {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             statement.execute("""
+                    INSERT INTO trakl_customer_resources
+                        (id, customer_id, resource_type, device_id, status)
+                    VALUES (500, 10, 'DEVICE', 42, 'ACTIVE')
+                    """);
+            statement.execute("""
                     CREATE INDEX position_deviceid_fixtime
                     ON tc_positions (deviceid, fixtime)
                     """);
@@ -204,7 +210,7 @@ public class PlatformTrackingPostgresIntegrationTest {
                 while (resultSet.next()) {
                     plan.append(resultSet.getString(1)).append('\n');
                 }
-                assertEquals(true, plan.toString().contains("position_deviceid_fixtime"),
+                assertTrue(plan.toString().contains("position_deviceid_fixtime"),
                         "Selective tracking history query should use Traccar's existing device/time index. Plan: "
                                 + plan);
             }
