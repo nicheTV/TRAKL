@@ -47,8 +47,8 @@ import static org.mockito.Mockito.when;
 
 public class TraklPlatformAccessRuntimeTest {
 
-    private static final long ADMIN_USER_ID = 100;
-    private static final long OPERATIONS_USER_ID = 200;
+    private static final int ADMIN_USER_ID = 100;
+    private static final int OPERATIONS_USER_ID = 200;
 
     private static Server server;
     private static int port;
