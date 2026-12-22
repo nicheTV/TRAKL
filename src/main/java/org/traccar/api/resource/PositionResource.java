@@ -39,6 +39,7 @@ import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
@@ -90,7 +91,7 @@ public class PositionResource extends BaseResource {
         TraklCustomerContext context = (TraklCustomerContext) requestContext.getProperty(
                 TraklCustomerAccessFilter.CUSTOMER_CONTEXT_PROPERTY);
         if (context == null) {
-            throw new SecurityException("An active TRAKL customer context is required for positions");
+            throw new ForbiddenException("An active TRAKL customer context is required for positions");
         }
         return reportDeviceAuthorizationService.findAuthorizedDeviceIds(
                 context, getUserId(), requestedDeviceIds, List.of());
@@ -98,7 +99,7 @@ public class PositionResource extends BaseResource {
 
     private void requireAuthorizedDevice(long deviceId) throws StorageException {
         if (!authorizedDeviceIds(List.of(deviceId)).contains(deviceId)) {
-            throw new SecurityException("Device is not assigned to the active TRAKL customer");
+            throw new ForbiddenException("Device is not assigned to the active TRAKL customer");
         }
     }
 
