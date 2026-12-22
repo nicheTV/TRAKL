@@ -371,17 +371,19 @@ public class ConnectionManager implements BroadcastInterface {
                     activeUserIds.clear();
                 }
             }
-            Set<Long> operatorUserIds = traklOperatorAccessGuard.getFleetOperatorUserIds(activeUserIds);
-            boolean restoreAllSubscriptions = operatorAccessRefreshFailed;
-            operatorAccessRefreshFailed = false;
-            for (long userId : activeUserIds) {
-                if (operatorUserIds.contains(userId)) {
-                    fleetOperatorUsers.add(userId);
-                    updateUserDevices(userId);
-                } else {
-                    fleetOperatorUsers.remove(userId);
-                    if (restoreAllSubscriptions) {
+            if (!activeUserIds.isEmpty()) {
+                Set<Long> operatorUserIds = traklOperatorAccessGuard.getFleetOperatorUserIds(activeUserIds);
+                boolean restoreAllSubscriptions = operatorAccessRefreshFailed;
+                operatorAccessRefreshFailed = false;
+                for (long userId : activeUserIds) {
+                    if (operatorUserIds.contains(userId)) {
+                        fleetOperatorUsers.add(userId);
                         updateUserDevices(userId);
+                    } else {
+                        fleetOperatorUsers.remove(userId);
+                        if (restoreAllSubscriptions) {
+                            updateUserDevices(userId);
+                        }
                     }
                 }
             }
