@@ -180,6 +180,7 @@ public class PositionResource extends BaseResource {
         }
 
         permissionsService.checkPermission(Device.class, getUserId(), position.getDeviceId());
+        requireAuthorizedDevice(position.getDeviceId());
 
         storage.removeObject(Position.class, request);
         return Response.status(Response.Status.NO_CONTENT).build();
