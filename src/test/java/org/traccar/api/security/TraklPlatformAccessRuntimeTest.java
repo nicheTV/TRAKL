@@ -45,7 +45,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.clearInvocations;
@@ -65,7 +64,6 @@ public class TraklPlatformAccessRuntimeTest {
     private static Field injectorField;
     private static Injector previousInjector;
     private static TraklIdentityResolver identityResolver;
-    private static LoginService loginService;
     private static PlatformTrackingRepository trackingRepository;
     private static TraklPlatformStaff platformAdmin;
     private static TraklPlatformStaff platformOperations;
@@ -94,7 +92,6 @@ public class TraklPlatformAccessRuntimeTest {
             @Override
             protected void configure() {
                 bind(TraklIdentityResolver.class).toInstance(identityResolver);
-                bind(LoginService.class).toInstance(loginService);
                 bind(StatisticsManager.class).toInstance(statisticsManager);
                 bind(TraklPlatformAuthorizationService.class).toInstance(new TraklPlatformAuthorizationService());
                 bind(PlatformTrackingRepository.class).toInstance(trackingRepository);
