@@ -4069,3 +4069,13 @@ The platform tracking endpoint received a narrow HTTP error-mapping correction a
 This verifies the tested DynamicFeature registration behavior and the repository build at that commit. It does **not** establish live HTTP/Jersey end-to-end behavior, PostgreSQL transaction compatibility, or production query-plan performance. Those remain explicit validation items. The tracking endpoint remains development-only; no production migration, deployment, administrator enrollment, or customer data exposure has occurred.
 
 **Next:** continue with the remaining route/API integration and PostgreSQL-compatible verification. Keep platform oversight opt-in and do not broaden inherited Traccar APIs.
+
+
+## Platform capability filter registration — duplicate-registration correction (2026-12-22)
+
+- Removed `@Provider` and the class-level `@TraklPlatformAccess` annotation from `TraklPlatformAccessFilter`.
+- `TraklPlatformAccessDynamicFeature` is now the sole registration mechanism. It binds a filter instance to the exact capability declared on each protected resource method or class.
+- Added a regression test asserting that the filter is not independently discoverable as a provider and does not carry a second class-level capability annotation. Existing DynamicFeature tests cover method-level override and class-level fallback.
+- Full Gradle build passed in GitHub Actions run #428, head commit `4424b9f400f3a38891a15e548a84b8105416bffb`.
+- Verification boundary: this confirms annotation/registration logic through unit tests and mocked Jersey feature registration. It is not a live HTTP/Jersey end-to-end test. Repository transaction tests remain H2-based; PostgreSQL behavior and production query performance have not been verified.
+- No production migration, deployment, administrator enrollment, or customer data exposure occurred.
