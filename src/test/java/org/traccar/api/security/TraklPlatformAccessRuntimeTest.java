@@ -16,15 +16,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.traccar.Main;
-import org.traccar.database.StatisticsManager;
 import org.traccar.api.DateParameterConverterProvider;
 import org.traccar.api.resource.PlatformTrackingResource;
+import org.traccar.database.StatisticsManager;
 import org.traccar.trakl.domain.PlatformTrackingRepository;
 import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
 import org.traccar.trakl.domain.TraklPlatformStaff;
-import org.traccar.trakl.domain.TraklPlatformStaffRole;
 import org.traccar.model.User;
+import org.traccar.trakl.domain.TraklPlatformStaffRole;
 import org.traccar.web.McpApiInvoker;
 
 import jakarta.annotation.Priority;
@@ -160,7 +160,6 @@ public class TraklPlatformAccessRuntimeTest {
                 eq(200), eq(0), eq("runtime authorization test"));
     }
 
-
     @Test
     public void mcpInvokerInheritsPlatformRouteAuthorization() {
         Map<String, Object> arguments = Map.of(
@@ -170,7 +169,9 @@ public class TraklPlatformAccessRuntimeTest {
         RuntimeException error = assertThrows(RuntimeException.class, () -> mcpApiInvoker.invoke(
                 "GET", "/platform/customers/1/devices/22/positions", arguments, "Bearer valid-token"));
 
-        assertTrue(error.getMessage().contains("status 403"), error.getMessage());
+        verify(loginService).login("Bearer", "valid-token");
+        assertTrue(error.getMessage().contains("status 403"),
+                "Unexpected MCP authorization response: " + error.getMessage());
         verify(trackingRepository, never()).readDevicePositions(
                 ArgumentMatchers.any(), ArgumentMatchers.anyLong(), ArgumentMatchers.anyInt(),
                 ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.anyInt(),
