@@ -50,13 +50,13 @@ import java.security.Principal;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
@@ -75,7 +75,7 @@ public class TraklReportAccessRuntimeTest {
     private static Injector previousInjector;
     private static TraklIdentityResolver identityResolver;
     private static TraklReportDeviceAuthorizationService authorizationService;
-    private static RouteReportProvider routeReportProvider;
+    private static SummaryReportProvider summaryReportProvider;
     private static TraklCustomerContext customerContext;
     private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
 
@@ -87,7 +87,7 @@ public class TraklReportAccessRuntimeTest {
 
         identityResolver = mock(TraklIdentityResolver.class);
         authorizationService = mock(TraklReportDeviceAuthorizationService.class);
-        routeReportProvider = mock(RouteReportProvider.class);
+        summaryReportProvider = mock(SummaryReportProvider.class);
         customerContext = new TraklCustomerContext(
                 1, 2, (int) CUSTOMER_USER_ID, TraklCustomerType.RETAIL, TraklRole.RETAIL_OWNER);
 
@@ -100,15 +100,15 @@ public class TraklReportAccessRuntimeTest {
         when(authorizationService.findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), anyCollection(), anyCollection()))
                 .thenReturn(Set.of(11L, 33L));
-        when(routeReportProvider.getObjects(
-                anyLong(), anyCollection(), anyCollection(), any(), any())).thenReturn(Stream.empty());
+        when(summaryReportProvider.getObjects(
+                anyLong(), anyCollection(), anyCollection(), any(), any(), anyBoolean())).thenReturn(List.of());
 
         Injector injector = Guice.createInjector(new AbstractModule() {
             @Override
             protected void configure() {
                 bind(TraklIdentityResolver.class).toInstance(identityResolver);
                 bind(TraklReportDeviceAuthorizationService.class).toInstance(authorizationService);
-                bind(RouteReportProvider.class).toInstance(routeReportProvider);
+                bind(SummaryReportProvider.class).toInstance(summaryReportProvider);
                 bind(Config.class).toInstance(mock(Config.class));
                 bind(CombinedReportProvider.class).toInstance(mock(CombinedReportProvider.class));
                 bind(EventsReportProvider.class).toInstance(mock(EventsReportProvider.class));
@@ -153,21 +153,20 @@ public class TraklReportAccessRuntimeTest {
 
     @BeforeEach
     public void clearRepositoryInvocations() {
-        clearInvocations(authorizationService, routeReportProvider);
+        clearInvocations(authorizationService, summaryReportProvider);
     }
 
     @Test
     public void customerReportUsesOnlyAuthorizedDeviceIntersection() throws Exception {
         HttpResponse<String> response = get(CUSTOMER_USER_ID);
 
-        System.out.println("Report runtime response: " + response.statusCode() + " " + response.body());
         assertEquals(200, response.statusCode(), response.body());
         verify(authorizationService).findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), anyCollection(), anyCollection());
-        verify(routeReportProvider).getObjects(
+        verify(summaryReportProvider).getObjects(
                 eq(CUSTOMER_USER_ID), org.mockito.ArgumentMatchers.argThat(ids ->
                         Set.copyOf(ids).equals(Set.of(11L, 33L))),
-                eq(List.of()), any(), any());
+                eq(List.of()), any(), any(), eq(false));
         assertTrue(response.body().isEmpty() || response.body().equals("[]"));
     }
 
@@ -178,14 +177,14 @@ public class TraklReportAccessRuntimeTest {
         assertEquals(403, response.statusCode());
         verify(authorizationService, never()).findAuthorizedDeviceIds(
                 any(), anyLong(), anyCollection(), anyCollection());
-        verify(routeReportProvider, never()).getObjects(
-                anyLong(), anyCollection(), anyCollection(), any(), any());
+        verify(summaryReportProvider, never()).getObjects(
+                anyLong(), anyCollection(), anyCollection(), any(), any(), anyBoolean());
     }
 
     private static HttpResponse<String> get(long userId) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:" + port
-                        + "/reports/route?deviceId=11&deviceId=22&deviceId=33"))
+                        + "/reports/summary?deviceId=11&deviceId=22&deviceId=33"))
                 .header("X-Test-User", Long.toString(userId))
                 .GET()
                 .build();
