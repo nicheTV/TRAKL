@@ -43,6 +43,7 @@ import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
 import org.traccar.trakl.domain.TraklOperatorAccessGuard;
+import org.traccar.trakl.domain.TraklIdentityResolver;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -85,19 +86,30 @@ public class ConnectionManager implements BroadcastInterface {
     private final BroadcastService broadcastService;
     private final DeviceLookupService deviceLookupService;
     private final TraklOperatorAccessGuard traklOperatorAccessGuard;
+    private final TraklIdentityResolver traklIdentityResolver;
 
     private final Map<Long, Set<UpdateListener>> listeners = new HashMap<>();
     private final Map<Long, Set<Long>> userDevices = new HashMap<>();
     private final Map<Long, Set<Long>> deviceUsers = new HashMap<>();
     private final Set<Long> fleetOperatorUsers = new HashSet<>();
+    private final Map<Long, Boolean> connectedUserAdministrators = new HashMap<>();
     private boolean operatorAccessRefreshFailed;
+
+    public ConnectionManager(
+            Config config, CacheManager cacheManager, Storage storage,
+            NotificationManager notificationManager, BroadcastService broadcastService,
+            DeviceLookupService deviceLookupService, DeviceUpdateManager deviceUpdateManager,
+            TraklOperatorAccessGuard traklOperatorAccessGuard) {
+        this(config, cacheManager, storage, notificationManager, broadcastService,
+                deviceLookupService, deviceUpdateManager, traklOperatorAccessGuard, null);
+    }
 
     @Inject
     public ConnectionManager(
             Config config, CacheManager cacheManager, Storage storage,
             NotificationManager notificationManager, BroadcastService broadcastService,
             DeviceLookupService deviceLookupService, DeviceUpdateManager deviceUpdateManager,
-            TraklOperatorAccessGuard traklOperatorAccessGuard) {
+            TraklOperatorAccessGuard traklOperatorAccessGuard, TraklIdentityResolver traklIdentityResolver) {
         this.config = config;
         this.cacheManager = cacheManager;
         this.storage = storage;
@@ -106,6 +118,7 @@ public class ConnectionManager implements BroadcastInterface {
         this.broadcastService = broadcastService;
         this.deviceLookupService = deviceLookupService;
         this.traklOperatorAccessGuard = traklOperatorAccessGuard;
+        this.traklIdentityResolver = traklIdentityResolver;
         deviceTimeout = config.getLong(Keys.STATUS_TIMEOUT);
         showUnknownDevices = config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES);
         broadcastService.registerListener(this);
@@ -329,6 +342,7 @@ public class ConnectionManager implements BroadcastInterface {
                 iterator.remove();
                 var devices = userDevices.remove(userId);
                 fleetOperatorUsers.remove(userId);
+                connectedUserAdministrators.remove(userId);
                 if (devices != null) {
                     devices.forEach(deviceId -> deviceUsers.computeIfPresent(deviceId, (id, userIds) -> {
                         userIds.remove(userId);
@@ -341,6 +355,21 @@ public class ConnectionManager implements BroadcastInterface {
         }
 
         try {
+            if (traklIdentityResolver != null && !activeUserIds.isEmpty()) {
+                Set<Long> validCustomerUserIds = traklIdentityResolver.resolveActiveCustomerUserIds(activeUserIds);
+                List<Long> revokedUserIds = activeUserIds.stream()
+                        .filter(userId -> !Boolean.TRUE.equals(connectedUserAdministrators.get(userId)))
+                        .filter(userId -> !validCustomerUserIds.contains(userId))
+                        .toList();
+                for (long userId : revokedUserIds) {
+                    removeUserDevices(userId);
+                    connectedUserAdministrators.remove(userId);
+                    for (UpdateListener listener : List.copyOf(listeners.getOrDefault(userId, Set.of()))) {
+                        listener.onRevokeIdentity();
+                    }
+                }
+                activeUserIds.removeAll(revokedUserIds);
+            }
             Set<Long> operatorUserIds = traklOperatorAccessGuard.getFleetOperatorUserIds(activeUserIds);
             boolean restoreAllSubscriptions = operatorAccessRefreshFailed;
             operatorAccessRefreshFailed = false;
@@ -521,6 +550,9 @@ public class ConnectionManager implements BroadcastInterface {
     public interface UpdateListener {
         void onKeepalive();
 
+        default void onRevokeIdentity() {
+        }
+
         void onUpdateUser(User user);
 
         void onRevokeToken(long tokenId);
@@ -535,6 +567,11 @@ public class ConnectionManager implements BroadcastInterface {
     }
 
     public synchronized void addListener(long userId, UpdateListener listener) throws StorageException {
+        addListener(userId, false, listener);
+    }
+
+    public synchronized void addListener(long userId, boolean administrator, UpdateListener listener)
+            throws StorageException {
         var set = listeners.get(userId);
         if (set == null || set.isEmpty()) {
             if (set != null) {
@@ -543,6 +580,7 @@ public class ConnectionManager implements BroadcastInterface {
             }
             set = new CopyOnWriteArraySet<>();
             listeners.put(userId, set);
+            connectedUserAdministrators.put(userId, administrator);
 
             try {
                 if (traklOperatorAccessGuard.isFleetOperator(userId)) {
