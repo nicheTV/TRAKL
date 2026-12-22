@@ -13,15 +13,23 @@ import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.FeatureContext;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
+import jakarta.ws.rs.ext.Provider;
 import java.lang.reflect.Method;
 import java.util.Date;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class TraklPlatformAccessDynamicFeatureTest {
+
+    @Test
+    public void filterIsNotDiscoveredAsASecondGlobalProvider() {
+        assertFalse(TraklPlatformAccessFilter.class.isAnnotationPresent(Provider.class));
+        assertFalse(TraklPlatformAccessFilter.class.isAnnotationPresent(TraklPlatformAccess.class));
+    }
 
     @Test
     public void registersMethodCapabilityInPreferenceToClassCapability() throws Exception {
