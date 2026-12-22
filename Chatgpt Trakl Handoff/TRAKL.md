@@ -4217,3 +4217,13 @@ Implemented connected-session identity revalidation on the existing `ConnectionM
 **Verification boundary:** automated CI tests and full build passed. This does not constitute a live production WebSocket/Neon test or production deployment. No production migration, deployment, staff enrollment, or customer data access was performed. The existing top-level administrator account remains untouched.
 
 **Next:** continue with MCP runtime authorization coverage and remaining inherited REST route enforcement. Keep generic WebSocket access limited to active customer identities; platform tracking oversight remains through the separate audited REST path.
+
+
+## MCP platform tracking route exposure — corrected verification scope (2026-12-22)
+
+- The platform tracking oversight route `GET /platform/customers/{customerId}/devices/{deviceId}/positions` is not marked `x-mcp: true` in the root `openapi.yaml`; it is therefore not included in `McpToolRegistry` and is not callable by an ordinary MCP client through the published tool surface.
+- The previous direct `McpApiInvoker` test attempted to invoke an arbitrary route that is not an MCP tool. It failed before demonstrating an authorization result and has been removed; it must not be reported as proof of an MCP authorization bypass or proof that the route's guard works over MCP.
+- Replaced it with a focused registry test asserting the platform tracking route is absent from the published MCP tool list. This verifies exposure exclusion, not general MCP authorization inheritance.
+- `McpApiInvoker` still constructs its internal Jersey application from `ApiResourceConfig.create()`, which registers the standard authentication filter and TRAKL customer/platform route enforcement components. This is source-level wiring evidence only; it does not close inherited Traccar API authorization gaps for other `x-mcp: true` routes.
+- MCP tools that are exposed remain subject to the same REST route authorization actually present on their underlying resource. Any unguarded inherited REST route remains an MCP risk if exposed as a tool. The broader route-by-route authorization audit and shared customer boundary work remain required.
+- Test replacement and cleanup are committed on `trakl-phase1-domain-foundation`; CI verification is pending as of this handoff update. No production changes.
