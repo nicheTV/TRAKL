@@ -15,9 +15,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.traccar.Main;
 import org.traccar.api.resource.ReportResource;
+import org.traccar.api.resource.PositionResource;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.helper.LogAction;
+import org.traccar.model.Position;
+import org.traccar.reports.CsvExportProvider;
+import org.traccar.reports.GpxExportProvider;
+import org.traccar.reports.KmlExportProvider;
 import org.traccar.reports.CombinedReportProvider;
 import org.traccar.reports.DevicesReportProvider;
 import org.traccar.reports.EventsReportProvider;
@@ -100,6 +105,9 @@ public class TraklReportAccessRuntimeTest {
         when(authorizationService.findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), anyCollection(), anyCollection()))
                 .thenReturn(Set.of(11L, 33L));
+        when(authorizationService.findAuthorizedDeviceIds(
+                eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(22L)), anyCollection()))
+                .thenReturn(Set.of());
         when(summaryReportProvider.getObjects(
                 anyLong(), anyCollection(), anyCollection(), any(), any(), anyBoolean())).thenReturn(List.of());
 
@@ -109,6 +117,9 @@ public class TraklReportAccessRuntimeTest {
                 bind(TraklIdentityResolver.class).toInstance(identityResolver);
                 bind(TraklReportDeviceAuthorizationService.class).toInstance(authorizationService);
                 bind(SummaryReportProvider.class).toInstance(summaryReportProvider);
+                bind(KmlExportProvider.class).toInstance(mock(KmlExportProvider.class));
+                bind(CsvExportProvider.class).toInstance(mock(CsvExportProvider.class));
+                bind(GpxExportProvider.class).toInstance(mock(GpxExportProvider.class));
                 bind(Config.class).toInstance(mock(Config.class));
                 bind(CombinedReportProvider.class).toInstance(mock(CombinedReportProvider.class));
                 bind(EventsReportProvider.class).toInstance(mock(EventsReportProvider.class));
@@ -129,6 +140,7 @@ public class TraklReportAccessRuntimeTest {
 
         ResourceConfig resourceConfig = new ResourceConfig();
         resourceConfig.register(ReportResource.class);
+        resourceConfig.register(PositionResource.class);
         resourceConfig.register(TraklCustomerAccessFilter.class);
         resourceConfig.register(TestPrincipalFilter.class);
 
@@ -181,10 +193,22 @@ public class TraklReportAccessRuntimeTest {
                 anyLong(), anyCollection(), anyCollection(), any(), any(), anyBoolean());
     }
 
+    @Test
+    public void traccarPermittedButUnassignedPositionDeviceIsDenied() throws Exception {
+        HttpResponse<String> response = get(CUSTOMER_USER_ID, "/positions?deviceId=22");
+
+        assertEquals(403, response.statusCode());
+        verify(authorizationService).findAuthorizedDeviceIds(
+                eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(22L)), anyCollection());
+    }
+
     private static HttpResponse<String> get(long userId) throws Exception {
+        return get(userId, "/reports/summary?deviceId=11&deviceId=22&deviceId=33");
+    }
+
+    private static HttpResponse<String> get(long userId, String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://localhost:" + port
-                        + "/reports/summary?deviceId=11&deviceId=22&deviceId=33"))
+                .uri(URI.create("http://localhost:" + port + path))
                 .header("X-Test-User", Long.toString(userId))
                 .GET()
                 .build();
