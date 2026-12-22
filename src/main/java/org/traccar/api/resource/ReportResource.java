@@ -19,8 +19,6 @@ package org.traccar.api.resource;
 import org.traccar.api.SimpleObjectResource;
 import org.traccar.api.security.TraklCustomerAccess;
 import org.traccar.api.security.TraklCustomerAccessFilter;
-import org.traccar.trakl.domain.TraklCustomerContext;
-import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 import org.traccar.helper.LogAction;
@@ -44,6 +42,8 @@ import org.traccar.reports.model.StopReportItem;
 import org.traccar.reports.model.SummaryReportItem;
 import org.traccar.reports.model.TripReportItem;
 import org.traccar.storage.StorageException;
+import org.traccar.trakl.domain.TraklCustomerContext;
+import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
