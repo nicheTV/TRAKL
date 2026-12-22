@@ -82,7 +82,7 @@ public class AsyncSocket implements Session.Listener.AutoDemanding, ConnectionMa
         try {
             Map<String, Collection<?>> data = new HashMap<>();
             data.put(KEY_POSITIONS, PositionUtil.getLatestPositions(storage, userId));
-            connectionManager.addListener(userId, this);
+            connectionManager.addListener(userId, false, this);
             if (tokenId != null && storage.getObject(RevokedToken.class, new Request(
                     new Columns.All(), new Condition.Equals("id", tokenId))) != null) {
                 invalidate();
@@ -122,6 +122,11 @@ public class AsyncSocket implements Session.Listener.AutoDemanding, ConnectionMa
     @Override
     public void onKeepalive() {
         sendData(new HashMap<>());
+    }
+
+    @Override
+    public void onRevokeIdentity() {
+        invalidate();
     }
 
     @Override
