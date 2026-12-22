@@ -164,6 +164,53 @@ public class PlatformTrackingPostgresIntegrationTest {
         assertEquals(0, countAuditEvents());
     }
 
+    @Test
+    public void selectiveHistoryQueryUsesExistingTraccarDeviceTimeIndex() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    CREATE INDEX position_deviceid_fixtime
+                    ON tc_positions (deviceid, fixtime)
+                    """);
+            statement.execute("""
+                    INSERT INTO tc_positions
+                        (id, deviceid, fixtime, valid, latitude, longitude, speed, course, accuracy)
+                    SELECT value, (value % 200) + 1,
+                           TIMESTAMP '2026-01-01 00:00:00' + value * INTERVAL '1 second',
+                           TRUE, 17.9, -76.8, 12, 90, 4
+                    FROM generate_series(4, 200003) AS value
+                    """);
+            statement.execute("ANALYZE tc_positions");
+            try (var resultSet = statement.executeQuery("""
+                    EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
+                    SELECT p.id, p.fixtime, p.valid, p.latitude, p.longitude,
+                           p.speed, p.course, p.accuracy
+                    FROM tc_positions p
+                    INNER JOIN trakl_customer_resources r
+                        ON r.device_id = p.deviceid
+                       AND r.customer_id = 10
+                       AND r.resource_type = 'DEVICE'
+                       AND r.status = 'ACTIVE'
+                    INNER JOIN trakl_customers c
+                        ON c.id = r.customer_id
+                       AND c.status = 'ACTIVE'
+                    WHERE p.deviceid = 42
+                      AND p.fixtime >= TIMESTAMP '2026-01-02 00:00:00'
+                      AND p.fixtime < TIMESTAMP '2026-01-03 00:00:00'
+                    ORDER BY p.fixtime DESC, p.id DESC
+                    LIMIT 200 OFFSET 0
+                    """)) {
+                StringBuilder plan = new StringBuilder();
+                while (resultSet.next()) {
+                    plan.append(resultSet.getString(1)).append('\n');
+                }
+                assertEquals(true, plan.toString().contains("position_deviceid_fixtime"),
+                        "Selective tracking history query should use Traccar's existing device/time index. Plan: "
+                                + plan);
+            }
+        }
+    }
+
     private int countAuditEvents() throws Exception {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement();
