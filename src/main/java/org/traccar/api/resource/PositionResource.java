@@ -16,6 +16,8 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.BaseResource;
+import org.traccar.api.security.TraklCustomerAccess;
+import org.traccar.api.security.TraklCustomerAccessFilter;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 import org.traccar.helper.model.PositionUtil;
@@ -31,6 +33,8 @@ import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
+import org.traccar.trakl.domain.TraklCustomerContext;
+import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -42,6 +46,8 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -50,12 +56,14 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.xml.stream.XMLStreamException;
 
 @Path("positions")
+@TraklCustomerAccess
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class PositionResource extends BaseResource {
@@ -72,6 +80,28 @@ public class PositionResource extends BaseResource {
     @Inject
     private Config config;
 
+    @Inject
+    private TraklReportDeviceAuthorizationService reportDeviceAuthorizationService;
+
+    @Context
+    private ContainerRequestContext requestContext;
+
+    private Set<Long> authorizedDeviceIds(List<Long> requestedDeviceIds) throws StorageException {
+        TraklCustomerContext context = (TraklCustomerContext) requestContext.getProperty(
+                TraklCustomerAccessFilter.CUSTOMER_CONTEXT_PROPERTY);
+        if (context == null) {
+            throw new SecurityException("An active TRAKL customer context is required for positions");
+        }
+        return reportDeviceAuthorizationService.findAuthorizedDeviceIds(
+                context, getUserId(), requestedDeviceIds, List.of());
+    }
+
+    private void requireAuthorizedDevice(long deviceId) throws StorageException {
+        if (!authorizedDeviceIds(List.of(deviceId)).contains(deviceId)) {
+            throw new SecurityException("Device is not assigned to the active TRAKL customer");
+        }
+    }
+
     @GET
     public Stream<Position> getJson(
             @QueryParam("deviceId") long deviceId, @QueryParam("id") List<Long> positionIds,
@@ -87,8 +117,11 @@ public class PositionResource extends BaseResource {
                 permissionsService.checkPermission(Device.class, getUserId(), position.getDeviceId());
                 positions.add(position);
             }
-            return positions.stream();
+            Set<Long> authorizedIds = authorizedDeviceIds(
+                    positions.stream().map(Position::getDeviceId).distinct().toList());
+            return positions.stream().filter(position -> authorizedIds.contains(position.getDeviceId()));
         } else if (deviceId > 0) {
+            requireAuthorizedDevice(deviceId);
             permissionsService.checkPermission(Device.class, getUserId(), deviceId);
             if (from != null && to != null) {
                 permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
@@ -106,7 +139,9 @@ public class PositionResource extends BaseResource {
                 return Stream.ofNullable(PositionUtil.getLatestPosition(storage, deviceId));
             }
         } else {
-            return PositionUtil.getLatestPositions(storage, getUserId()).stream();
+            Set<Long> authorizedIds = authorizedDeviceIds(List.of());
+            return PositionUtil.getLatestPositions(storage, getUserId()).stream()
+                    .filter(position -> authorizedIds.contains(position.getDeviceId()));
         }
     }
 
@@ -120,6 +155,7 @@ public class PositionResource extends BaseResource {
         Position position = storage.getObject(Position.class, new Request(
                 new Columns.All(), new Condition.Equals("id", positionId)));
         permissionsService.checkPermission(Device.class, getUserId(), position.getDeviceId());
+        requireAuthorizedDevice(position.getDeviceId());
 
         if (business) {
             position.set(Position.KEY_BUSINESS, true);
@@ -155,6 +191,7 @@ public class PositionResource extends BaseResource {
             @QueryParam("from") Date from, @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkWrite(getUserId());
         permissionsService.checkPermission(Device.class, getUserId(), deviceId);
+        requireAuthorizedDevice(deviceId);
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getReadonly);
 
         var conditions = new LinkedList<Condition>();
@@ -171,6 +208,7 @@ public class PositionResource extends BaseResource {
             @PathParam("extension") String extension,
             @QueryParam("deviceId") long deviceId, @QueryParam("geofenceId") long geofenceId,
             @QueryParam("from") Date from, @QueryParam("to") Date to) throws StorageException {
+        requireAuthorizedDevice(deviceId);
         permissionsService.checkPermission(Device.class, getUserId(), deviceId);
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         StreamingOutput stream = output -> {
@@ -201,6 +239,7 @@ public class PositionResource extends BaseResource {
     public Response getCsv(
             @QueryParam("deviceId") long deviceId, @QueryParam("geofenceId") long geofenceId,
             @QueryParam("from") Date from, @QueryParam("to") Date to) throws StorageException {
+        requireAuthorizedDevice(deviceId);
         permissionsService.checkPermission(Device.class, getUserId(), deviceId);
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         StreamingOutput stream = output -> {
@@ -220,6 +259,7 @@ public class PositionResource extends BaseResource {
     public Response getGpx(
             @QueryParam("deviceId") long deviceId, @QueryParam("geofenceId") long geofenceId,
             @QueryParam("from") Date from, @QueryParam("to") Date to) throws StorageException {
+        requireAuthorizedDevice(deviceId);
         permissionsService.checkPermission(Device.class, getUserId(), deviceId);
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         StreamingOutput stream = output -> {
