@@ -1,5 +1,6 @@
 package org.traccar.api.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.traccar.Main;
+import org.traccar.database.StatisticsManager;
 import org.traccar.api.DateParameterConverterProvider;
 import org.traccar.api.resource.PlatformTrackingResource;
 import org.traccar.trakl.domain.PlatformTrackingRepository;
@@ -22,6 +24,8 @@ import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
 import org.traccar.trakl.domain.TraklPlatformStaff;
 import org.traccar.trakl.domain.TraklPlatformStaffRole;
+import org.traccar.model.User;
+import org.traccar.web.McpApiInvoker;
 
 import jakarta.annotation.Priority;
 import jakarta.ws.rs.Priorities;
@@ -38,8 +42,11 @@ import java.security.Principal;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.eq;
@@ -58,6 +65,8 @@ public class TraklPlatformAccessRuntimeTest {
     private static Field injectorField;
     private static Injector previousInjector;
     private static TraklIdentityResolver identityResolver;
+    private static LoginService loginService;
+    private static McpApiInvoker mcpApiInvoker;
     private static PlatformTrackingRepository trackingRepository;
     private static TraklPlatformStaff platformAdmin;
     private static TraklPlatformStaff platformOperations;
@@ -70,6 +79,13 @@ public class TraklPlatformAccessRuntimeTest {
         previousInjector = (Injector) injectorField.get(null);
 
         identityResolver = mock(TraklIdentityResolver.class);
+        loginService = mock(LoginService.class);
+        StatisticsManager statisticsManager = mock(StatisticsManager.class);
+        User operationsUser = new User();
+        operationsUser.setId(OPERATIONS_USER_ID);
+        operationsUser.setAdministrator(false);
+        when(loginService.login("Bearer", "valid-token")).thenReturn(new LoginResult(operationsUser));
+        mcpApiInvoker = new McpApiInvoker(new ObjectMapper());
         trackingRepository = mock(PlatformTrackingRepository.class);
         platformAdmin = new TraklPlatformStaff(1, ADMIN_USER_ID, TraklPlatformStaffRole.PLATFORM_ADMIN);
         platformOperations = new TraklPlatformStaff(2, OPERATIONS_USER_ID,
@@ -85,6 +101,8 @@ public class TraklPlatformAccessRuntimeTest {
             @Override
             protected void configure() {
                 bind(TraklIdentityResolver.class).toInstance(identityResolver);
+                bind(LoginService.class).toInstance(loginService);
+                bind(StatisticsManager.class).toInstance(statisticsManager);
                 bind(TraklPlatformAuthorizationService.class).toInstance(new TraklPlatformAuthorizationService());
                 bind(PlatformTrackingRepository.class).toInstance(trackingRepository);
             }
@@ -140,6 +158,23 @@ public class TraklPlatformAccessRuntimeTest {
         verify(trackingRepository).readDevicePositions(
                 eq(platformAdmin), eq(1L), eq(22), any(Instant.class), any(Instant.class),
                 eq(200), eq(0), eq("runtime authorization test"));
+    }
+
+
+    @Test
+    public void mcpInvokerInheritsPlatformRouteAuthorization() {
+        Map<String, Object> arguments = Map.of(
+                "from", "2026-12-20T00:00:00Z",
+                "to", "2026-12-21T00:00:00Z");
+
+        RuntimeException error = assertThrows(RuntimeException.class, () -> mcpApiInvoker.invoke(
+                "GET", "/platform/customers/1/devices/22/positions", arguments, "Bearer valid-token"));
+
+        assertTrue(error.getMessage().contains("status 403"), error.getMessage());
+        verify(trackingRepository, never()).readDevicePositions(
+                ArgumentMatchers.any(), ArgumentMatchers.anyLong(), ArgumentMatchers.anyInt(),
+                ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.anyInt(),
+                ArgumentMatchers.anyInt(), ArgumentMatchers.anyString());
     }
 
     private static HttpResponse<String> get(long userId) throws Exception {
