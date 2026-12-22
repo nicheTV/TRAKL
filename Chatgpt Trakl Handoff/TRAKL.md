@@ -4103,3 +4103,29 @@ The tracking endpoint now has an in-process HTTP/Jersey runtime test, not only i
 The route remains a narrowly scoped, read-only development endpoint. No production migration, deployment, administrator enrollment, or customer data exposure has occurred. The existing top-level administrator account remains untouched.
 
 **Next:** add PostgreSQL-compatible integration verification for the audited tracking repository transaction and review query behavior without adding speculative indexes. Keep inherited Traccar position/report APIs and all other platform routes closed to staff unless separately scoped, guarded and tested.
+
+
+
+## Platform tracking PostgreSQL transaction integration — CI checkpoint (2026-12-22)
+
+Added `PlatformTrackingPostgresIntegrationTest` on the development branch. The existing GitHub Actions workflow provisions a PostgreSQL 16 service and supplies dedicated test-only connection variables; the test uses an isolated, randomly named schema and drops it after each test.
+
+Coverage:
+- Successful tracking read returns only the requested active customer/device's position and commits one audit event.
+- A retired assignment is rejected and leaves no audit event.
+- Revoked staff is rejected and leaves no audit event.
+- Exercises the production repository's PostgreSQL transaction, `SELECT ... FOR UPDATE`, parameter binding and audit/position query path against PostgreSQL rather than H2.
+
+GitHub Actions **Build Project run #435** passed:
+- Run: https://github.com/nicheTV/TRAKL/actions/runs/50956938169
+- Commit: `cc0c509e4b0c52984d1c67bef2f4bad2f6a4390d`
+- Full `./gradlew build --no-daemon --stacktrace`: success.
+- PostgreSQL 16 service initialization, Redis setup, build and cleanup steps: success.
+
+The workflow sets `TRAKL_TEST_POSTGRES_URL`, `TRAKL_TEST_POSTGRES_USER` and `TRAKL_TEST_POSTGRES_PASSWORD`, so the integration test's environment assumptions are satisfied in this run. The test schema is isolated from the default database schema and is removed after each test.
+
+**Remaining limitations:** this test creates a minimal PostgreSQL schema matching the repository's queried columns; it does not apply the full Liquibase migration chain or test against a copy of production data. No realistic-volume query-plan benchmark has been performed. Production Neon compatibility is not directly tested. The embedded Jetty/Jersey test still uses mocked identity/repository dependencies.
+
+No Neon or production database was accessed. No production migration, deployment, administrator enrollment, or customer data exposure occurred. The existing top-level administrator account remains untouched.
+
+**Next:** review query-plan behavior with representative synthetic position volume using the PostgreSQL test environment; do not add indexes unless measured plans show a material need. Continue to keep platform oversight routes narrowly scoped and development-only.
