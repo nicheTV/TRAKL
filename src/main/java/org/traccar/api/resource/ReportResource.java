@@ -54,6 +54,7 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
@@ -112,13 +113,16 @@ public class ReportResource extends SimpleObjectResource<Report> {
     @Context
     private HttpServletRequest request;
 
+    @Context
+    private ContainerRequestContext requestContext;
+
     public ReportResource() {
         super(Report.class, "description", List.of("description"));
     }
 
     private List<Long> authorizedDeviceIds(Collection<Long> requestedDeviceIds,
             Collection<Long> requestedGroupIds) throws StorageException {
-        TraklCustomerContext context = (TraklCustomerContext) request.getAttribute(
+        TraklCustomerContext context = (TraklCustomerContext) requestContext.getProperty(
                 TraklCustomerAccessFilter.CUSTOMER_CONTEXT_PROPERTY);
         if (context == null) {
             throw new SecurityException("An active TRAKL customer context is required for reports");
