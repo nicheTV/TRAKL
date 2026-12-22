@@ -52,6 +52,7 @@ import java.net.SocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -356,19 +357,18 @@ public class ConnectionManager implements BroadcastInterface {
 
         try {
             if (traklIdentityResolver != null && !activeUserIds.isEmpty()) {
-                Set<Long> validCustomerUserIds = traklIdentityResolver.resolveActiveCustomerUserIds(activeUserIds);
-                List<Long> revokedUserIds = activeUserIds.stream()
-                        .filter(userId -> !Boolean.TRUE.equals(connectedUserAdministrators.get(userId)))
-                        .filter(userId -> !validCustomerUserIds.contains(userId))
-                        .toList();
-                for (long userId : revokedUserIds) {
-                    removeUserDevices(userId);
-                    connectedUserAdministrators.remove(userId);
-                    for (UpdateListener listener : List.copyOf(listeners.getOrDefault(userId, Set.of()))) {
-                        listener.onRevokeIdentity();
-                    }
+                try {
+                    Set<Long> validCustomerUserIds = traklIdentityResolver.resolveActiveCustomerUserIds(activeUserIds);
+                    List<Long> revokedUserIds = activeUserIds.stream()
+                            .filter(userId -> !validCustomerUserIds.contains(userId))
+                            .toList();
+                    revokeConnectedUsers(revokedUserIds);
+                    activeUserIds.removeAll(revokedUserIds);
+                } catch (RuntimeException error) {
+                    LOGGER.warn("Failed to refresh connected TRAKL customer identities", error);
+                    revokeConnectedUsers(activeUserIds);
+                    activeUserIds.clear();
                 }
-                activeUserIds.removeAll(revokedUserIds);
             }
             Set<Long> operatorUserIds = traklOperatorAccessGuard.getFleetOperatorUserIds(activeUserIds);
             boolean restoreAllSubscriptions = operatorAccessRefreshFailed;
@@ -477,6 +477,16 @@ public class ConnectionManager implements BroadcastInterface {
         for (var entry : listeners.entrySet()) {
             if (!entry.getValue().isEmpty()) {
                 updateUserDevices(entry.getKey());
+            }
+        }
+    }
+
+    private void revokeConnectedUsers(Collection<Long> userIds) {
+        for (long userId : userIds) {
+            removeUserDevices(userId);
+            connectedUserAdministrators.remove(userId);
+            for (UpdateListener listener : List.copyOf(listeners.getOrDefault(userId, Set.of()))) {
+                listener.onRevokeIdentity();
             }
         }
     }
