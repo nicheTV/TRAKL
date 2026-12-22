@@ -4308,5 +4308,5 @@ Source investigation is complete enough to begin the shared report-device bounda
 ### Verification status
 - Code and tests are committed to `trakl-phase1-domain-foundation`.
 - CI run #488 (`50989085813`) is queued against `daac87a1c078db71eee580bb935a47e506abd36d`; do not mark the implementation verified until the full Gradle build passes.
-- Runtime/Jersey tests proving report route filter wiring and an explicit provider-level Traccar/TRA KL intersection test remain follow-up verification. Existing customer filter runtime tests and existing report-provider tests are not a substitute for these new integration checks.
+- Runtime/Jersey tests proving report route filter wiring and an explicit provider-level Traccar/TRAKL intersection test remain follow-up verification. Existing customer filter runtime tests and existing report-provider tests are not a substitute for these new integration checks.
 - No production database, schema, deployment, configuration, or command behavior changed.
