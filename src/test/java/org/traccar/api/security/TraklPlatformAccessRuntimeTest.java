@@ -11,6 +11,7 @@ import org.glassfish.jersey.server.ResourceConfig;
 import org.glassfish.jersey.servlet.ServletContainer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.traccar.Main;
@@ -30,6 +31,7 @@ import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.ext.Provider;
 import java.lang.reflect.Field;
 import java.net.URI;
+import java.security.Principal;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -39,6 +41,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -113,6 +116,11 @@ public class TraklPlatformAccessRuntimeTest {
         }
     }
 
+    @BeforeEach
+    public void clearRepositoryInvocations() {
+        clearInvocations(trackingRepository);
+    }
+
     @Test
     public void platformOperationsCannotReadCustomerTracking() throws Exception {
         HttpResponse<String> response = get(OPERATIONS_USER_ID);
@@ -160,7 +168,7 @@ public class TraklPlatformAccessRuntimeTest {
             long userId = Long.parseLong(request.getHeaderString("X-Test-User"));
             request.setSecurityContext(new SecurityContext() {
                 @Override
-                public java.security.Principal getUserPrincipal() {
+                public Principal getUserPrincipal() {
                     return new UserPrincipal(userId, new Date(), 1L, false);
                 }
 
