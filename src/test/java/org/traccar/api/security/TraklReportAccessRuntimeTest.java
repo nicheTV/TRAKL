@@ -160,6 +160,7 @@ public class TraklReportAccessRuntimeTest {
     public void customerReportUsesOnlyAuthorizedDeviceIntersection() throws Exception {
         HttpResponse<String> response = get(CUSTOMER_USER_ID);
 
+        System.out.println("Report runtime response: " + response.statusCode() + " " + response.body());
         assertEquals(200, response.statusCode(), response.body());
         verify(authorizationService).findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), anyCollection(), anyCollection());
