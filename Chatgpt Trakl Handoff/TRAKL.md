@@ -4129,3 +4129,13 @@ The workflow sets `TRAKL_TEST_POSTGRES_URL`, `TRAKL_TEST_POSTGRES_USER` and `TRA
 No Neon or production database was accessed. No production migration, deployment, administrator enrollment, or customer data exposure occurred. The existing top-level administrator account remains untouched.
 
 **Next:** review query-plan behavior with representative synthetic position volume using the PostgreSQL test environment; do not add indexes unless measured plans show a material need. Continue to keep platform oversight routes narrowly scoped and development-only.
+
+
+## Platform tracking history query-plan verification — CI checkpoint (2026-12-22)
+
+- GitHub Actions run #438: https://github.com/nicheTV/TRAKL/actions/runs/50957605659
+- Verified head commit: `1df44c2ba9aa803c45a81be4c7b7065d54064f7e`
+- The PostgreSQL 16 integration test created 200,000 synthetic position rows and ran `EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)` against the selective platform tracking-history query.
+- The planner selected Traccar's existing `position_deviceid_fixtime` composite index on `tc_positions(deviceid, fixtime)`. The current ordinary PostgreSQL schema therefore has a suitable index for the query shape tested; no duplicate production index is justified by this evidence.
+- Scope limits: synthetic data distribution and scale, not production workload; PostgreSQL 16 CI, not Neon; ordinary PostgreSQL path, not TimescaleDB hypertable path; not a guarantee that every customer/date-range/data distribution will produce the same plan. No production index, migration, or deployment was performed.
+- Next performance validation should use representative production-like cardinality and distribution, and separately inspect the TimescaleDB path if that deployment mode is retained. Continue to avoid new indexes unless measured plans demonstrate a real need.
