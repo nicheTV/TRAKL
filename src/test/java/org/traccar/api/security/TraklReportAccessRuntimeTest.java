@@ -19,7 +19,6 @@ import org.traccar.api.resource.PositionResource;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.helper.LogAction;
-import org.traccar.model.Position;
 import org.traccar.reports.CsvExportProvider;
 import org.traccar.reports.GpxExportProvider;
 import org.traccar.reports.KmlExportProvider;
