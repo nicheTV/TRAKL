@@ -38,6 +38,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Paths;
 import java.util.Collection;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class DevicesReportProvider {
@@ -53,24 +54,29 @@ public class DevicesReportProvider {
         this.storage = storage;
     }
 
-    public Collection<DeviceReportItem> getObjects(long userId) throws StorageException {
+    public Collection<DeviceReportItem> getObjects(long userId, Collection<Long> authorizedDeviceIds)
+            throws StorageException {
 
+        Set<Long> authorizedIds = Set.copyOf(authorizedDeviceIds);
         var positions = PositionUtil.getLatestPositions(storage, userId).stream()
+                .filter(position -> authorizedIds.contains(position.getDeviceId()))
                 .collect(Collectors.toMap(Message::getDeviceId, p -> p));
 
         return storage.getObjects(Device.class, new Request(
                 new Columns.All(),
                 new Condition.Permission(User.class, userId, Device.class))).stream()
+                .filter(device -> authorizedIds.contains(device.getId()))
                 .map(device -> new DeviceReportItem(device, positions.get(device.getId())))
                 .toList();
     }
 
-    public void getExcel(OutputStream outputStream, long userId) throws StorageException, IOException {
+    public void getExcel(OutputStream outputStream, long userId, Collection<Long> authorizedDeviceIds)
+            throws StorageException, IOException {
 
         File file = Paths.get(config.getString(Keys.TEMPLATES_ROOT), "export", "devices.xlsx").toFile();
         try (InputStream inputStream = new FileInputStream(file)) {
             var context = reportUtils.initializeContext(userId);
-            context.putVar("items", getObjects(userId));
+            context.putVar("items", getObjects(userId, authorizedDeviceIds));
             JxlsHelper.getInstance().setUseFastFormulaProcessor(false)
                     .processTemplate(inputStream, outputStream, context);
         }
