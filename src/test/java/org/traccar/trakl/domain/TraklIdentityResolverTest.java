@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.Statement;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -142,6 +143,26 @@ public class TraklIdentityResolverTest {
         var identity = resolver.resolve(0, false);
 
         assertEquals(TraklIdentityResolver.Classification.ANONYMOUS, identity.classification());
+    }
+
+
+    @Test
+    public void batchRefreshReturnsOnlyUnambiguousActiveCustomerIdentities() {
+        assertEquals(Set.of(100L), resolver.resolveActiveCustomerUserIds(Set.of(100L, 200L, 201L, 202L)));
+    }
+
+    @Test
+    public void batchRefreshRejectsCustomerAndStaffIdentityConflict() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    INSERT INTO trakl_platform_staff
+                        (id, traccar_user_id, staff_role, status, revoked_at)
+                    VALUES (22, 100, 'PLATFORM_ADMIN', 'ACTIVE', NULL)
+                    """);
+        }
+
+        assertTrue(resolver.resolveActiveCustomerUserIds(Set.of(100L)).isEmpty());
     }
 
 }
