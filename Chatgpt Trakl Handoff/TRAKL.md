@@ -4079,3 +4079,27 @@ This verifies the tested DynamicFeature registration behavior and the repository
 - Full Gradle build passed in GitHub Actions run #428, head commit `4424b9f400f3a38891a15e548a84b8105416bffb`.
 - Verification boundary: this confirms annotation/registration logic through unit tests and mocked Jersey feature registration. It is not a live HTTP/Jersey end-to-end test. Repository transaction tests remain H2-based; PostgreSQL behavior and production query performance have not been verified.
 - No production migration, deployment, administrator enrollment, or customer data exposure occurred.
+
+
+## Platform tracking Jersey runtime authorization integration — CI checkpoint (2026-12-22)
+
+The tracking endpoint now has an in-process HTTP/Jersey runtime test, not only isolated filter and route-registration tests.
+
+- Added `TraklPlatformAccessRuntimeTest`, which starts embedded Jetty with a real Jersey `ResourceConfig`, registers `PlatformTrackingResource` and `TraklPlatformAccessDynamicFeature`, and sends HTTP requests through the running endpoint.
+- The test principal filter supplies authenticated test principals; the Guice injector supplies controlled test doubles for identity resolution and the tracking repository.
+- A `PLATFORM_OPERATIONS` request is expected to receive HTTP 403, and the repository must not be called for that request.
+- A `PLATFORM_ADMIN` request is expected to receive HTTP 200 and invoke the repository with the exact customer/device scope, bounded dates, pagination defaults and required access reason.
+- Test invocation history is cleared before each test so one test cannot contaminate another test's repository-call assertion.
+- GitHub Actions **Build Project run #433** passed:
+  - Run: https://github.com/nicheTV/TRAKL/actions/runs/50955108945
+  - Head commit: `3d3c1cc475f1e5b8ae9b510ee59ae4864ac7d52f`
+  - Full `./gradlew build --no-daemon --stacktrace`: success.
+  - Redis integration-test setup and all build steps: success.
+
+**What this verifies:** actual embedded Jetty/Jersey route dispatch, DynamicFeature filter registration, HTTP status behavior, dependency injection path, and role-based gate before repository access.
+
+**What it does not verify:** real production authentication/session integration, live identity database resolution, PostgreSQL transaction semantics, real position-data reads, or query performance at production volume. Identity resolver and tracking repository are mocked in this runtime test; H2 repository tests remain separate. Those limitations must be addressed before production release.
+
+The route remains a narrowly scoped, read-only development endpoint. No production migration, deployment, administrator enrollment, or customer data exposure has occurred. The existing top-level administrator account remains untouched.
+
+**Next:** add PostgreSQL-compatible integration verification for the audited tracking repository transaction and review query behavior without adding speculative indexes. Keep inherited Traccar position/report APIs and all other platform routes closed to staff unless separately scoped, guarded and tested.
