@@ -4292,3 +4292,21 @@ Implemented connected-session identity revalidation on the existing `ConnectionM
 
 ### Current checkpoint
 Source investigation is complete enough to begin the shared report-device boundary implementation. Verification remains pending until code and tests are added. Development branch remains `trakl-phase1-domain-foundation`.
+
+
+## Shared TRAKL report-device authorization — first enforcement implementation (2026-12-22)
+
+### Implemented on the development branch
+- Added `TraklReportDeviceAuthorizationRepository`: one parameterized set-based SQL query returns active TRAKL DEVICE assignments for the verified customer membership. It rechecks active membership/customer, customer-type/role match, active customer entitlement, explicit family-guardian resource grants, and fleet-operator service uniqueness/capacity.
+- Added `TraklReportDeviceAuthorizationService`: preserves Traccar's existing `DeviceUtil.getAccessibleDevices` behavior (direct device permission and permitted group hierarchy expansion), then intersects those device IDs with the TRAKL-authorized registry IDs. No per-device TRAKL query.
+- Annotated `ReportResource` with `@TraklCustomerAccess`; it reads the verified identity context from Jersey request properties and scopes report-provider calls to the intersection. This applies to combined, route, events, geofence, summary, trips, stops, their spreadsheet/email variants, and the report metadata resource inherited GET.
+- Resolved report scopes before dispatching asynchronous spreadsheet/email work; background tasks receive the already-authorized device ID set rather than depending on request context.
+- Updated `DevicesReportProvider` to filter both Traccar-permitted device records and latest positions against the TRAKL-authorized ID set.
+- Empty TRAKL results are converted to a nonmatching positive-ID selection sentinel before calling `DeviceUtil`, because its legacy empty-device/empty-group input means “all Traccar-permitted devices.” This prevents a fail-open empty-scope edge case.
+- Added H2 repository tests covering retail owner scope, fleet owner scope, operator entitlement and full-fleet capacity, guardian-specific grants, revoked membership, inactive customer, wrong Traccar user, and customer-type mismatch.
+
+### Verification status
+- Code and tests are committed to `trakl-phase1-domain-foundation`.
+- CI run #488 (`50989085813`) is queued against `daac87a1c078db71eee580bb935a47e506abd36d`; do not mark the implementation verified until the full Gradle build passes.
+- Runtime/Jersey tests proving report route filter wiring and an explicit provider-level Traccar/TRA KL intersection test remain follow-up verification. Existing customer filter runtime tests and existing report-provider tests are not a substitute for these new integration checks.
+- No production database, schema, deployment, configuration, or command behavior changed.
