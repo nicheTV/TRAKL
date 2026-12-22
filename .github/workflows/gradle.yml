@@ -27,10 +27,26 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      timescale:
+        image: timescale/timescaledb:latest-pg16
+        env:
+          POSTGRES_DB: trakl_timescale_test
+          POSTGRES_USER: trakl_timescale_test
+          POSTGRES_PASSWORD: trakl_timescale_test_password
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U trakl_timescale_test -d trakl_timescale_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       TRAKL_TEST_POSTGRES_URL: jdbc:postgresql://localhost:5432/trakl_test
       TRAKL_TEST_POSTGRES_USER: trakl_test
       TRAKL_TEST_POSTGRES_PASSWORD: trakl_test_password
+      TRAKL_TEST_TIMESCALE_URL: jdbc:postgresql://localhost:5433/trakl_timescale_test
+      TRAKL_TEST_TIMESCALE_USER: trakl_timescale_test
+      TRAKL_TEST_TIMESCALE_PASSWORD: trakl_timescale_test_password
       TRAKL_TEST_REDIS_SERVER: redis-server
     steps:
     - uses: actions/checkout@v7
