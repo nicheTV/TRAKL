@@ -4335,3 +4335,27 @@ Source investigation is complete enough to begin the shared report-device bounda
 - The verified runtime test covers the summary collection endpoint and platform-staff denial. It is not a live MCP protocol invocation and does not independently prove all report export variants or all 22 published MCP operations safe.
 - No production database, schema, deployment, staff enrollment, customer data, or command behavior changed.
 - Continue the method-by-method authorization audit of the remaining MCP-published operations and inherited REST routes. Close confirmed gaps at the shared REST authorization boundary; do not claim the entire MCP surface is authorized until each exposed operation has evidence-backed coverage.
+
+
+## MCP inherited-resource authorization audit — second source-trace checkpoint (2026-12-22)
+
+### Scope inspected
+Source-traced the published MCP operations and their inherited resource implementations for commands, orders, devices, groups, positions, server, users, notifications, points, geofences, calendars, computed attributes, drivers, and maintenance. The six MCP report operations were separately addressed by the shared report-device authorization work above.
+
+### Confirmed source-level findings
+- The inherited `SimpleObjectResource` and `ExtendedObjectResource` collection methods rely on Traccar permission relations. Their `all=true` branch omits the permission condition for a Traccar administrator. Their inherited single-object and mutation methods in `BaseObjectResource` likewise rely on Traccar permission checks and edit restrictions. These are not TRAKL customer-registry or membership/entitlement checks.
+- The generic device, group, order, geofence, calendar, driver, maintenance, and notification resources inherit these base behaviors. None of the inspected classes declares `@TraklCustomerAccess` or an equivalent TRAKL resource-scope guard. This is a confirmed missing TRAKL boundary at the inspected route layer, not proof that every route is exploitable by every account; actual exposure depends on the caller's Traccar permissions and the specific operation.
+- `PositionResource.getJson` scopes selected devices/positions through Traccar permissions and `PositionUtil`, but does not intersect the result with active TRAKL customer-resource assignments, entitlements, or family grants. Its no-device selection returns Traccar-permitted latest positions. The KML/CSV/GPX export methods similarly rely on Traccar device permission and report restrictions. The MCP-published GET positions operation therefore remains outside the new shared TRAKL report-device boundary.
+- `DeviceResource` collection selection uses Traccar permission conditions, with an administrator-specific branch for `all=true`; linked-device and per-ID branches also rely on Traccar checks. No TRAKL registry scope is applied in this resource.
+- `UserResource` collection access uses managed-user and device relations, while user creation includes registration/bootstrap behavior and manager user limits. This is an account-management surface, not a substitute for TRAKL membership or invitation workflows; its MCP exposure requires a narrow policy review before enabling customer access.
+- `CommandResource.send` retains the existing `CommandDispatchPolicy` check for both direct-device and group dispatch. The current TRAKL dispatch policy blocks dispatch to TRAKL-registry devices as a containment measure. It is not the final TRAKL owner/delegated-manager command authorization workflow. Command listing and type discovery remain Traccar-permission/protocol based.
+- `ServerResource.get` is explicitly `@PermitAll` and returns the Traccar server metadata object with selected runtime capability flags; its storage-space field is added only for an administrator. The MCP-published GET server operation needs a separate response-field review, but this source trace alone does not establish a sensitive-data disclosure.
+- `PointResource` and the generic resources for geofences, calendars, computed attributes, drivers, maintenance, and notifications have no TRAKL customer guard in the inspected resource classes. Some operations are metadata/configuration reads and others are writes or exports; each needs method-specific role and resource-scope treatment rather than a blanket assumption that all are equivalent.
+
+### Next implementation priority
+1. Apply the shared TRAKL authorized-device intersection to `PositionResource` read paths, including explicit position IDs, selected device history, latest-position collection, and the export paths where applicable. Preserve Traccar permission checks and use one bounded set-based TRAKL authorization lookup per request, not one authorization query per position.
+2. Add runtime tests for direct-device, latest-position, and position-ID requests, including a device that is Traccar-permitted but absent from the active TRAKL assignment set.
+3. Continue route-by-route policy mapping for device/group/user/command and remaining generic resources. Do not simply annotate every inherited resource with customer access: platform metadata, invitations, staff, and customer-specific resource operations have different intended audiences.
+4. Keep the current MCP inventory at 22 operations. No additional MCP tools are exposed by this checkpoint.
+
+This is a source-trace checkpoint, not a claim that the remaining MCP surface is safe or fully fixed. No code, schema, production configuration, deployment, staff enrollment, customer data, or command behavior changed in this audit step.
