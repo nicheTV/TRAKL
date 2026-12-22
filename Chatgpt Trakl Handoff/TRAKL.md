@@ -4263,3 +4263,32 @@ Implemented connected-session identity revalidation on the existing `ConnectionM
 - This confirms that report access currently depends on the Traccar permission graph plus existing storage-level overlays. It does not establish a complete TRAKL customer/role boundary. The shared customer SQL authorization boundary must be applied to report device selection before these tools can be considered TRAKL-safe.
 - The report providers use this helper across the six MCP report operations, so a shared, bounded fix is preferable to duplicating role checks in each provider. Preserve existing Traccar permission checks and the operator overlay until replacement tests prove equivalent or stronger behavior.
 - No route behavior changed; this is a source trace only. Production remains untouched.
+
+
+## Shared TRAKL report-device authorization — source investigation (2026-12-22)
+
+### Confirmed source behavior
+- `ReportResource` accepts client-supplied `deviceId` and `groupId` lists and passes them to report providers. Its per-method `disableReports` check is a Traccar user restriction, not TRAKL membership/entitlement authorization.
+- The report providers for combined, route, events, geofence, summary, trips, and stops resolve device selections through `DeviceUtil.getAccessibleDevices(storage, userId, deviceIds, groupIds)`.
+- `DeviceUtil.getAccessibleDevices` first loads devices through Traccar `Condition.Permission(User.class, userId, Device.class)`, then expands client-selected groups through Traccar-permitted groups. This is the correct inherited permission layer to preserve, but it does not check TRAKL customer registry assignments, membership roles, active entitlements, or family grants.
+- Report providers then query positions/events by the selected device IDs. Therefore the smallest common enforcement point is a TRAKL-aware device-selection service that intersects Traccar-permitted devices with TRAKL-authorized device assignments before any report data query.
+- The existing `CustomerAuthorizationService` authorizes one TRAKL resource at a time through `CustomerAuthorizationRepository.findSnapshot`. Calling it once per device would create N+1 database work and is not acceptable for report selection.
+- Existing role rules in `CustomerAuthorizationService`: retail/fleet owners must match customer type; fleet managers/operators are fleet-only; family guardians are family-only and require active per-resource grants; fleet operators require the active fleet-operator service entitlement to cover the fleet and can view only DEVICE resources. All roles require active membership, active customer/resource, and active entitlement.
+- `DevicesReportProvider` is a separate path: it queries Traccar-permitted devices directly and obtains latest positions through `PositionUtil.getLatestPositions`. It must be included in the eventual device/report boundary review rather than assumed covered by the seven provider call sites.
+
+### Approved implementation direction; not yet implemented
+1. Apply the existing customer identity boundary to report routes so requests must resolve to one unambiguous active TRAKL customer identity. Platform staff, admin-flagged customer identities, unassigned users, and identity conflicts must not fall through to ordinary customer reports.
+2. Add a bounded, set-based TRAKL repository query that resolves the caller's authorized active DEVICE resource IDs in one database round trip, applying the same role/customer-type, active membership, entitlement, operator-service capacity, and family grant rules as the existing single-resource authorization service.
+3. Preserve Traccar `Condition.Permission` by first obtaining the existing Traccar-accessible device/group set, then intersecting it with the TRAKL-authorized IDs. Never replace or weaken the Traccar permission condition.
+4. Apply the resulting selected-device set to every report provider path, including XLSX/mail exports and device/latest-position reports. A client-supplied ID outside either permission set must never enter a downstream position/event query.
+5. Keep the query bounded and set-based; do not call the single-resource authorization method per device, add a per-position authorization check, add tables/indexes/jobs, or audit each returned row.
+6. Add repository-level tests for each role and denial condition, provider-level tests proving client-selected IDs cannot widen scope, and Jersey/MCP runtime tests proving the same guard applies through the published MCP route.
+
+### Important implementation caveats
+- The existing customer context resolver returns a context for one active membership but does not itself enforce the authenticated Traccar administrator flag. The report route boundary must use the identity resolver/customer access filter, not context lookup alone.
+- Family guardian access must honor explicit active grants. Fleet operator visibility must remain gated by the active operator-service entitlement and fleet-wide vehicle capacity; do not replace it with arbitrary per-operator device filtering.
+- Existing Traccar group hierarchy expansion remains in force. TRAKL resource IDs are not Traccar device IDs; the intersection must use `trakl_customer_resources.device_id` and the registry's active customer assignment.
+- No code, schema, production configuration, migration, deployment, or command behavior was changed as part of this source investigation.
+
+### Current checkpoint
+Source investigation is complete enough to begin the shared report-device boundary implementation. Verification remains pending until code and tests are added. Development branch remains `trakl-phase1-domain-foundation`.
