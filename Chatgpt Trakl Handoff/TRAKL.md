@@ -4197,3 +4197,23 @@ This is an evidence-backed source audit only. No WebSocket behavior, MCP behavio
 - GitHub Actions run #450 (`50966985525`) passed. The full `./gradlew build --no-daemon --stacktrace` step and all job steps completed successfully.
 - This is handshake protection only. It does not yet revoke already-open sockets when a customer's membership is suspended/revoked or identity changes. The next implementation must add set-based identity revalidation to the existing WebSocket keepalive cycle, remove all affected device subscriptions, and close every socket for the affected user. No new polling loop should be introduced.
 - No production deployment, migration, staff enrollment, or account change occurred.
+
+
+## Connected WebSocket identity revalidation — CI checkpoint (2026-12-22)
+
+Implemented connected-session identity revalidation on the existing `ConnectionManager.sendKeepalive()` cycle. No new polling job, table, or index was introduced.
+
+- `TraklIdentityRepository.findActiveCustomerUserIds(...)` performs one bounded, set-based SQL lookup for the connected Traccar user IDs. It returns only unambiguous active customer identities; inactive customers, revoked/missing identities, platform staff, and customer/staff conflicts are excluded. The batch is capped at 5,000 user IDs and fails closed above that bound.
+- `TraklIdentityResolver` exposes the batch operation to the connection manager.
+- `ConnectionManager` revalidates connected users before its existing fleet-operator entitlement refresh. Invalid identities have their device subscriptions removed and every associated listener is instructed to close. If identity lookup fails, all affected connected customer sockets are revoked and the operator refresh is skipped. The operator refresh is also skipped when the active-user set is empty.
+- `AsyncSocket` handles the revocation callback through its existing session invalidation/close path.
+- Regression tests cover multiple sockets for a revoked identity, continued delivery to a still-valid customer, no position delivery after revocation, fail-closed lookup failure, and batch resolver behavior for active, unknown, revoked-staff, staff-only, and conflicting identities.
+- Initial CI run #463 exposed one test-only issue: after revoking every socket on lookup failure, the manager still called the operator-access service with an empty list. The correction skips that call when there are no active users.
+- Corrected code commit: `c29f65868104fc4d1bdd5471cbbbb0792b5ad7b6`.
+- GitHub Actions **Build Project run #464** passed: https://github.com/nicheTV/TRAKL/actions/runs/50969788673 . The run completed successfully at the corrected commit; the full `./gradlew build --no-daemon --stacktrace` step, Redis lifecycle integration-test setup, and all job steps succeeded.
+
+**Revocation timing:** already-connected sockets are revalidated on the next existing keepalive cycle. This is not instantaneous push-based revocation. No new polling loop was added. The batch cap is a deliberate fail-closed bound; a larger connected-user population would require a separately measured design decision.
+
+**Verification boundary:** automated CI tests and full build passed. This does not constitute a live production WebSocket/Neon test or production deployment. No production migration, deployment, staff enrollment, or customer data access was performed. The existing top-level administrator account remains untouched.
+
+**Next:** continue with MCP runtime authorization coverage and remaining inherited REST route enforcement. Keep generic WebSocket access limited to active customer identities; platform tracking oversight remains through the separate audited REST path.
