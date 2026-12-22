@@ -2,7 +2,6 @@ package org.traccar.trakl.domain;
 
 import jakarta.inject.Inject;
 import java.sql.SQLException;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 import javax.sql.DataSource;
