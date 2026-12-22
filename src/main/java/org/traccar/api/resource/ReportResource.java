@@ -127,8 +127,10 @@ public class ReportResource extends SimpleObjectResource<Report> {
         if (context == null) {
             throw new SecurityException("An active TRAKL customer context is required for reports");
         }
-        return new ArrayList<>(reportDeviceAuthorizationService.findAuthorizedDeviceIds(
+        List<Long> authorizedIds = new ArrayList<>(reportDeviceAuthorizationService.findAuthorizedDeviceIds(
                 context, getUserId(), requestedDeviceIds, requestedGroupIds));
+        // DeviceUtil interprets two empty selections as "all permitted devices"; keep denial explicit.
+        return authorizedIds.isEmpty() ? List.of(-1L) : authorizedIds;
     }
 
     private Response executeReport(long userId, boolean mail, ReportExecutor executor) {
