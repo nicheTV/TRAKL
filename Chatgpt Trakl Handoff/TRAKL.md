@@ -4359,3 +4359,25 @@ Source-traced the published MCP operations and their inherited resource implemen
 4. Keep the current MCP inventory at 22 operations. No additional MCP tools are exposed by this checkpoint.
 
 This is a source-trace checkpoint, not a claim that the remaining MCP surface is safe or fully fixed. No code, schema, production configuration, deployment, staff enrollment, customer data, or command behavior changed in this audit step.
+
+## PositionResource TRAKL device-scope enforcement — verified checkpoint (2026-12-22)
+
+### Implementation
+- Added class-level `@TraklCustomerAccess` to `PositionResource`; route handlers obtain the already-verified `TraklCustomerContext` from the request property and use the shared `TraklReportDeviceAuthorizationService`.
+- Explicit position-ID reads now collect the distinct referenced device IDs and perform one TRAKL authorized-device lookup before returning positions. Existing Traccar permission checks remain in place.
+- Selected-device position history requires that exact device to be in the active TRAKL authorized set before querying.
+- Latest-position collection obtains the authorized device set once and filters Traccar's latest-position result against it.
+- Position business-flag update, position deletion by ID, position-range deletion, and KML/KMZ, CSV, and GPX export paths require TRAKL authorization for the selected device. Existing Traccar permissions and report restrictions are preserved.
+- Denied direct-device requests use an explicit JAX-RS `ForbiddenException` so the expected HTTP response is 403 rather than relying on generic `SecurityException` mapping.
+- Empty TRAKL authorization results remain fail-closed. The shared service's existing nonmatching sentinel protects against Traccar's legacy interpretation of empty device and group selections as “all permitted devices.”
+
+### Runtime verification
+- Extended `TraklReportAccessRuntimeTest` with an embedded Jetty/Jersey test for a Traccar-permitted but TRAKL-unassigned device requested through `GET /positions?deviceId=22`. The expected response is HTTP 403, and the test verifies the shared authorization service receives the authenticated customer context and exact requested device ID.
+- The position test uses a separate embedded Jersey server from the report runtime test. This avoids shared test-server/resource-registration interference; it does not change production resource registration.
+- CI run #51151105272 completed successfully against commit `5f18fb839d8bc895b92ae6bd9cb5103ed587605e`. The full workflow job, including `./gradlew build --no-daemon --stacktrace`, passed.
+- The earlier failed runs were not accepted as verification. The final passing run is the checkpoint for this position-scope change.
+
+### Limits and remaining work
+- The runtime test directly exercises the denied selected-device path. Explicit position-ID and latest-position paths are protected in code, but do not yet have separate Jersey HTTP regression cases in this checkpoint.
+- This is not a live MCP protocol test and does not prove all inherited REST or MCP operations are authorized. Continue the method-by-method device/group/user/command and generic-resource audit.
+- No production database, schema, deployment, configuration, staff enrollment, customer data, or command behavior changed.
