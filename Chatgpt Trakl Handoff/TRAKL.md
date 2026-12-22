@@ -4139,3 +4139,11 @@ No Neon or production database was accessed. No production migration, deployment
 - The planner selected Traccar's existing `position_deviceid_fixtime` composite index on `tc_positions(deviceid, fixtime)`. The current ordinary PostgreSQL schema therefore has a suitable index for the query shape tested; no duplicate production index is justified by this evidence.
 - Scope limits: synthetic data distribution and scale, not production workload; PostgreSQL 16 CI, not Neon; ordinary PostgreSQL path, not TimescaleDB hypertable path; not a guarantee that every customer/date-range/data distribution will produce the same plan. No production index, migration, or deployment was performed.
 - Next performance validation should use representative production-like cardinality and distribution, and separately inspect the TimescaleDB path if that deployment mode is retained. Continue to avoid new indexes unless measured plans demonstrate a real need.
+
+
+## TimescaleDB position-index path — source review (2026-12-22)
+
+- Reviewed `schema/changelog-6.8.0.xml`: when the TimescaleDB extension is available, the migration drops the ordinary `position_deviceid_fixtime` index and converts `tc_positions` to a hypertable partitioned by `fixtime` with `deviceid` as the hash/space partitioning column (8 partitions).
+- The migration does not explicitly recreate a named device/time index. It relies on `create_hypertable` default index creation. Current Timescale documentation describes default indexes on time and partitioning columns: https://docs.timescale.com/api/latest/hypertable/create_hypertable/ and https://docs.timescale.com/use-timescale/latest/hypertables/
+- This source review is not proof of the exact index definition or query plan produced by the TimescaleDB version used in any deployment. The existing PostgreSQL 16 query-plan test does not load TimescaleDB and does not cover this migration path.
+- No migration or index change was made. Before relying on the Timescale path for platform tracking, verify the installed extension version, inspect the actual indexes after the migration, and run `EXPLAIN (ANALYZE, BUFFERS)` against representative device/time queries. Keep this as an explicit verification item rather than assuming ordinary PostgreSQL test results transfer to TimescaleDB.
