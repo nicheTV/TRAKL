@@ -34,7 +34,6 @@ import org.traccar.trakl.domain.TraklCustomerType;
 import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
 import org.traccar.trakl.domain.TraklRole;
-import org.traccar.api.security.PermissionsService;
 
 import jakarta.annotation.Priority;
 import jakarta.ws.rs.Priorities;
@@ -161,7 +160,7 @@ public class TraklReportAccessRuntimeTest {
     public void customerReportUsesOnlyAuthorizedDeviceIntersection() throws Exception {
         HttpResponse<String> response = get(CUSTOMER_USER_ID);
 
-        assertEquals(200, response.statusCode());
+        assertEquals(200, response.statusCode(), response.body());
         verify(authorizationService).findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), anyCollection(), anyCollection());
         verify(routeReportProvider).getObjects(
