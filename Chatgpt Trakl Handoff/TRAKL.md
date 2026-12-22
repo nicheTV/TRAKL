@@ -4053,3 +4053,19 @@ This verifies compilation, Checkstyle, and the repository's full automated test 
 The revocation lock protects a single audited tracking-read transaction: a concurrent staff-row revocation must wait for that transaction to finish, or the read observes the revoked state first. This does not replace the broader outstanding REST/WebSocket/MCP revocation and subscription invalidation work.
 
 **Next:** add route-level/API integration coverage and PostgreSQL-compatible verification for the new endpoint before considering broader platform oversight access. Keep the existing administrator account untouched until the separately documented, controlled first-staff enrollment procedure is approved and executed.
+
+
+## Platform tracking route registration and HTTP error handling — CI checkpoint (2026-12-22)
+
+The platform tracking endpoint received a narrow HTTP error-mapping correction and route-registration coverage.
+
+- `PlatformTrackingResource` now translates repository authorization denial into HTTP 403 and repository availability failure into HTTP 503. The global `ResourceErrorHandler` was deliberately left unchanged so unrelated endpoints retain existing behavior.
+- Added `TraklPlatformAccessDynamicFeatureTest` to verify Jersey route registration reads method-level capability annotations (overriding class-level annotations) and otherwise applies the class-level capability. The test captures the registered filter and exercises the capability check.
+- GitHub Actions **Build Project run #425** passed:
+  - Run: https://github.com/nicheTV/TRAKL/actions/runs/50952357136
+  - Commit: `d192fa59439e42bc468034279bfecf7495e0ceb2`
+  - Full Gradle build: success, including Checkstyle, test compilation and automated tests.
+
+This verifies the tested DynamicFeature registration behavior and the repository build at that commit. It does **not** establish live HTTP/Jersey end-to-end behavior, PostgreSQL transaction compatibility, or production query-plan performance. Those remain explicit validation items. The tracking endpoint remains development-only; no production migration, deployment, administrator enrollment, or customer data exposure has occurred.
+
+**Next:** continue with the remaining route/API integration and PostgreSQL-compatible verification. Keep platform oversight opt-in and do not broaden inherited Traccar APIs.
