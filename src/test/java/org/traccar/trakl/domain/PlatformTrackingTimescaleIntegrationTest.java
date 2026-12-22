@@ -40,7 +40,7 @@ public class PlatformTrackingTimescaleIntegrationTest {
         }
 
         dataSource = new PGSimpleDataSource();
-        dataSource.setURL(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema + ",public");
+        dataSource.setURL(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema + ",public,_timescaledb_functions");
         dataSource.setUser(user);
         dataSource.setPassword(password);
 
