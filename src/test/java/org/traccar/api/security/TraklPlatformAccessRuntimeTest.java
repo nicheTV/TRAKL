@@ -18,7 +18,6 @@ import org.traccar.Main;
 import org.traccar.api.DateParameterConverterProvider;
 import org.traccar.api.resource.PlatformTrackingResource;
 import org.traccar.database.StatisticsManager;
-import org.traccar.model.User;
 import org.traccar.trakl.domain.PlatformTrackingRepository;
 import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
@@ -41,7 +40,6 @@ import java.security.Principal;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
