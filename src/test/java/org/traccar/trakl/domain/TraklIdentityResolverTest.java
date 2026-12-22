@@ -145,7 +145,6 @@ public class TraklIdentityResolverTest {
         assertEquals(TraklIdentityResolver.Classification.ANONYMOUS, identity.classification());
     }
 
-
     @Test
     public void batchRefreshReturnsOnlyUnambiguousActiveCustomerIdentities() {
         assertEquals(Set.of(100L), resolver.resolveActiveCustomerUserIds(Set.of(100L, 200L, 201L, 202L)));
