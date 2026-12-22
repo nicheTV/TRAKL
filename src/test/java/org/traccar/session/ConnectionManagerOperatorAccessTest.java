@@ -34,6 +34,7 @@ import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Request;
 import org.traccar.trakl.domain.TraklOperatorAccessGuard;
+import org.traccar.trakl.domain.TraklIdentityResolver;
 
 import java.net.InetSocketAddress;
 import java.util.List;
@@ -496,6 +497,94 @@ public class ConnectionManagerOperatorAccessTest {
         verify(secondListener).onKeepalive();
         verify(secondListener, times(1)).onUpdatePosition(position);
         verify(secondNodeStorage, times(2)).getObjects(eq(Device.class), any(Request.class));
+    }
+
+
+    @Test
+    public void connectedCustomerIdentityRevocationClosesAllSocketsAndRemovesSubscriptions() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class))).thenReturn(List.of(device));
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(false);
+        when(accessGuard.isFleetOperator(8)).thenReturn(false);
+        when(accessGuard.getFleetOperatorUserIds(anyCollection())).thenReturn(Set.of());
+
+        TraklIdentityResolver identityResolver = mock(TraklIdentityResolver.class);
+        when(identityResolver.resolveActiveCustomerUserIds(anyCollection())).thenReturn(Set.of(8L));
+
+        ConnectionManager connectionManager = new ConnectionManager(
+                config, mock(CacheManager.class), storage, mock(NotificationManager.class),
+                mock(BroadcastService.class), mock(DeviceLookupService.class), mock(DeviceUpdateManager.class),
+                accessGuard, identityResolver);
+
+        ConnectionManager.UpdateListener revokedFirstSocket = mock(ConnectionManager.UpdateListener.class);
+        ConnectionManager.UpdateListener revokedSecondSocket = mock(ConnectionManager.UpdateListener.class);
+        ConnectionManager.UpdateListener activeSocket = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, revokedFirstSocket);
+        connectionManager.addListener(7, revokedSecondSocket);
+        connectionManager.addListener(8, activeSocket);
+
+        connectionManager.sendKeepalive();
+
+        verify(revokedFirstSocket).onRevokeIdentity();
+        verify(revokedSecondSocket).onRevokeIdentity();
+        verify(activeSocket, never()).onRevokeIdentity();
+
+        Position position = new Position();
+        position.setDeviceId(101);
+        connectionManager.updatePosition(true, position);
+        verify(revokedFirstSocket, never()).onUpdatePosition(position);
+        verify(revokedSecondSocket, never()).onUpdatePosition(position);
+        verify(activeSocket).onUpdatePosition(position);
+    }
+
+    @Test
+    public void identityBatchLookupFailureClosesEveryConnectedCustomerSocket() throws Exception {
+        Config config = mock(Config.class);
+        when(config.getLong(Keys.STATUS_TIMEOUT)).thenReturn(300L);
+        when(config.getBoolean(Keys.WEB_SHOW_UNKNOWN_DEVICES)).thenReturn(false);
+
+        Storage storage = mock(Storage.class);
+        Device device = new Device();
+        device.setId(101);
+        when(storage.getObjects(eq(Device.class), any(Request.class))).thenReturn(List.of(device));
+
+        TraklOperatorAccessGuard accessGuard = mock(TraklOperatorAccessGuard.class);
+        when(accessGuard.isFleetOperator(7)).thenReturn(false);
+        when(accessGuard.isFleetOperator(8)).thenReturn(false);
+
+        TraklIdentityResolver identityResolver = mock(TraklIdentityResolver.class);
+        when(identityResolver.resolveActiveCustomerUserIds(anyCollection()))
+                .thenThrow(new IllegalStateException("identity store unavailable"));
+
+        ConnectionManager connectionManager = new ConnectionManager(
+                config, mock(CacheManager.class), storage, mock(NotificationManager.class),
+                mock(BroadcastService.class), mock(DeviceLookupService.class), mock(DeviceUpdateManager.class),
+                accessGuard, identityResolver);
+
+        ConnectionManager.UpdateListener firstSocket = mock(ConnectionManager.UpdateListener.class);
+        ConnectionManager.UpdateListener secondSocket = mock(ConnectionManager.UpdateListener.class);
+        connectionManager.addListener(7, firstSocket);
+        connectionManager.addListener(8, secondSocket);
+
+        assertDoesNotThrow(connectionManager::sendKeepalive);
+
+        verify(firstSocket).onRevokeIdentity();
+        verify(secondSocket).onRevokeIdentity();
+
+        Position position = new Position();
+        position.setDeviceId(101);
+        connectionManager.updatePosition(true, position);
+        verify(firstSocket, never()).onUpdatePosition(position);
+        verify(secondSocket, never()).onUpdatePosition(position);
+        verify(accessGuard, never()).getFleetOperatorUserIds(anyCollection());
     }
 
 }
