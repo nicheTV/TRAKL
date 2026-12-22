@@ -4381,3 +4381,30 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 - The runtime test directly exercises the denied selected-device path. Explicit position-ID and latest-position paths are protected in code, but do not yet have separate Jersey HTTP regression cases in this checkpoint.
 - This is not a live MCP protocol test and does not prove all inherited REST or MCP operations are authorized. Continue the method-by-method device/group/user/command and generic-resource audit.
 - No production database, schema, deployment, configuration, staff enrollment, customer data, or command behavior changed.
+
+## Device, group, user, and command route audit — focused source-trace checkpoint (2026-12-22)
+
+### Device routes
+- `DeviceResource.get` has several distinct selection paths: explicit `id` / `uniqueId`, default customer-visible devices, administrator-sensitive `all=true`, selected managed `userId`, and linked-device selection. Every branch currently relies on Traccar permission relations and does not intersect results with the active TRAKL customer resource registry, entitlement, or role grants.
+- `DeviceResource` also exposes accumulator mutation and device image upload. Both validate Traccar permissions/edit rights but do not validate active TRAKL assignment or role-specific capability.
+- Inherited `BaseObjectResource` methods expose single-device read, create, update, and delete. They likewise rely on Traccar permission/edit checks and have no TRAKL assignment guard. A class-level identity guard alone would not close the object-scope gap.
+- Implementation must cover list and exact-object reads, and explicitly distinguish device lifecycle operations from device metadata edits. New device provisioning/assignment must use the TRAKL provisioning and entitlement path; it must not be opened by simply adding a customer annotation to the inherited POST method. Device deletion/unassignment must preserve TRAKL ownership, history, and provisioning invariants.
+
+### Group routes
+- `GroupResource` inherits `SimpleObjectResource` and `BaseObjectResource`: list, single-object, create, update, and delete operations currently use Traccar group permissions and group hierarchy checks, not TRAKL customer-root/assigned-group scope.
+- Group hierarchy is security-sensitive because the TRAKL root group and category parents must not become customer-visible or editable. A safe implementation must distinguish TRAKL-owned root/assigned groups from shared category parents and reject customer-supplied parent changes that cross tenant boundaries.
+
+### User routes
+- `UserResource.get` lists users through managed-user/device permission relationships; it is not the TRAKL membership/invitation authority.
+- `UserResource.add` is marked `@PermitAll` and contains Traccar registration/first-user bootstrap behavior as well as manager-created-user behavior. Blanket customer filtering would break public registration and risks conflating Traccar users with TRAKL customer membership. TRAKL invitation acceptance/account-linking must remain the controlled customer onboarding path; public registration must not automatically create TRAKL membership or platform staff.
+- User deletion and inherited update methods can affect login identity and managed-user relationships. They require a separate route policy, especially for platform administration and account recovery; do not make them available to ordinary customer roles merely because the caller has a valid customer context.
+
+### Command routes
+- `CommandResource.send` checks Traccar write/device/group permissions and invokes `CommandDispatchPolicy` for direct-device and group dispatch. The existing TRAKL containment policy blocks dispatch to TRAKL-registry devices. This prevents inherited Traccar command dispatch from becoming a shortcut around TRAKL command policy, but it is not the final owner/delegated-manager command workflow.
+- Command list and command-type discovery are currently Traccar-permission/protocol based and do not enforce TRAKL customer device assignment. They expose capability metadata rather than executing commands, but still need exact device-scope treatment.
+- Do not remove the dispatch containment or replace it with a broad customer annotation. Final command execution remains gated by the separately approved engine-stop/engine-resume safety policy, owner/delegated-manager authority, device compatibility, confirmation, durable audit, and acknowledgement lifecycle.
+
+### Next implementation priority
+- Device collection and single-object reads are the next concrete shared-boundary candidate, with one set-based TRAKL authorization lookup per request and preservation of Traccar permission expansion. Exact-ID and unique-ID selectors must not bypass the intersection.
+- Keep device creation/assignment, device mutation, group hierarchy, user registration/invitation, and command dispatch as separate policy paths. Do not blanket-annotate inherited resources or broaden the current customer guard without route-specific tests.
+- This is a source-trace checkpoint. No code, schema, production configuration, deployment, staff enrollment, customer data, or command behavior changed in this audit step.
