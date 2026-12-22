@@ -17,6 +17,10 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.SimpleObjectResource;
+import org.traccar.api.security.TraklCustomerAccess;
+import org.traccar.api.security.TraklCustomerAccessFilter;
+import org.traccar.trakl.domain.TraklCustomerContext;
+import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 import org.traccar.helper.LogAction;
@@ -55,12 +59,14 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Stream;
 
 @Path("reports")
+@TraklCustomerAccess
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class ReportResource extends SimpleObjectResource<Report> {
@@ -69,6 +75,9 @@ public class ReportResource extends SimpleObjectResource<Report> {
 
     @Inject
     private Config config;
+
+    @Inject
+    private TraklReportDeviceAuthorizationService reportDeviceAuthorizationService;
 
     @Inject
     private CombinedReportProvider combinedReportProvider;
@@ -107,6 +116,17 @@ public class ReportResource extends SimpleObjectResource<Report> {
         super(Report.class, "description", List.of("description"));
     }
 
+    private List<Long> authorizedDeviceIds(Collection<Long> requestedDeviceIds,
+            Collection<Long> requestedGroupIds) throws StorageException {
+        TraklCustomerContext context = (TraklCustomerContext) request.getAttribute(
+                TraklCustomerAccessFilter.CUSTOMER_CONTEXT_PROPERTY);
+        if (context == null) {
+            throw new SecurityException("An active TRAKL customer context is required for reports");
+        }
+        return new ArrayList<>(reportDeviceAuthorizationService.findAuthorizedDeviceIds(
+                context, getUserId(), requestedDeviceIds, requestedGroupIds));
+    }
+
     private Response executeReport(long userId, boolean mail, ReportExecutor executor) {
         if (!config.getBoolean(Keys.REPORT_EXCEL_ENABLED)) {
             throw new SecurityException("Excel reports are disabled");
@@ -136,7 +156,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "combined", from, to, deviceIds, groupIds);
-        return combinedReportProvider.getObjects(getUserId(), deviceIds, groupIds, from, to);
+        return combinedReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
     }
 
     @Path("route")
@@ -148,7 +168,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "route", from, to, deviceIds, groupIds);
-        return routeReportProvider.getObjects(getUserId(), deviceIds, groupIds, from, to);
+        return routeReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
     }
 
     @Path("route")
@@ -163,7 +183,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "route", from, to, deviceIds, groupIds);
-            routeReportProvider.getExcel(stream, getUserId(), deviceIds, groupIds, from, to);
+            routeReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
         });
     }
 
@@ -190,7 +210,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "events", from, to, deviceIds, groupIds);
-        return eventsReportProvider.getObjects(getUserId(), deviceIds, groupIds, types, alarms, from, to);
+        return eventsReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), types, alarms, from, to);
     }
 
     @Path("events")
@@ -207,7 +227,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "events", from, to, deviceIds, groupIds);
-            eventsReportProvider.getExcel(stream, getUserId(), deviceIds, groupIds, types, alarms, from, to);
+            eventsReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), types, alarms, from, to);
         });
     }
 
@@ -235,7 +255,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "geofences", from, to, deviceIds, groupIds);
-        return geofenceReportProvider.getObjects(getUserId(), deviceIds, groupIds, geofenceIds, from, to);
+        return geofenceReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), geofenceIds, from, to);
     }
 
     @Path("summary")
@@ -248,7 +268,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("daily") boolean daily) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "summary", from, to, deviceIds, groupIds);
-        return summaryReportProvider.getObjects(getUserId(), deviceIds, groupIds, from, to, daily);
+        return summaryReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to, daily);
     }
 
     @Path("summary")
@@ -264,7 +284,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "summary", from, to, deviceIds, groupIds);
-            summaryReportProvider.getExcel(stream, getUserId(), deviceIds, groupIds, from, to, daily);
+            summaryReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to, daily);
         });
     }
 
@@ -290,7 +310,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "trips", from, to, deviceIds, groupIds);
-        return tripsReportProvider.getObjects(getUserId(), deviceIds, groupIds, from, to);
+        return tripsReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
     }
 
     @Path("trips")
@@ -305,7 +325,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "trips", from, to, deviceIds, groupIds);
-            tripsReportProvider.getExcel(stream, getUserId(), deviceIds, groupIds, from, to);
+            tripsReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
         });
     }
 
@@ -330,7 +350,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @QueryParam("to") Date to) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "stops", from, to, deviceIds, groupIds);
-        return stopsReportProvider.getObjects(getUserId(), deviceIds, groupIds, from, to);
+        return stopsReportProvider.getObjects(getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
     }
 
     @Path("stops")
@@ -345,7 +365,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         return executeReport(getUserId(), mail, stream -> {
             actionLogger.report(request, getUserId(), false, "stops", from, to, deviceIds, groupIds);
-            stopsReportProvider.getExcel(stream, getUserId(), deviceIds, groupIds, from, to);
+            stopsReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(deviceIds, groupIds), List.of(), from, to);
         });
     }
 
@@ -368,7 +388,7 @@ public class ReportResource extends SimpleObjectResource<Report> {
             @PathParam("type") String type) throws StorageException {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         return executeReport(getUserId(), type.equals("mail"), stream -> {
-            devicesReportProvider.getExcel(stream, getUserId());
+            devicesReportProvider.getExcel(stream, getUserId(), authorizedDeviceIds(List.of(), List.of()));
         });
     }
 
