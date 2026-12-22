@@ -51,8 +51,8 @@ import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -487,7 +487,11 @@ public class ConnectionManager implements BroadcastInterface {
             removeUserDevices(userId);
             connectedUserAdministrators.remove(userId);
             for (UpdateListener listener : List.copyOf(listeners.getOrDefault(userId, Set.of()))) {
-                listener.onRevokeIdentity();
+                try {
+                    listener.onRevokeIdentity();
+                } catch (RuntimeException error) {
+                    LOGGER.warn("Failed to close revoked WebSocket for user {}", userId, error);
+                }
             }
         }
     }
