@@ -18,7 +18,6 @@ import org.traccar.api.resource.ReportResource;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.helper.LogAction;
-import org.traccar.model.UserRestrictions;
 import org.traccar.reports.CombinedReportProvider;
 import org.traccar.reports.DevicesReportProvider;
 import org.traccar.reports.EventsReportProvider;
@@ -55,7 +54,6 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -163,7 +161,6 @@ public class TraklReportAccessRuntimeTest {
         HttpResponse<String> response = get(CUSTOMER_USER_ID);
 
         assertEquals(200, response.statusCode());
-        var deviceIds = org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
         verify(authorizationService).findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), anyCollection(), anyCollection());
         verify(routeReportProvider).getObjects(
