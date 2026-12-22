@@ -4253,3 +4253,13 @@ Implemented connected-session identity revalidation on the existing `ConnectionM
 - Command safety nuance: `CommandResource.send` invokes the injected `CommandDispatchPolicy` for each target device, including each device selected by group dispatch. The bound `TraklCommandDispatchPolicy` fails closed for devices represented in `trakl_customer_resources`, including retired registry devices, preventing the inherited Traccar command path from dispatching to TRAKL-managed devices. This is a containment guard, not the finished TRAKL command authorization workflow; the approved engine-stop/restore policy and role/delegation integration remain outstanding. Ordinary non-TRAKL Traccar devices retain the inherited command flow.
 - No MCP tool list changes or endpoint authorization changes were made in this review. No production changes.
 - Next: complete a method-by-method audit of all 22 published operations, identify data/action leakage and cross-tenant risks, then close each confirmed gap at the shared REST authorization layer before considering any additional MCP exposure. Keep the existing TRAKL-device command dispatch block until the dedicated command policy is fully implemented and tested.
+
+
+## MCP report-tool authorization findings — first method trace (2026-12-22)
+
+- Traced all six report operations published through MCP: combined, events, geofences, summary, trips, and stops.
+- `ReportResource` applies the Traccar `disableReports` user restriction and logs report activity, then delegates to report providers. The providers select devices through `DeviceUtil.getAccessibleDevices`.
+- `DeviceUtil.getAccessibleDevices` scopes devices/groups through Traccar `Condition.Permission(User, userId, Device/Group)`; it does not itself join `trakl_customer_resources` or evaluate TRAKL membership, entitlement, family guardian, fleet operator, or platform-staff capability.
+- This confirms that report access currently depends on the Traccar permission graph plus existing storage-level overlays. It does not establish a complete TRAKL customer/role boundary. The shared customer SQL authorization boundary must be applied to report device selection before these tools can be considered TRAKL-safe.
+- The report providers use this helper across the six MCP report operations, so a shared, bounded fix is preferable to duplicating role checks in each provider. Preserve existing Traccar permission checks and the operator overlay until replacement tests prove equivalent or stronger behavior.
+- No route behavior changed; this is a source trace only. Production remains untouched.
