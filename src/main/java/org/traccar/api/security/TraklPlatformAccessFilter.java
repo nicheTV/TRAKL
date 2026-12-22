@@ -14,15 +14,12 @@ import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.ext.Provider;
 import java.io.IOException;
 
 /**
  * Enforces explicit platform-staff capability checks on annotated routes.
  * The Traccar administrator flag is never accepted as staff authority.
  */
-@Provider
-@TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_READ)
 @Priority(Priorities.AUTHORIZATION)
 public final class TraklPlatformAccessFilter implements ContainerRequestFilter {
 
