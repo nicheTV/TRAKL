@@ -33,8 +33,8 @@ import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Request;
-import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 import org.traccar.trakl.domain.TraklIdentityResolver;
+import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
 import java.net.InetSocketAddress;
 import java.util.List;
@@ -498,7 +498,6 @@ public class ConnectionManagerOperatorAccessTest {
         verify(secondListener, times(1)).onUpdatePosition(position);
         verify(secondNodeStorage, times(2)).getObjects(eq(Device.class), any(Request.class));
     }
-
 
     @Test
     public void connectedCustomerIdentityRevocationClosesAllSocketsAndRemovesSubscriptions() throws Exception {
