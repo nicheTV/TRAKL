@@ -360,7 +360,8 @@ public class ConnectionManager implements BroadcastInterface {
                 try {
                     Set<Long> validCustomerUserIds = traklIdentityResolver.resolveActiveCustomerUserIds(activeUserIds);
                     List<Long> revokedUserIds = activeUserIds.stream()
-                            .filter(userId -> !validCustomerUserIds.contains(userId))
+                            .filter(userId -> Boolean.TRUE.equals(connectedUserAdministrators.get(userId))
+                                    || !validCustomerUserIds.contains(userId))
                             .toList();
                     revokeConnectedUsers(revokedUserIds);
                     activeUserIds.removeAll(revokedUserIds);
