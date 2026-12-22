@@ -4186,3 +4186,14 @@ The WebSocket channel remains an authorization gap for TRAKL identity lifecycle 
 
 ### Scope and release status
 This is an evidence-backed source audit only. No WebSocket behavior, MCP behavior, schema, production configuration, deployment, or staff enrollment was changed in this checkpoint. The existing top-level Traccar administrator account remains untouched.
+
+## WebSocket customer-identity handshake guard — CI checkpoint (2026-12-21)
+
+- Added a handshake-time TRAKL identity resolution check in `AsyncSocketServlet`, after Traccar authentication and before a WebSocket is created.
+- Only an identity classified exactly as `CUSTOMER` with a non-null customer context is allowed to open the generic customer tracking socket.
+- Platform staff, administrator-flagged customers, unassigned users, identity conflicts, and identity-resolution failures are denied. Platform staff must use explicitly scoped/audited platform endpoints instead of the generic tracking socket.
+- Added `TraklWebSocketIdentityPolicy` and focused policy tests.
+- Code commit: `eb3a98f1f8a2215b1779997bd32e76da607b70fb`.
+- GitHub Actions run #450 (`50966985525`) passed. The full `./gradlew build --no-daemon --stacktrace` step and all job steps completed successfully.
+- This is handshake protection only. It does not yet revoke already-open sockets when a customer's membership is suspended/revoked or identity changes. The next implementation must add set-based identity revalidation to the existing WebSocket keepalive cycle, remove all affected device subscriptions, and close every socket for the affected user. No new polling loop should be introduced.
+- No production deployment, migration, staff enrollment, or account change occurred.
