@@ -1,6 +1,5 @@
 package org.traccar.api.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -20,12 +19,12 @@ import org.traccar.api.DateParameterConverterProvider;
 import org.traccar.api.resource.PlatformTrackingResource;
 import org.traccar.database.StatisticsManager;
 import org.traccar.trakl.domain.PlatformTrackingRepository;
-import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.model.User;
+import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
 import org.traccar.trakl.domain.TraklPlatformStaff;
 import org.traccar.trakl.domain.TraklPlatformStaffRole;
-import org.traccar.web.McpApiInvoker;
+import org.traccar.web.McpToolRegistry;
 
 import jakarta.annotation.Priority;
 import jakarta.ws.rs.Priorities;
@@ -45,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
@@ -66,7 +66,6 @@ public class TraklPlatformAccessRuntimeTest {
     private static Injector previousInjector;
     private static TraklIdentityResolver identityResolver;
     private static LoginService loginService;
-    private static McpApiInvoker mcpApiInvoker;
     private static PlatformTrackingRepository trackingRepository;
     private static TraklPlatformStaff platformAdmin;
     private static TraklPlatformStaff platformOperations;
@@ -79,13 +78,7 @@ public class TraklPlatformAccessRuntimeTest {
         previousInjector = (Injector) injectorField.get(null);
 
         identityResolver = mock(TraklIdentityResolver.class);
-        loginService = mock(LoginService.class);
         StatisticsManager statisticsManager = mock(StatisticsManager.class);
-        User operationsUser = new User();
-        operationsUser.setId(OPERATIONS_USER_ID);
-        operationsUser.setAdministrator(false);
-        when(loginService.login("Bearer", "valid-token")).thenReturn(new LoginResult(operationsUser));
-        mcpApiInvoker = new McpApiInvoker(new ObjectMapper());
         trackingRepository = mock(PlatformTrackingRepository.class);
         platformAdmin = new TraklPlatformStaff(1, ADMIN_USER_ID, TraklPlatformStaffRole.PLATFORM_ADMIN);
         platformOperations = new TraklPlatformStaff(2, OPERATIONS_USER_ID,
@@ -161,21 +154,11 @@ public class TraklPlatformAccessRuntimeTest {
     }
 
     @Test
-    public void mcpInvokerInheritsPlatformRouteAuthorization() throws Exception {
-        Map<String, Object> arguments = Map.of(
-                "from", "2026-12-20T00:00:00Z",
-                "to", "2026-12-21T00:00:00Z");
+    public void platformTrackingRouteIsNotExposedAsMcpTool() throws Exception {
+        McpToolRegistry toolRegistry = new McpToolRegistry();
 
-        RuntimeException error = assertThrows(RuntimeException.class, () -> mcpApiInvoker.invoke(
-                "GET", "/platform/customers/1/devices/22/positions", arguments, "Bearer valid-token"));
-
-        System.out.println("MCP authorization diagnostic: " + error.getMessage());
-        assertTrue(error.getMessage().contains("status 403"),
-                "Unexpected MCP authorization response: " + error.getMessage());
-        verify(trackingRepository, never()).readDevicePositions(
-                ArgumentMatchers.any(), ArgumentMatchers.anyLong(), ArgumentMatchers.anyInt(),
-                ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.anyInt(),
-                ArgumentMatchers.anyInt(), ArgumentMatchers.anyString());
+        assertFalse(toolRegistry.getTools().stream().anyMatch(
+                tool -> tool.path().equals("/platform/customers/{customerId}/devices/{deviceId}/positions")));
     }
 
     private static HttpResponse<String> get(long userId) throws Exception {
