@@ -35,6 +35,7 @@ public class PlatformTrackingTimescaleIntegrationTest {
 
         try (Connection connection = rootDataSource.getConnection();
                 Statement statement = connection.createStatement()) {
+            statement.execute("CREATE EXTENSION IF NOT EXISTS timescaledb");
             statement.execute("CREATE SCHEMA " + schema);
         }
 
