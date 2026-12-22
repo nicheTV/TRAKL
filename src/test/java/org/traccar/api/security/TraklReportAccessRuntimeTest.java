@@ -14,7 +14,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.traccar.Main;
-import org.traccar.api.resource.PositionResource;
 import org.traccar.api.resource.ReportResource;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
@@ -75,6 +74,8 @@ public class TraklReportAccessRuntimeTest {
 
     private static Server server;
     private static int port;
+    private static Server positionServer;
+    private static int positionPort;
     private static Field injectorField;
     private static Injector previousInjector;
     private static TraklIdentityResolver identityResolver;
@@ -139,7 +140,6 @@ public class TraklReportAccessRuntimeTest {
 
         ResourceConfig resourceConfig = new ResourceConfig();
         resourceConfig.register(ReportResource.class);
-        resourceConfig.register(PositionResource.class);
         resourceConfig.register(TraklCustomerAccessFilter.class);
         resourceConfig.register(TestPrincipalFilter.class);
 
@@ -150,10 +150,26 @@ public class TraklReportAccessRuntimeTest {
         server.setHandler(context);
         server.start();
         port = ((ServerConnector) server.getConnectors()[0]).getLocalPort();
+
+        ResourceConfig positionResourceConfig = new ResourceConfig();
+        positionResourceConfig.register(org.traccar.api.resource.PositionResource.class);
+        positionResourceConfig.register(TraklCustomerAccessFilter.class);
+        positionResourceConfig.register(TestPrincipalFilter.class);
+
+        positionServer = new Server(0);
+        ServletContextHandler positionContext = new ServletContextHandler();
+        positionContext.setContextPath("/");
+        positionContext.addServlet(new ServletHolder(new ServletContainer(positionResourceConfig)), "/*");
+        positionServer.setHandler(positionContext);
+        positionServer.start();
+        positionPort = ((ServerConnector) positionServer.getConnectors()[0]).getLocalPort();
     }
 
     @AfterAll
     public static void stopJerseyRuntime() throws Exception {
+        if (positionServer != null) {
+            positionServer.stop();
+        }
         if (server != null) {
             server.stop();
         }
@@ -170,9 +186,6 @@ public class TraklReportAccessRuntimeTest {
     @Test
     public void customerReportUsesOnlyAuthorizedDeviceIntersection() throws Exception {
         HttpResponse<String> response = get(CUSTOMER_USER_ID);
-        System.out.println("Customer report runtime response: status=" + response.statusCode()
-                + ", body=" + response.body());
-
         assertEquals(200, response.statusCode(), response.body());
         verify(authorizationService).findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), anyCollection(), anyCollection());
@@ -196,7 +209,7 @@ public class TraklReportAccessRuntimeTest {
 
     @Test
     public void traccarPermittedButUnassignedPositionDeviceIsDenied() throws Exception {
-        HttpResponse<String> response = get(CUSTOMER_USER_ID, "/positions?deviceId=22");
+        HttpResponse<String> response = get(positionPort, CUSTOMER_USER_ID, "/positions?deviceId=22");
 
         assertEquals(403, response.statusCode());
         verify(authorizationService).findAuthorizedDeviceIds(
@@ -208,8 +221,12 @@ public class TraklReportAccessRuntimeTest {
     }
 
     private static HttpResponse<String> get(long userId, String path) throws Exception {
+        return get(port, userId, path);
+    }
+
+    private static HttpResponse<String> get(int targetPort, long userId, String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://localhost:" + port + path))
+                .uri(URI.create("http://localhost:" + targetPort + path))
                 .header("X-Test-User", Long.toString(userId))
                 .GET()
                 .build();
