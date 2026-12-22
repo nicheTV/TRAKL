@@ -42,8 +42,8 @@ import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
-import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 import org.traccar.trakl.domain.TraklIdentityResolver;
+import org.traccar.trakl.domain.TraklOperatorAccessGuard;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
