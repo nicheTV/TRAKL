@@ -4316,3 +4316,22 @@ Source investigation is complete enough to begin the shared report-device bounda
 - CI #490 (run ID `50989205306`) completed against `784fb00adab1297a73c36d3944a0bcefef54f5cc` and failed only at `checkstyleMain`: seven line-length violations in `ReportResource.java`. The Gradle test task executed; this run is not accepted as a passing full build.
 - Corrected the seven overlong report-provider invocation lines without changing behavior in commit `1d076a762f6be72261be7978db3ce2a2339d4b3a`.
 - A fresh full CI run is required against the corrected branch head before this implementation is marked verified. Runtime/provider-level authorization integration tests remain outstanding.
+
+
+## Shared TRAKL report-device authorization — runtime verification and clean-build checkpoint (2026-12-22)
+
+### Verification completed
+- Repository authorization tests cover retail/fleet owner scope, fleet-operator entitlement and full-fleet capacity, family guardian resource grants, revoked membership, inactive customer, wrong Traccar user, and customer-type mismatch.
+- Service-intersection tests verify that requested IDs are intersected with both Traccar-accessible IDs and TRAKL-authorized IDs; client-supplied IDs outside either set do not reach the provider.
+- Added an embedded Jetty/Jersey HTTP runtime test for `GET /reports/summary`. It verifies that an active customer request reaches the provider with only the authorized device intersection, while a platform-staff identity receives HTTP 403 and cannot invoke the authorization service or report provider.
+- The runtime test uses a test principal filter and mocked identity, authorization service, and report providers. It verifies Jersey route dispatch, customer filter registration, dependency injection, HTTP status, and provider arguments. It does not test production login/session authentication, live identity resolution, PostgreSQL behavior, actual position data, or production performance.
+- CI run #494 (`50989829512`) passed the full Gradle build for the shared report authorization implementation and repository tests.
+- CI run #506 (`51106060742`) passed the full Gradle build with the Jersey runtime test and service-intersection tests. Earlier runtime-test failures were fixture setup issues: required report-provider bindings and Checkstyle import ordering. These were corrected; do not interpret those fixture failures as evidence of an authorization bypass.
+- Temporary verbose Gradle test diagnostics were removed in commit `e95675b1a753ebb5e805fb3ab6478f3bced2a300`.
+- CI run #507 (`51108064246`) passed the full `./gradlew build --no-daemon --stacktrace` after diagnostic cleanup. The clean build is the accepted verification checkpoint.
+
+### Current boundary and remaining work
+- Report selection now preserves Traccar's device/group permission expansion and intersects it with the caller's active TRAKL-authorized device assignments before downstream report queries. The device/latest-position report path is included.
+- The verified runtime test covers the summary collection endpoint and platform-staff denial. It is not a live MCP protocol invocation and does not independently prove all report export variants or all 22 published MCP operations safe.
+- No production database, schema, deployment, staff enrollment, customer data, or command behavior changed.
+- Continue the method-by-method authorization audit of the remaining MCP-published operations and inherited REST routes. Close confirmed gaps at the shared REST authorization boundary; do not claim the entire MCP surface is authorized until each exposed operation has evidence-backed coverage.
