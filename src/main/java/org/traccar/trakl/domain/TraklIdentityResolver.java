@@ -3,6 +3,8 @@ package org.traccar.trakl.domain;
 import org.traccar.storage.StorageException;
 
 import jakarta.inject.Inject;
+import java.util.Collection;
+import java.util.Set;
 
 /**
  * Resolves an authenticated Traccar principal into an explicit TRAKL identity class.
@@ -16,6 +18,10 @@ public final class TraklIdentityResolver {
     @Inject
     public TraklIdentityResolver(TraklIdentityRepository identityRepository) {
         this.identityRepository = identityRepository;
+    }
+
+    public Set<Long> resolveActiveCustomerUserIds(Collection<Long> traccarUserIds) {
+        return identityRepository.findActiveCustomerUserIds(traccarUserIds);
     }
 
     public Identity resolve(long traccarUserId, boolean administrator) throws StorageException {
