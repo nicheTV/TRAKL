@@ -161,7 +161,7 @@ public class TraklPlatformAccessRuntimeTest {
     }
 
     @Test
-    public void mcpInvokerInheritsPlatformRouteAuthorization() {
+    public void mcpInvokerInheritsPlatformRouteAuthorization() throws Exception {
         Map<String, Object> arguments = Map.of(
                 "from", "2026-12-20T00:00:00Z",
                 "to", "2026-12-21T00:00:00Z");
