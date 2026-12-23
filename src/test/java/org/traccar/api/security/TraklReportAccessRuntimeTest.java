@@ -22,8 +22,8 @@ import org.traccar.api.resource.ReportResource;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.database.DeviceUpdateManager;
-import org.traccar.database.MediaManager;
 import org.traccar.config.Keys;
+import org.traccar.database.MediaManager;
 import org.traccar.helper.LogAction;
 import org.traccar.helper.ObjectMapperContextResolver;
 import org.traccar.model.Device;
@@ -318,6 +318,7 @@ public class TraklReportAccessRuntimeTest {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:" + targetPort + path))
                 .header("X-Test-User", Long.toString(userId))
+                .header("Accept", "application/json")
                 .GET()
                 .build();
         return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
