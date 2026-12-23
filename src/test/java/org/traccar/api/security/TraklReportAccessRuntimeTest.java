@@ -14,9 +14,11 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.traccar.Main;
+import org.traccar.api.resource.DeviceResource;
 import org.traccar.api.resource.ReportResource;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
+import org.traccar.database.DeviceUpdateManager;
 import org.traccar.helper.LogAction;
 import org.traccar.reports.CombinedReportProvider;
 import org.traccar.reports.CsvExportProvider;
@@ -30,8 +32,11 @@ import org.traccar.reports.StopsReportProvider;
 import org.traccar.reports.SummaryReportProvider;
 import org.traccar.reports.TripsReportProvider;
 import org.traccar.reports.common.ReportMailer;
+import org.traccar.session.ConnectionManager;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
+import org.traccar.model.Device;
+import org.traccar.database.MediaManager;
 import org.traccar.trakl.domain.TraklCustomerContext;
 import org.traccar.trakl.domain.TraklCustomerType;
 import org.traccar.trakl.domain.TraklIdentityResolver;
@@ -53,6 +58,7 @@ import java.security.Principal;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -92,7 +98,7 @@ public class TraklReportAccessRuntimeTest {
 
         identityResolver = mock(TraklIdentityResolver.class);
         authorizationService = mock(TraklReportDeviceAuthorizationService.class);
-        summaryReportProvider = mock(SummaryReportProvider.class);
+        summaryReportProvider = mock(SummaryReportProvider.class);\n        storage = mock(Storage.class);\n        permissionsService = mock(PermissionsService.class);
         customerContext = new TraklCustomerContext(
                 1, 2, (int) CUSTOMER_USER_ID, TraklCustomerType.RETAIL, TraklRole.RETAIL_OWNER);
 
@@ -163,6 +169,19 @@ public class TraklReportAccessRuntimeTest {
         positionServer.setHandler(positionContext);
         positionServer.start();
         positionPort = ((ServerConnector) positionServer.getConnectors()[0]).getLocalPort();
+
+        ResourceConfig deviceResourceConfig = new ResourceConfig();
+        deviceResourceConfig.register(DeviceResource.class);
+        deviceResourceConfig.register(TraklCustomerAccessFilter.class);
+        deviceResourceConfig.register(TestPrincipalFilter.class);
+
+        deviceServer = new Server(0);
+        ServletContextHandler deviceContext = new ServletContextHandler();
+        deviceContext.setContextPath("/");
+        deviceContext.addServlet(new ServletHolder(new ServletContainer(deviceResourceConfig)), "/*");
+        deviceServer.setHandler(deviceContext);
+        deviceServer.start();
+        devicePort = ((ServerConnector) deviceServer.getConnectors()[0]).getLocalPort();
     }
 
     @AfterAll
@@ -180,7 +199,7 @@ public class TraklReportAccessRuntimeTest {
 
     @BeforeEach
     public void clearRepositoryInvocations() {
-        clearInvocations(authorizationService, summaryReportProvider);
+        clearInvocations(authorizationService, summaryReportProvider, storage, permissionsService);
     }
 
     @Test
@@ -214,6 +233,43 @@ public class TraklReportAccessRuntimeTest {
         assertEquals(403, response.statusCode());
         verify(authorizationService).findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(22L)), anyCollection());
+    }
+
+    @Test
+    public void deviceCollectionReturnsOnlyTraklAssignedDevices() throws Exception {
+        Device assigned = new Device();
+        assigned.setId(11);
+        assigned.setName("Assigned");
+        Device unassigned = new Device();
+        unassigned.setId(22);
+        unassigned.setName("Unassigned");
+        when(storage.getObjectsStream(eq(Device.class), any())).thenReturn(Stream.of(assigned, unassigned));
+
+        HttpResponse<String> response = get(devicePort, CUSTOMER_USER_ID, "/devices");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertTrue(response.body().contains("\"id\":11"));
+        assertTrue(!response.body().contains("\"id\":22"));
+        verify(authorizationService).findAuthorizedDeviceIds(
+                eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(11L, 22L)), anyCollection());
+    }
+
+    @Test
+    public void traccarPermittedButUnassignedDeviceIsDenied() throws Exception {
+        HttpResponse<String> response = get(devicePort, CUSTOMER_USER_ID, "/devices/22");
+
+        assertEquals(403, response.statusCode());
+        verify(authorizationService).findAuthorizedDeviceIds(
+                eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(22L)), anyCollection());
+    }
+
+    @Test
+    public void platformIdentityCannotUseDeviceRoutes() throws Exception {
+        HttpResponse<String> response = get(devicePort, NON_CUSTOMER_USER_ID, "/devices");
+
+        assertEquals(403, response.statusCode());
+        verify(authorizationService, never()).findAuthorizedDeviceIds(
+                any(), anyLong(), anyCollection(), anyCollection());
     }
 
     private static HttpResponse<String> get(long userId) throws Exception {
