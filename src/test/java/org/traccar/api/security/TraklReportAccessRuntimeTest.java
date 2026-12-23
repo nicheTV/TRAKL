@@ -82,11 +82,15 @@ public class TraklReportAccessRuntimeTest {
     private static int port;
     private static Server positionServer;
     private static int positionPort;
+    private static Server deviceServer;
+    private static int devicePort;
     private static Field injectorField;
     private static Injector previousInjector;
     private static TraklIdentityResolver identityResolver;
     private static TraklReportDeviceAuthorizationService authorizationService;
     private static SummaryReportProvider summaryReportProvider;
+    private static Storage storage;
+    private static PermissionsService permissionsService;
     private static TraklCustomerContext customerContext;
     private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
 
@@ -140,8 +144,8 @@ public class TraklReportAccessRuntimeTest {
                 bind(LogAction.class).toInstance(mock(LogAction.class));
                 bind(CacheManager.class).toInstance(mock(CacheManager.class));
                 bind(BroadcastService.class).toInstance(mock(BroadcastService.class));
-                bind(Storage.class).toInstance(mock(Storage.class));
-                bind(PermissionsService.class).toInstance(mock(PermissionsService.class));
+                bind(Storage.class).toInstance(storage);
+                bind(PermissionsService.class).toInstance(permissionsService);
             }
         });
         injectorField.set(null, injector);
@@ -188,6 +192,9 @@ public class TraklReportAccessRuntimeTest {
 
     @AfterAll
     public static void stopJerseyRuntime() throws Exception {
+        if (deviceServer != null) {
+            deviceServer.stop();
+        }
         if (positionServer != null) {
             positionServer.stop();
         }
