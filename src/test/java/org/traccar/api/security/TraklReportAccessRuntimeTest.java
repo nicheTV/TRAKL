@@ -1,5 +1,6 @@
 package org.traccar.api.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -7,6 +8,7 @@ import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee10.servlet.ServletHolder;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
+import org.glassfish.jersey.jackson.JacksonFeature;
 import org.glassfish.jersey.server.ResourceConfig;
 import org.glassfish.jersey.servlet.ServletContainer;
 import org.junit.jupiter.api.AfterAll;
@@ -14,13 +16,16 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.traccar.Main;
+import org.traccar.api.StreamWriter;
 import org.traccar.api.resource.DeviceResource;
 import org.traccar.api.resource.ReportResource;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.database.DeviceUpdateManager;
 import org.traccar.database.MediaManager;
+import org.traccar.config.Keys;
 import org.traccar.helper.LogAction;
+import org.traccar.helper.ObjectMapperContextResolver;
 import org.traccar.model.Device;
 import org.traccar.reports.CombinedReportProvider;
 import org.traccar.reports.CsvExportProvider;
@@ -90,6 +95,7 @@ public class TraklReportAccessRuntimeTest {
     private static TraklReportDeviceAuthorizationService authorizationService;
     private static SummaryReportProvider summaryReportProvider;
     private static Storage storage;
+    private static Config config;
     private static PermissionsService permissionsService;
     private static TraklCustomerContext customerContext;
     private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
@@ -105,6 +111,8 @@ public class TraklReportAccessRuntimeTest {
         summaryReportProvider = mock(SummaryReportProvider.class);
         storage = mock(Storage.class);
         permissionsService = mock(PermissionsService.class);
+        config = mock(Config.class);
+        when(config.getBoolean(Keys.REPORT_EXCEL_ENABLED)).thenReturn(true);
         customerContext = new TraklCustomerContext(
                 1, 2, (int) CUSTOMER_USER_ID, TraklCustomerType.RETAIL, TraklRole.RETAIL_OWNER);
 
@@ -132,7 +140,8 @@ public class TraklReportAccessRuntimeTest {
                 bind(KmlExportProvider.class).toInstance(mock(KmlExportProvider.class));
                 bind(CsvExportProvider.class).toInstance(mock(CsvExportProvider.class));
                 bind(GpxExportProvider.class).toInstance(mock(GpxExportProvider.class));
-                bind(Config.class).toInstance(mock(Config.class));
+                bind(Config.class).toInstance(config);
+                bind(ObjectMapper.class).toInstance(new ObjectMapper());
                 bind(CombinedReportProvider.class).toInstance(mock(CombinedReportProvider.class));
                 bind(EventsReportProvider.class).toInstance(mock(EventsReportProvider.class));
                 bind(GeofenceReportProvider.class).toInstance(mock(GeofenceReportProvider.class));
@@ -154,6 +163,9 @@ public class TraklReportAccessRuntimeTest {
         injectorField.set(null, injector);
 
         ResourceConfig resourceConfig = new ResourceConfig();
+        resourceConfig.register(JacksonFeature.class);
+        resourceConfig.register(ObjectMapperContextResolver.class);
+        resourceConfig.register(StreamWriter.class);
         resourceConfig.register(ReportResource.class);
         resourceConfig.register(TraklCustomerAccessFilter.class);
         resourceConfig.register(TestPrincipalFilter.class);
@@ -167,6 +179,9 @@ public class TraklReportAccessRuntimeTest {
         port = ((ServerConnector) server.getConnectors()[0]).getLocalPort();
 
         ResourceConfig positionResourceConfig = new ResourceConfig();
+        positionResourceConfig.register(JacksonFeature.class);
+        positionResourceConfig.register(ObjectMapperContextResolver.class);
+        positionResourceConfig.register(StreamWriter.class);
         positionResourceConfig.register(org.traccar.api.resource.PositionResource.class);
         positionResourceConfig.register(TraklCustomerAccessFilter.class);
         positionResourceConfig.register(TestPrincipalFilter.class);
@@ -180,6 +195,9 @@ public class TraklReportAccessRuntimeTest {
         positionPort = ((ServerConnector) positionServer.getConnectors()[0]).getLocalPort();
 
         ResourceConfig deviceResourceConfig = new ResourceConfig();
+        deviceResourceConfig.register(JacksonFeature.class);
+        deviceResourceConfig.register(ObjectMapperContextResolver.class);
+        deviceResourceConfig.register(StreamWriter.class);
         deviceResourceConfig.register(DeviceResource.class);
         deviceResourceConfig.register(TraklCustomerAccessFilter.class);
         deviceResourceConfig.register(TestPrincipalFilter.class);
