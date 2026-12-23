@@ -98,7 +98,9 @@ public class TraklReportAccessRuntimeTest {
 
         identityResolver = mock(TraklIdentityResolver.class);
         authorizationService = mock(TraklReportDeviceAuthorizationService.class);
-        summaryReportProvider = mock(SummaryReportProvider.class);\n        storage = mock(Storage.class);\n        permissionsService = mock(PermissionsService.class);
+        summaryReportProvider = mock(SummaryReportProvider.class);
+        storage = mock(Storage.class);
+        permissionsService = mock(PermissionsService.class);
         customerContext = new TraklCustomerContext(
                 1, 2, (int) CUSTOMER_USER_ID, TraklCustomerType.RETAIL, TraklRole.RETAIL_OWNER);
 
