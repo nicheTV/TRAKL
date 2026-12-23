@@ -19,6 +19,7 @@ import org.traccar.api.resource.ReportResource;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.database.DeviceUpdateManager;
+import org.traccar.database.MediaManager;
 import org.traccar.helper.LogAction;
 import org.traccar.reports.CombinedReportProvider;
 import org.traccar.reports.CsvExportProvider;
@@ -32,11 +33,10 @@ import org.traccar.reports.StopsReportProvider;
 import org.traccar.reports.SummaryReportProvider;
 import org.traccar.reports.TripsReportProvider;
 import org.traccar.reports.common.ReportMailer;
+import org.traccar.model.Device;
 import org.traccar.session.ConnectionManager;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
-import org.traccar.model.Device;
-import org.traccar.database.MediaManager;
 import org.traccar.trakl.domain.TraklCustomerContext;
 import org.traccar.trakl.domain.TraklCustomerType;
 import org.traccar.trakl.domain.TraklIdentityResolver;
@@ -246,13 +246,15 @@ public class TraklReportAccessRuntimeTest {
 
     @Test
     public void deviceCollectionReturnsOnlyTraklAssignedDevices() throws Exception {
-        Device assigned = new Device();
-        assigned.setId(11);
-        assigned.setName("Assigned");
-        Device unassigned = new Device();
-        unassigned.setId(22);
-        unassigned.setName("Unassigned");
-        when(storage.getObjectsStream(eq(Device.class), any())).thenReturn(Stream.of(assigned, unassigned));
+        when(storage.getObjectsStream(eq(Device.class), any())).thenAnswer(invocation -> {
+            Device assigned = new Device();
+            assigned.setId(11);
+            assigned.setName("Assigned");
+            Device unassigned = new Device();
+            unassigned.setId(22);
+            unassigned.setName("Unassigned");
+            return Stream.of(assigned, unassigned);
+        });
 
         HttpResponse<String> response = get(devicePort, CUSTOMER_USER_ID, "/devices");
 
