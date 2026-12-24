@@ -235,7 +235,6 @@ public class TraklReportAccessRuntimeTest {
     @Test
     public void customerReportUsesOnlyAuthorizedDeviceIntersection() throws Exception {
         HttpResponse<String> response = get(CUSTOMER_USER_ID);
-        System.out.println("REPORT_RUNTIME_STATUS=" + response.statusCode() + " BODY=" + response.body());
         assertEquals(200, response.statusCode(), response.body());
         verify(authorizationService).findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), anyCollection(), anyCollection());
@@ -280,7 +279,6 @@ public class TraklReportAccessRuntimeTest {
 
         HttpResponse<String> response = get(devicePort, CUSTOMER_USER_ID, "/devices");
 
-        System.out.println("DEVICE_RUNTIME_STATUS=" + response.statusCode() + " BODY=" + response.body());
         assertEquals(200, response.statusCode(), response.body());
         assertTrue(response.body().contains("\"id\":11"));
         assertTrue(!response.body().contains("\"id\":22"));
