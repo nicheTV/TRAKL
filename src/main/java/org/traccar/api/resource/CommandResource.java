@@ -22,6 +22,8 @@ import org.slf4j.LoggerFactory;
 import org.traccar.BaseProtocol;
 import org.traccar.ServerManager;
 import org.traccar.api.ExtendedObjectResource;
+import org.traccar.api.security.TraklCustomerAccess;
+import org.traccar.api.security.TraklCustomerAccessFilter;
 import org.traccar.command.CommandDispatchPolicy;
 import org.traccar.command.CommandSender;
 import org.traccar.command.CommandSenderManager;
@@ -42,15 +44,19 @@ import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Order;
 import org.traccar.storage.query.Request;
+import org.traccar.trakl.domain.TraklCustomerContext;
+import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -59,6 +65,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 @Path("commands")
 @Produces(MediaType.APPLICATION_JSON)
@@ -85,6 +92,25 @@ public class CommandResource extends ExtendedObjectResource<Command> {
     @Context
     private HttpServletRequest request;
 
+    @Inject
+    private TraklReportDeviceAuthorizationService reportDeviceAuthorizationService;
+
+    @Context
+    private ContainerRequestContext requestContext;
+
+    private void checkTraklDeviceAccess(long deviceId) throws StorageException {
+        TraklCustomerContext customerContext = (TraklCustomerContext) requestContext.getProperty(
+                TraklCustomerAccessFilter.CUSTOMER_CONTEXT_PROPERTY);
+        if (customerContext == null) {
+            throw new ForbiddenException("An active TRAKL customer context is required for command metadata");
+        }
+        Set<Long> authorizedDeviceIds = reportDeviceAuthorizationService.findAuthorizedDeviceIds(
+                customerContext, getUserId(), List.of(deviceId), List.of());
+        if (!authorizedDeviceIds.contains(deviceId)) {
+            throw new ForbiddenException("Device is not assigned to the active TRAKL customer");
+        }
+    }
+
     public CommandResource() {
         super(Command.class, "description", List.of("description"));
     }
@@ -100,8 +126,10 @@ public class CommandResource extends ExtendedObjectResource<Command> {
 
     @GET
     @Path("send")
+    @TraklCustomerAccess
     public Collection<Command> get(@QueryParam("deviceId") long deviceId) throws StorageException {
         permissionsService.checkPermission(Device.class, getUserId(), deviceId);
+        checkTraklDeviceAccess(deviceId);
         BaseProtocol protocol = getDeviceProtocol(deviceId);
 
         var commands = storage.getObjects(baseClass, new Request(
@@ -168,11 +196,13 @@ public class CommandResource extends ExtendedObjectResource<Command> {
 
     @GET
     @Path("types")
+    @TraklCustomerAccess
     public Collection<Typed> get(
             @QueryParam("deviceId") long deviceId,
             @QueryParam("textChannel") boolean textChannel) throws StorageException {
         if (deviceId != 0) {
             permissionsService.checkPermission(Device.class, getUserId(), deviceId);
+            checkTraklDeviceAccess(deviceId);
 
             Device device = storage.getObject(Device.class, new Request(
                     new Columns.All(), new Condition.Equals("id", deviceId)));
