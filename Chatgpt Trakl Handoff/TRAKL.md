@@ -4610,3 +4610,17 @@ This queue consolidates the source-traced findings; it is an implementation orde
 - No schema/index/job/cache additions unless a concrete query-plan or correctness requirement is demonstrated and approved.
 - Keep changes on `trakl-phase1-domain-foundation`; production branch and deployment remain untouched.
 
+## PermissionsResource / ShareResource TRAKL ownership boundary — CI-verified checkpoint (2026-12-24)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Latest implementation commit at checkpoint: `e85b425b45da01d863403f5ecc4891b6e632cb61`.
+- CI run #560, ID `51513595101`, completed successfully. The full `./gradlew build --no-daemon --stacktrace` workflow step passed, including compilation, tests, and Checkstyle.
+- The preceding CI #558 failure was limited to four Checkstyle findings: two unnecessary fully-qualified `Set` references in `CustomerResourceAssignmentRepository` and two overlong lines in `ShareResource`. These were corrected before #560.
+- `CustomerResourceAssignmentRepository.containsTraklOwnedResources` performs one parameterized, bounded ownership lookup across TRAKL device registry IDs and authoritative customer root-group IDs. It recognizes retired/historical device registry entries so generic Traccar links cannot reopen a previously assigned TRAKL device. Empty input sets short-circuit without a database call. No child-group ownership is inferred.
+- `PermissionsResource` preflights every permission in bulk POST/DELETE requests before the first storage write. It collects device and group references across both sides of each permission, checks existing Traccar permission/hierarchy rules, and denies generic relationship additions/removals involving TRAKL registry-backed devices or customer root groups. Single-item operations use the same bulk path.
+- Bulk validation is preflighted, but the subsequent storage write loop is not one transaction; a storage failure during writes may still leave a partial batch. Do not describe the operation as atomic.
+- `ShareResource` blocks generic share-link creation and retrieval for TRAKL devices and customer root groups. The legacy share-removal path is deliberately retained so previously created share links can still be revoked.
+- Regression coverage currently includes H2 ownership lookup tests for active/retired devices, root groups, combined device/group IDs, unrelated resources, and empty inputs.
+- CI #560 verifies the complete project build, but dedicated embedded HTTP/Jersey tests for the `PermissionsResource` bulk preflight and `ShareResource` create/read/revoke behavior have not yet been added. Those route-level checks remain the next focused verification task before calling this boundary fully closed.
+- No schema/table/index/job/cache was added. No production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
+
