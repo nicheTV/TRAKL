@@ -36,14 +36,18 @@ import org.traccar.storage.query.Order;
 import org.traccar.storage.query.Request;
 import org.traccar.trakl.domain.TraklCustomerContext;
 import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
+import org.traccar.trakl.domain.TraklIdentityResolver;
+import org.traccar.trakl.domain.TraklIdentityResolver.Classification;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.ForbiddenException;
+import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -93,11 +97,58 @@ public class DeviceResource extends BaseObjectResource<Device> {
     @Inject
     private TraklReportDeviceAuthorizationService reportDeviceAuthorizationService;
 
+    @Inject
+    private TraklIdentityResolver identityResolver;
+
     @Context
     private ContainerRequestContext requestContext;
 
     public DeviceResource() {
         super(Device.class);
+    }
+
+    private void checkCustomerMutationDenied() throws StorageException {
+        var principal = getUserPrincipal();
+        if (principal == null) {
+            throw new ForbiddenException("An authenticated identity is required");
+        }
+
+        final TraklIdentityResolver.Identity identity;
+        try {
+            identity = identityResolver.resolve(principal.getUserId(), principal.isAdministrator());
+        } catch (StorageException | RuntimeException error) {
+            throw new ServiceUnavailableException("TRAKL identity could not be verified", error);
+        }
+
+        Classification classification = identity.classification();
+        if (classification == Classification.CUSTOMER
+                || classification == Classification.CUSTOMER_ADMIN_FLAGGED
+                || classification == Classification.IDENTITY_CONFLICT) {
+            throw new ForbiddenException("Generic device mutation is not available to TRAKL customers");
+        }
+    }
+
+    @Override
+    @POST
+    public Response add(Device entity) throws Exception {
+        checkCustomerMutationDenied();
+        return super.add(entity);
+    }
+
+    @Override
+    @Path("{id}")
+    @PUT
+    public Response update(Device entity) throws Exception {
+        checkCustomerMutationDenied();
+        return super.update(entity);
+    }
+
+    @Override
+    @Path("{id}")
+    @DELETE
+    public Response remove(@PathParam("id") long id) throws Exception {
+        checkCustomerMutationDenied();
+        return super.remove(id);
     }
 
     private Set<Long> authorizedDeviceIds(List<Long> requestedDeviceIds) throws StorageException {
@@ -190,6 +241,7 @@ public class DeviceResource extends BaseObjectResource<Device> {
     @Path("{id}/accumulators")
     @PUT
     public Response updateAccumulators(DeviceAccumulators entity) throws Exception {
+        checkCustomerMutationDenied();
         permissionsService.checkPermission(Device.class, getUserId(), entity.getDeviceId());
         permissionsService.checkEdit(getUserId(), Device.class, false, false);
 
@@ -235,6 +287,8 @@ public class DeviceResource extends BaseObjectResource<Device> {
     public Response uploadImage(
             @PathParam("id") long deviceId, @PathParam("type") String imageType, File file,
             @HeaderParam(HttpHeaders.CONTENT_TYPE) String type) throws StorageException, IOException {
+
+        checkCustomerMutationDenied();
 
         permissionsService.checkEdit(getUserId(), Device.class, false, false);
 
