@@ -157,7 +157,8 @@ public class ShareResource extends BaseResource {
     public ShareLink shareDevice(
             @FormParam("deviceId") long deviceId,
             @FormParam("expiration") Date expiration) throws StorageException, GeneralSecurityException, IOException {
-        return createLink(share(permissionsService.getUser(getUserId()), Device.class, deviceId, expiration, true, false));
+        return createLink(share(
+                permissionsService.getUser(getUserId()), Device.class, deviceId, expiration, true, false));
     }
 
     @Path("group")
@@ -166,7 +167,8 @@ public class ShareResource extends BaseResource {
     public ShareLink shareGroup(
             @FormParam("groupId") long groupId,
             @FormParam("expiration") Date expiration) throws StorageException, GeneralSecurityException, IOException {
-        return createLink(share(permissionsService.getUser(getUserId()), Group.class, groupId, expiration, true, false));
+        return createLink(share(
+                permissionsService.getUser(getUserId()), Group.class, groupId, expiration, true, false));
     }
 
     private Response removeShare(Class<? extends BaseModel> clazz, long id) throws Exception {
