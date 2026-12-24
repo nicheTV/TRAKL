@@ -32,6 +32,7 @@ import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
+import org.traccar.trakl.domain.CustomerResourceAssignmentRepository;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -50,6 +51,7 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Set;
 
 @Path("share")
 @Produces(MediaType.APPLICATION_JSON)
@@ -58,6 +60,9 @@ public class ShareResource extends BaseResource {
 
     @Inject
     private Config config;
+
+    @Inject
+    private CustomerResourceAssignmentRepository customerResourceAssignmentRepository;
 
     @Inject
     private TokenManager tokenManager;
@@ -72,6 +77,11 @@ public class ShareResource extends BaseResource {
             throws StorageException {
 
         permissionsService.checkWrite(user.getId());
+        Set<Long> deviceIds = clazz == Device.class ? java.util.Set.of(id) : java.util.Set.of();
+        Set<Long> groupIds = clazz == Group.class ? java.util.Set.of(id) : java.util.Set.of();
+        if (customerResourceAssignmentRepository.containsTraklOwnedResources(deviceIds, groupIds)) {
+            throw new WebApplicationException(Response.Status.FORBIDDEN);
+        }
         if (permissionsService.getServer().getBoolean(Keys.DEVICE_SHARE_DISABLE.getKey())) {
             throw new SecurityException("Sharing is disabled");
         }
