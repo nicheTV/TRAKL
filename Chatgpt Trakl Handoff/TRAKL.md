@@ -4642,3 +4642,14 @@ This queue consolidates the source-traced findings; it is an implementation orde
 - No new schema/table/index/job/cache, production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
 - The PermissionsResource / ShareResource ownership boundary now has both implementation-level and embedded HTTP regression coverage. Do not extend this checkpoint to unrelated inherited resource routes.
 
+
+
+## DeviceResource generic customer mutation denial — implementation checkpoint (2026-12-24)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Implementation commit: `73193a223c42543ca0f6733b53e4837deb3244aa`; HTTP regression tests: `1e1ba6fd7fbd17c6aa87624462d8419f33a0abb2`; import-order correction: `d67e1d092a547f6c9155a29a3dd52cab7f7ceddd`.
+- The change denies generic TRAKL-customer device creation, update, deletion, accumulator update, and image upload before storage/media mutation. Customer identities, admin-flagged customer identities, and customer/staff identity conflicts are denied. Missing authenticated principal is denied; identity-resolution failure is intended to return HTTP 503. Other identity classifications retain existing Traccar behavior in this narrow customer-mutation guard.
+- Embedded Jetty/Jersey tests cover customer denial for create, update, delete, and accumulator update, including assertions that the relevant storage mutation is not reached. Image-upload denial is implemented through the same guard but is not separately exercised by an HTTP test.
+- Initial CI #567 (run ID `51514930403`) failed during compilation because the JAX-RS `ServiceUnavailableException` constructor was called with an unsupported argument order. The call was corrected in commit `63708a537af6ea44f32d8d24e64ffa1fab6a669a`, using a 503 `Response` plus the original cause.
+- **Verification pending:** the corrected commit has not yet produced a CI run. Do not mark this implementation production-ready or CI-verified until the full Gradle build passes.
+- No schema/index/job/cache changes, production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
