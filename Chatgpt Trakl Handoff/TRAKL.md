@@ -4494,3 +4494,17 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 - Close the exact-event lookup with the shared TRAKL device authorization service and a runtime regression test for a Traccar-permitted but TRAKL-unassigned event device.
 - Keep notification CRUD/send and command metadata as separate follow-up items; their role and capability policies are not interchangeable with a customer identity guard.
 - Source inspection only. No application code, schema, tests, production configuration, deployment, staff enrollment, customer data, or command behavior changed.
+
+
+## EventResource customer device-scope implementation — verified checkpoint (2026-12-24)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Production source commit: `1d2f7ff87304bbc512d745e197e2926419f54dc4` (`Enforce TRAKL device scope on event lookup`).
+- Runtime regression-test commit: `329798f8466082e87d6cacbdf82d5ca8dd0d88a5` (`Test TRAKL event device authorization at HTTP boundary`).
+- `EventResource` now has class-level `@TraklCustomerAccess`. The event lookup retains the existing Traccar device-permission check and then obtains the trusted customer context from the request property populated by the customer access filter.
+- The resource calls the existing shared `TraklReportDeviceAuthorizationService.findAuthorizedDeviceIds(...)` for the event's device and denies access with `403 Forbidden` if the context is absent or the device is not in the authorized set. No duplicate authorization SQL, schema, index, or persisted cache was added.
+- Added embedded Jetty/Jersey HTTP regression test `traccarPermittedButUnassignedEventDeviceIsDenied()`: a customer who has Traccar permission for the event's device but whose TRAKL authorization set excludes that device receives HTTP 403. The test verifies the shared authorization service is invoked for the event device.
+- CI run #542 (run ID `51496825297`) passed the full `./gradlew build --no-daemon --stacktrace`; all build job steps completed successfully.
+- Coverage is specifically the event-by-ID read denial at the HTTP boundary using test fixtures/mocks. It does not certify every event/list/streaming path, production authentication/session wiring, live database behavior, or performance.
+- No production DB migration, deployment, configuration change, staff enrollment, customer data change, or command activation occurred.
+- Event exact-lookup checkpoint is closed. Continue with notification and command metadata route policy separately; do not treat customer identity guard alone as authorization to manage or send notifications or to execute commands.
