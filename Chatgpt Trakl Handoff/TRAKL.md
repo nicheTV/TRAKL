@@ -4588,3 +4588,25 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 - No application code, schema, tests, production configuration, or live data changed in this checkpoint.
 - Next: consolidate the remaining source-traced route gaps into a prioritized implementation queue. Keep customer sharing, generic permission mutation, notification recipient messaging, and device lifecycle mutation deny-by-default until there is an explicit TRAKL product capability and corresponding authorization tests.
 
+
+
+## Consolidated inherited-resource authorization implementation order (2026-12-24)
+
+This queue consolidates the source-traced findings; it is an implementation order, not a statement that every route is currently exploitable or that every item should receive the same guard.
+
+1. **Close generic permission mutation and share-link bypasses for TRAKL resources.** Define a shared server-side check that identifies TRAKL registry-backed devices and customer root groups. Deny generic relationship creation/removal and share-link creation/revocation when either side targets a TRAKL-owned resource, unless an explicitly approved TRAKL workflow is used. Preserve unrelated Traccar resources only where the distinction is reliable. Test direct and bulk permission routes, device/group share routes, temporary-user cleanup, and Traccar administrator-flagged identities. Do not rely on a customer-only annotation alone because these are generic cross-resource routes and staff/non-TRAKL behavior must be handled deliberately.
+2. **Close customer mutation paths on device and generic inherited resources.** Keep device provisioning/assignment TRAKL-controlled. Deny generic customer create/update/delete for devices, groups, drivers, geofences, calendars, orders, maintenance, notifications, and computed attributes unless a specific customer capability is approved. For each resource, distinguish read, metadata, mutation, and association methods; do not grant CRUD simply by adding `@TraklCustomerAccess`.
+3. **Finish remaining read scopes.** Position direct-device denial and report/device/event/command metadata read checks have implementation checkpoints, but branch-specific runtime coverage still has stated limits. Add only high-value tests for uncovered latest-position and explicit-position-ID branches, plus linked-resource reads where product functionality requires them. Preserve SQL set-based authorization and avoid per-position/event checks.
+4. **Separate notification behavior from Traccar managed-user semantics.** Keep generic notification recipient messaging unavailable to TRAKL customer roles. If customer notifications are required, implement a TRAKL-specific notification capability that resolves active membership, authorized devices/events, and recipient preferences in bounded queries. Keep metadata endpoints separate from delivery and recipient authorization.
+5. **Keep user identity lifecycle distinct.** Preserve public registration, first-user bootstrap, password/OIDC/session routes, and TOTP setup under their own narrow policies. Do not turn generic managed-user CRUD into TRAKL family/fleet invitations or platform staff enrollment. Staff management must use explicit platform capability and audited workflows.
+6. **Validate route registration and real enforcement.** For each change, add embedded HTTP/Jersey tests proving both allowed and denied cases at the route boundary, then run the full Gradle build. Record what mocks do not cover. Before release, add integration validation for real authentication/session resolution and database behavior. No production migration/deployment or live permission changes without explicit approval.
+
+### Locked implementation constraints
+- Reuse existing customer context, shared authorized-device query, platform capability guard, and existing registry; do not create parallel authorization tables or per-request/per-record query loops.
+- Keep public/bootstrap exceptions narrow and documented.
+- Preserve fail-closed behavior for resolver/DB errors.
+- Do not grant authority from Traccar `administrator=true`.
+- Do not enable engine commands as part of this route work.
+- No schema/index/job/cache additions unless a concrete query-plan or correctness requirement is demonstrated and approved.
+- Keep changes on `trakl-phase1-domain-foundation`; production branch and deployment remain untouched.
+
