@@ -4535,3 +4535,24 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 - No application code, schema, tests, production configuration, or live data changed in this audit checkpoint.
 - Next decision point: keep device lifecycle operations staff/provisioning-only, and separately determine whether any narrowly scoped customer device presentation update is needed. Then audit user-management routes without broadening permissions.
 
+
+
+## UserResource and group route follow-up — focused source-trace checkpoint (2026-12-24)
+
+### UserResource
+- Reviewed `src/main/java/org/traccar/api/resource/UserResource.java` and inherited `BaseObjectResource<User>`.
+- `GET /users` scopes through Traccar managed-user relationships and/or device associations. This is not TRAKL customer membership, family guardian invitation, or fleet role authorization.
+- `GET /users/{id}` and `PUT /users/{id}` are inherited. Exact read uses Traccar permission; update uses Traccar permission, user-update policy, and generic edit checks. No TRAKL customer/staff capability guard was found at this resource layer.
+- `POST /users` is explicitly `@PermitAll` for registration/bootstrap semantics, with Traccar write/registration checks, first-user administrator bootstrap, optional TOTP enforcement, and managed-user limits. It must not be casually wrapped in a customer-only guard or repurposed as TRAKL invitations. Public registration and first-user bootstrap remain separate, previously audited security surfaces.
+- `DELETE /users/{id}` inherits Traccar permission/edit checks and self-session cleanup; no TRAKL membership/invitation revocation integration is present here.
+- `POST /users/totp` is `@PermitAll` and creates a TOTP key only when server TOTP is enabled. Preserve its distinct authentication/bootstrap purpose; do not confuse it with TRAKL platform staff enrollment.
+- Policy direction: TRAKL customer invitations and membership lifecycle remain on TRAKL invitation workflows. Customer-facing fleet manager/operator or family guardian lifecycle must not be enabled through generic Traccar managed-user CRUD. Any future staff user administration must use explicit platform-staff capability and audited workflow, not the Traccar administrator flag.
+- These are source-trace findings, not proof of exploitability for every account; effective access also depends on authentication, Traccar permissions, registration settings, and route configuration.
+
+### GroupResource
+- Reconfirmed `GroupResource` is a thin `SimpleObjectResource<Group>` subclass. Collection, exact read, and inherited create/update/delete behavior remain as recorded in the prior GroupResource checkpoint.
+- Customer group creation/edit/deletion is not an approved customer capability. Existing customer root group provisioning remains TRAKL-controlled; do not infer child-group ownership from Traccar hierarchy.
+
+- No application code, schema, tests, production configuration, or live data changed in this checkpoint.
+- Next audit target: remaining linked-resource and notification/user-management edges, preserving public registration/bootstrap routes while preventing them from becoming an alternate TRAKL membership or staff-authority path.
+
