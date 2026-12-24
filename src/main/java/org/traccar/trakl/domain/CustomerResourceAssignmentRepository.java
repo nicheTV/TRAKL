@@ -15,6 +15,42 @@ public final class CustomerResourceAssignmentRepository {
         this.dataSource = dataSource;
     }
 
+    public boolean containsTraklOwnedResources(java.util.Set<Long> deviceIds, java.util.Set<Long> groupIds) {
+        if (deviceIds.isEmpty() && groupIds.isEmpty()) {
+            return false;
+        }
+        StringBuilder sql = new StringBuilder();
+        if (!deviceIds.isEmpty()) {
+            sql.append("SELECT 1 FROM trakl_customer_resources WHERE device_id IN (")
+                    .append(String.join(",", java.util.Collections.nCopies(deviceIds.size(), "?")))
+                    .append(")");
+        }
+        if (!groupIds.isEmpty()) {
+            if (!sql.isEmpty()) {
+                sql.append(" UNION ALL ");
+            }
+            sql.append("SELECT 1 FROM trakl_customers WHERE root_group_id IN (")
+                    .append(String.join(",", java.util.Collections.nCopies(groupIds.size(), "?")))
+                    .append(")");
+        }
+        sql.append(" LIMIT 1");
+        try (var connection = dataSource.getConnection();
+                var statement = connection.prepareStatement(sql.toString())) {
+            int index = 1;
+            for (long id : deviceIds) {
+                statement.setLong(index++, id);
+            }
+            for (long id : groupIds) {
+                statement.setLong(index++, id);
+            }
+            try (var resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        } catch (SQLException error) {
+            throw new IllegalStateException("Failed to resolve TRAKL resource ownership", error);
+        }
+    }
+
     public boolean isTraklDevice(int deviceId) {
         try (var connection = dataSource.getConnection();
                 var statement = connection.prepareStatement("""
