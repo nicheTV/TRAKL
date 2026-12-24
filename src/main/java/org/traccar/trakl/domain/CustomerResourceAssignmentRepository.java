@@ -4,6 +4,8 @@ import jakarta.inject.Inject;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Collections;
+import java.util.Set;
 import javax.sql.DataSource;
 
 public final class CustomerResourceAssignmentRepository {
@@ -15,14 +17,14 @@ public final class CustomerResourceAssignmentRepository {
         this.dataSource = dataSource;
     }
 
-    public boolean containsTraklOwnedResources(java.util.Set<Long> deviceIds, java.util.Set<Long> groupIds) {
+    public boolean containsTraklOwnedResources(Set<Long> deviceIds, Set<Long> groupIds) {
         if (deviceIds.isEmpty() && groupIds.isEmpty()) {
             return false;
         }
         StringBuilder sql = new StringBuilder();
         if (!deviceIds.isEmpty()) {
             sql.append("SELECT 1 FROM trakl_customer_resources WHERE device_id IN (")
-                    .append(String.join(",", java.util.Collections.nCopies(deviceIds.size(), "?")))
+                    .append(String.join(",", Collections.nCopies(deviceIds.size(), "?")))
                     .append(")");
         }
         if (!groupIds.isEmpty()) {
