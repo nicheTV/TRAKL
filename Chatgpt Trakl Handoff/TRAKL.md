@@ -4408,3 +4408,24 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 - Device collection and single-object reads are the next concrete shared-boundary candidate, with one set-based TRAKL authorization lookup per request and preservation of Traccar permission expansion. Exact-ID and unique-ID selectors must not bypass the intersection.
 - Keep device creation/assignment, device mutation, group hierarchy, user registration/invitation, and command dispatch as separate policy paths. Do not blanket-annotate inherited resources or broaden the current customer guard without route-specific tests.
 - This is a source-trace checkpoint. No code, schema, production configuration, deployment, staff enrollment, customer data, or command behavior changed in this audit step.
+## DeviceResource customer read-scope implementation — verified checkpoint (2026-12-24)
+
+### Implementation
+- `DeviceResource.get(...)` and `getSingle(...)` now carry `@TraklCustomerAccess` and apply the shared TRAKL authorized-device service after inherited Traccar selection.
+- Collection reads preserve Traccar's permission expansion and intersect the resulting devices with the TRAKL-authorized device-ID set. Exact single-device reads request authorization for the exact ID and return HTTP 403 when the device is not assigned to the active customer.
+- Existing `getAll()` and `getByUniqueId()` delegate through the guarded selection path, so those selectors do not bypass the intersection.
+- Device creation, update, deletion, accumulator mutation, image upload, command execution, and provisioning were not opened or changed as part of this read-scope work.
+
+### Runtime and CI verification
+- `TraklReportAccessRuntimeTest` exercises the embedded Jetty/Jersey runtime for device collection filtering to the intersection of Traccar-permitted and TRAKL-authorized devices; denial of a Traccar-permitted but TRAKL-unassigned exact device; rejection of platform identity from the customer-only route boundary; report JSON selection and authorized-device intersection; and the previously added direct-position-device denial case.
+- Runtime test requests explicitly send `Accept: application/json` where JSON behavior is under test, avoiding ambiguity with the Excel report representation.
+- CI run #534 (`51484296499`) passed the full Gradle build after correcting one test import-order violation.
+- Temporary runtime diagnostic print statements and temporary verbose Gradle test logging were then removed. The clean source checkpoint is commit `ff36a8744b441fc4bbcce53b0f23459b4de179ee`.
+- CI run #536 (`51485176976`) passed on that clean commit. The single build job completed successfully with no failed steps; this is the accepted full-build verification for the current device/report/position runtime-test checkpoint.
+
+### Scope limits
+- The collection and exact-object device paths described above are covered by runtime tests. This does not certify device mutation/lifecycle routes, all inherited Traccar REST resources, or every MCP operation.
+- Position direct-device denial is covered; separate Jersey cases for every explicit-position-ID and latest-position branch remain unimplemented.
+- This work uses the existing shared authorization service and current schema; no new table, index, job, or persisted authorization cache was added.
+- No production database migration, deployment, configuration change, platform-staff enrollment, customer data change, or command activation occurred.
+- Continue with the next narrowly scoped inherited-resource audit item; do not broaden device write/lifecycle access as a side effect of this read boundary.
