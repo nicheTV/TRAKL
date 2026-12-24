@@ -4449,3 +4449,24 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 ### Scope
 - Source inspection only. No application code, schema, tests, production configuration, deployment, staff enrollment, customer data, or command behavior changed.
 - Next work remains a narrow method-by-method audit of inherited resources; do not introduce a new group-assignment table or broaden generic CRUD without a demonstrated product requirement.
+
+
+## Inherited generic-resource routes — focused source-trace checkpoint (2026-12-23)
+
+### Confirmed resource inheritance
+- `DriverResource`, `GeofenceResource`, and `MaintenanceResource` are thin `ExtendedObjectResource` subclasses. Their collection endpoints inherit Traccar user/group/device permission filters; exact-object reads and create/update/delete inherit `BaseObjectResource`.
+- `CalendarResource` and `OrderResource` are thin `SimpleObjectResource` subclasses. Their list, exact-object, and CRUD behavior is inherited from `SimpleObjectResource` / `BaseObjectResource`.
+- These classes have no TRAKL customer-context annotation or registry/entitlement/grant check in the inspected route implementations. Traccar permission filtering is not a TRAKL tenant or role boundary.
+- `PointResource` also inherits simple CRUD. Its custom `GET /points/kml` route calls `KmlExportProvider.generatePoints(userId)` directly and relies on the Traccar user ID; it does not resolve a TRAKL customer context or TRAKL capability.
+- `AttributeResource` is a separate exception: its custom test/create/update/delete methods call Traccar `checkAdmin`, but that is not the TRAKL platform-staff capability authority. The admin flag must not be treated as a TRAKL staff identity.
+
+### Policy application
+- Preserve the existing deny-by-default decision for customer CRUD on drivers, geofences, maintenance, calendars, orders, points, and computed attributes until a role/entitlement capability is explicitly approved.
+- Do not add `@TraklCustomerAccess` alone to these classes: that guard proves customer identity, not permission to manage the resource type.
+- Do not use Traccar `administrator=true` as a substitute for `PLATFORM_ADMIN` or a specific platform capability.
+- Point KML export must be included in the eventual point-resource boundary; protecting only the inherited list/single-object methods would leave this custom export path separate.
+- Implement shared SQL collection scoping only where the product policy authorizes a customer to see the resource type. Keep writes and custom exports on their own explicit capability checks.
+
+### Scope
+- Source inspection only. No application code, schema, tests, production configuration, deployment, staff enrollment, customer data, or command behavior changed.
+- Next audit remains method-specific, with custom routes and inherited methods traced separately. No broad annotations or generic CRUD enablement.
