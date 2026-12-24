@@ -18,8 +18,6 @@ package org.traccar.api.resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.traccar.api.ExtendedObjectResource;
-import org.traccar.trakl.domain.TraklIdentityResolver;
-import org.traccar.trakl.domain.TraklIdentityResolver.Classification;
 import org.traccar.model.Event;
 import org.traccar.model.ManagedUser;
 import org.traccar.model.Notification;
@@ -31,9 +29,12 @@ import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
+import org.traccar.trakl.domain.TraklIdentityResolver;
+import org.traccar.trakl.domain.TraklIdentityResolver.Classification;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -41,10 +42,11 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.ServiceUnavailableException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -131,12 +133,11 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
 
     @Override
     @Path("{id}")
-    @jakarta.ws.rs.DELETE
+    @DELETE
     public Response remove(@PathParam("id") long id) throws Exception {
         checkCustomerAccessDenied();
         return super.remove(id);
     }
-
 
     @GET
     @Path("types")
