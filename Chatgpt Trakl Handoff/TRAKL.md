@@ -4429,3 +4429,23 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 - This work uses the existing shared authorization service and current schema; no new table, index, job, or persisted authorization cache was added.
 - No production database migration, deployment, configuration change, platform-staff enrollment, customer data change, or command activation occurred.
 - Continue with the next narrowly scoped inherited-resource audit item; do not broaden device write/lifecycle access as a side effect of this read boundary.
+
+
+## GroupResource ownership-scope refinement — source-trace checkpoint (2026-12-23)
+
+### Confirmed implementation facts
+- `GroupResource` is a thin `SimpleObjectResource<Group>` subclass. Its list route inherits `SimpleObjectResource.get`; exact-object reads and create/update/delete inherit `BaseObjectResource`.
+- The inherited list route uses Traccar permission relations, including the administrator-sensitive `all=true` branch. Exact-object reads use Traccar `checkPermission`; mutations use Traccar edit/permission checks and generic group-hierarchy validation. None of these operations consults TRAKL customer ownership.
+- `CustomerRootGroupService` provisions exactly one customer root group. It marks the root with `traklCustomerId`, verifies that it has no parent (`groupId == 0`), and rejects duplicate/conflicting ownership markers.
+- `trakl_customers.root_group_id` records that root group. The current device-assignment repository inserts active device resources without setting `trakl_customer_resources.group_id`; therefore this inspected assignment path does not yet establish an authoritative customer-to-child-group mapping.
+- A root-only filter is therefore the only group read boundary currently supported by confirmed provisioning data. Treating every Traccar descendant or every group visible through inherited permissions as customer-owned would be an unsafe inference. Shared category parents must remain excluded.
+
+### Implementation decision
+- Do not add a superficial group filter based on Traccar permissions or group ancestry.
+- Before implementing customer group reads, define and test the authoritative mapping for any child/assigned groups. The existing root marker and root-group registry can safely identify the root, but they do not prove ownership of arbitrary child groups.
+- Generic group create/update/delete must remain closed to ordinary customer roles. A customer annotation alone is not sufficient: inherited mutation methods can alter parent relationships, so any future customer-facing group workflow must validate the target group, parent, ownership, and role in one controlled path.
+- Group routes remain an open authorization item; this checkpoint records a confirmed data-model gap and prevents an unsafe implementation assumption.
+
+### Scope
+- Source inspection only. No application code, schema, tests, production configuration, deployment, staff enrollment, customer data, or command behavior changed.
+- Next work remains a narrow method-by-method audit of inherited resources; do not introduce a new group-assignment table or broaden generic CRUD without a demonstrated product requirement.
