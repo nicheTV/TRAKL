@@ -17,14 +17,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.traccar.Main;
 import org.traccar.api.StreamWriter;
+import org.traccar.api.resource.CommandResource;
 import org.traccar.api.resource.DeviceResource;
 import org.traccar.api.resource.EventResource;
 import org.traccar.api.resource.ReportResource;
 import org.traccar.broadcast.BroadcastService;
+import org.traccar.command.CommandDispatchPolicy;
+import org.traccar.command.CommandSenderManager;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 import org.traccar.database.DeviceUpdateManager;
 import org.traccar.database.MediaManager;
+import org.traccar.database.CommandsManager;
 import org.traccar.helper.LogAction;
 import org.traccar.helper.ObjectMapperContextResolver;
 import org.traccar.model.Device;
@@ -41,6 +45,7 @@ import org.traccar.reports.StopsReportProvider;
 import org.traccar.reports.SummaryReportProvider;
 import org.traccar.reports.TripsReportProvider;
 import org.traccar.reports.common.ReportMailer;
+import org.traccar.ServerManager;
 import org.traccar.session.ConnectionManager;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
@@ -93,6 +98,8 @@ public class TraklReportAccessRuntimeTest {
     private static int devicePort;
     private static Server eventServer;
     private static int eventPort;
+    private static Server commandServer;
+    private static int commandPort;
     private static Field injectorField;
     private static Injector previousInjector;
     private static TraklIdentityResolver identityResolver;
@@ -159,6 +166,10 @@ public class TraklReportAccessRuntimeTest {
                 bind(ConnectionManager.class).toInstance(mock(ConnectionManager.class));
                 bind(DeviceUpdateManager.class).toInstance(mock(DeviceUpdateManager.class));
                 bind(MediaManager.class).toInstance(mock(MediaManager.class));
+                bind(CommandsManager.class).toInstance(mock(CommandsManager.class));
+                bind(CommandDispatchPolicy.class).toInstance(mock(CommandDispatchPolicy.class));
+                bind(CommandSenderManager.class).toInstance(mock(CommandSenderManager.class));
+                bind(ServerManager.class).toInstance(mock(ServerManager.class));
                 bind(BroadcastService.class).toInstance(mock(BroadcastService.class));
                 bind(Storage.class).toInstance(storage);
                 bind(PermissionsService.class).toInstance(permissionsService);
@@ -229,10 +240,29 @@ public class TraklReportAccessRuntimeTest {
         eventServer.setHandler(eventContext);
         eventServer.start();
         eventPort = ((ServerConnector) eventServer.getConnectors()[0]).getLocalPort();
+
+        ResourceConfig commandResourceConfig = new ResourceConfig();
+        commandResourceConfig.register(JacksonFeature.class);
+        commandResourceConfig.register(ObjectMapperContextResolver.class);
+        commandResourceConfig.register(StreamWriter.class);
+        commandResourceConfig.register(CommandResource.class);
+        commandResourceConfig.register(TraklCustomerAccessFilter.class);
+        commandResourceConfig.register(TestPrincipalFilter.class);
+
+        commandServer = new Server(0);
+        ServletContextHandler commandContext = new ServletContextHandler();
+        commandContext.setContextPath("/");
+        commandContext.addServlet(new ServletHolder(new ServletContainer(commandResourceConfig)), "/*");
+        commandServer.setHandler(commandContext);
+        commandServer.start();
+        commandPort = ((ServerConnector) commandServer.getConnectors()[0]).getLocalPort();
     }
 
     @AfterAll
     public static void stopJerseyRuntime() throws Exception {
+        if (commandServer != null) {
+            commandServer.stop();
+        }
         if (eventServer != null) {
             eventServer.stop();
         }
@@ -327,6 +357,28 @@ public class TraklReportAccessRuntimeTest {
         assertEquals(403, response.statusCode());
         verify(authorizationService).findAuthorizedDeviceIds(
                 eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(22L)), anyCollection());
+    }
+
+    @Test
+    public void traccarPermittedButUnassignedCommandMetadataDeviceIsDenied() throws Exception {
+        HttpResponse<String> sendResponse = get(commandPort, CUSTOMER_USER_ID, "/commands/send?deviceId=22");
+        assertEquals(403, sendResponse.statusCode(), sendResponse.body());
+        verify(authorizationService).findAuthorizedDeviceIds(
+                eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(22L)), anyCollection());
+
+        clearInvocations(authorizationService);
+        HttpResponse<String> typesResponse = get(commandPort, CUSTOMER_USER_ID, "/commands/types?deviceId=22");
+        assertEquals(403, typesResponse.statusCode(), typesResponse.body());
+        verify(authorizationService).findAuthorizedDeviceIds(
+                eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(22L)), anyCollection());
+    }
+
+    @Test
+    public void authorizedCommandMetadataDeviceRemainsReadable() throws Exception {
+        HttpResponse<String> response = get(commandPort, CUSTOMER_USER_ID, "/commands/send?deviceId=11");
+        assertEquals(200, response.statusCode(), response.body());
+        verify(authorizationService).findAuthorizedDeviceIds(
+                eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(11L)), anyCollection());
     }
 
     @Test
