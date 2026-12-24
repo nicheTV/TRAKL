@@ -155,11 +155,6 @@ dependencies {
 
 test {
     useJUnitPlatform()
-    testLogging {
-        events "failed", "standardOut", "standardError"
-        exceptionFormat "full"
-        showStandardStreams = true
-    }
 }
 
 processResources {
