@@ -4470,3 +4470,27 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 ### Scope
 - Source inspection only. No application code, schema, tests, production configuration, deployment, staff enrollment, customer data, or command behavior changed.
 - Next audit remains method-specific, with custom routes and inherited methods traced separately. No broad annotations or generic CRUD enablement.
+
+
+## Event, notification, and command route follow-up — source-trace checkpoint (2026-12-23)
+
+### Event lookup
+- `EventResource.get(id)` loads an event by ID, then checks only Traccar permission to the event's device. It does not verify active TRAKL customer assignment, entitlement, or family resource grant.
+- This is an exact-object device-scoped read and should use the same shared TRAKL authorized-device service already applied to `PositionResource` and `DeviceResource`. Keep the existing Traccar permission check and 404 behavior.
+
+### Notification routes
+- `NotificationResource` inherits `ExtendedObjectResource` list and CRUD methods; those methods use Traccar permissions, not TRAKL customer role/capability.
+- Custom `types` and `notificators` routes disclose event/notificator capability metadata and have no TRAKL capability check.
+- Custom `test` routes send messages to the current Traccar user after a Traccar write check.
+- Custom `send/{notificator}` requires Traccar write/manager checks, but recipient selection is based on Traccar managed-user relationships (or all users for an administrator). It is not based on TRAKL customer membership, invitations, or an approved customer notification entitlement. This route must not be treated as a safe TRAKL customer messaging workflow.
+- Preserve the operator recipient suppression behavior, but do not infer TRAKL permission from the Traccar manager relation. Customer notifications need an explicit recipient derivation and role/capability policy before they are enabled.
+
+### Command read/dispatch boundary
+- `CommandResource.get(send)` and `get(types)` use Traccar device permission and protocol capability only; they do not intersect with TRAKL device authorization before returning device-specific command metadata.
+- `CommandResource.send` retains the existing `CommandDispatchPolicy` check for each selected device, including devices expanded from a group. The TRAKL containment policy remains fail-closed for registered TRAKL devices. This is containment, not the final approved owner/delegated-manager command workflow.
+- Do not weaken or remove dispatch containment while adding TRAKL checks to command metadata reads. Final execution remains subject to the separate command safety, delegation, confirmation, audit, compatibility, and acknowledgement requirements.
+
+### Next implementation priority
+- Close the exact-event lookup with the shared TRAKL device authorization service and a runtime regression test for a Traccar-permitted but TRAKL-unassigned event device.
+- Keep notification CRUD/send and command metadata as separate follow-up items; their role and capability policies are not interchangeable with a customer identity guard.
+- Source inspection only. No application code, schema, tests, production configuration, deployment, staff enrollment, customer data, or command behavior changed.
