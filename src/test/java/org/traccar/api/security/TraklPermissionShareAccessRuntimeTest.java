@@ -30,20 +30,18 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentMatchers;
 import org.traccar.Main;
 import org.traccar.api.StreamWriter;
 import org.traccar.api.resource.PermissionsResource;
 import org.traccar.api.resource.ShareResource;
+import org.traccar.api.signature.TokenManager;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.helper.LogAction;
 import org.traccar.helper.ObjectMapperContextResolver;
 import org.traccar.model.Device;
-import org.traccar.model.Server;
 import org.traccar.model.User;
 import org.traccar.session.cache.CacheManager;
-import org.traccar.api.signature.TokenManager;
 import org.traccar.storage.Storage;
 import org.traccar.trakl.domain.CustomerResourceAssignmentRepository;
 
@@ -60,7 +58,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.security.Principal;
 import java.util.Date;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -104,7 +101,7 @@ public class TraklPermissionShareAccessRuntimeTest {
         owner.setId(CUSTOMER_USER_ID);
         when(permissionsService.getUser(CUSTOMER_USER_ID)).thenReturn(owner);
 
-        Server serverConfig = mock(Server.class);
+        org.traccar.model.Server serverConfig = mock(org.traccar.model.Server.class);
         when(permissionsService.getServer()).thenReturn(serverConfig);
         when(serverConfig.getBoolean(any())).thenReturn(false);
 
@@ -221,7 +218,7 @@ public class TraklPermissionShareAccessRuntimeTest {
 
         assertEquals(204, response.statusCode(), response.body());
         verify(storage).removeObject(eq(User.class), any());
-        verify(cacheManager).invalidateObject(eq(true), eq(User.class), eq(300L), any(), any());
+        verify(cacheManager).invalidateObject(eq(true), eq(User.class), eq(300L), any());
         verify(ownershipRepository, never()).containsTraklOwnedResources(any(), any());
     }
 
