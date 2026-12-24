@@ -381,7 +381,6 @@ public class TraklReportAccessRuntimeTest {
                 eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(11L)), anyCollection());
     }
 
-
     @Test
     public void customerCannotCreateGenericDevice() throws Exception {
         HttpResponse<String> response = postJson(devicePort, CUSTOMER_USER_ID, "/devices",
