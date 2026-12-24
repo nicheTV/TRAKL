@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.traccar.Main;
 import org.traccar.api.StreamWriter;
 import org.traccar.api.resource.DeviceResource;
+import org.traccar.api.resource.EventResource;
 import org.traccar.api.resource.ReportResource;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
@@ -27,6 +28,7 @@ import org.traccar.database.MediaManager;
 import org.traccar.helper.LogAction;
 import org.traccar.helper.ObjectMapperContextResolver;
 import org.traccar.model.Device;
+import org.traccar.model.Event;
 import org.traccar.reports.CombinedReportProvider;
 import org.traccar.reports.CsvExportProvider;
 import org.traccar.reports.DevicesReportProvider;
@@ -89,6 +91,8 @@ public class TraklReportAccessRuntimeTest {
     private static int positionPort;
     private static Server deviceServer;
     private static int devicePort;
+    private static Server eventServer;
+    private static int eventPort;
     private static Field injectorField;
     private static Injector previousInjector;
     private static TraklIdentityResolver identityResolver;
@@ -209,10 +213,29 @@ public class TraklReportAccessRuntimeTest {
         deviceServer.setHandler(deviceContext);
         deviceServer.start();
         devicePort = ((ServerConnector) deviceServer.getConnectors()[0]).getLocalPort();
+
+        ResourceConfig eventResourceConfig = new ResourceConfig();
+        eventResourceConfig.register(JacksonFeature.class);
+        eventResourceConfig.register(ObjectMapperContextResolver.class);
+        eventResourceConfig.register(StreamWriter.class);
+        eventResourceConfig.register(EventResource.class);
+        eventResourceConfig.register(TraklCustomerAccessFilter.class);
+        eventResourceConfig.register(TestPrincipalFilter.class);
+
+        eventServer = new Server(0);
+        ServletContextHandler eventContext = new ServletContextHandler();
+        eventContext.setContextPath("/");
+        eventContext.addServlet(new ServletHolder(new ServletContainer(eventResourceConfig)), "/*");
+        eventServer.setHandler(eventContext);
+        eventServer.start();
+        eventPort = ((ServerConnector) eventServer.getConnectors()[0]).getLocalPort();
     }
 
     @AfterAll
     public static void stopJerseyRuntime() throws Exception {
+        if (eventServer != null) {
+            eventServer.stop();
+        }
         if (deviceServer != null) {
             deviceServer.stop();
         }
@@ -289,6 +312,17 @@ public class TraklReportAccessRuntimeTest {
     @Test
     public void traccarPermittedButUnassignedDeviceIsDenied() throws Exception {
         HttpResponse<String> response = get(devicePort, CUSTOMER_USER_ID, "/devices/22");
+
+        assertEquals(403, response.statusCode());
+        verify(authorizationService).findAuthorizedDeviceIds(
+                eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(22L)), anyCollection());
+    }
+
+    @Test
+    public void traccarPermittedButUnassignedEventDeviceIsDenied() throws Exception {
+        when(storage.getObject(eq(Event.class), any())).thenReturn(new Event("alarm", 22));
+
+        HttpResponse<String> response = get(eventPort, CUSTOMER_USER_ID, "/events/77");
 
         assertEquals(403, response.statusCode());
         verify(authorizationService).findAuthorizedDeviceIds(
