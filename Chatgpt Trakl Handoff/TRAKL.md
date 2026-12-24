@@ -4556,3 +4556,35 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 - No application code, schema, tests, production configuration, or live data changed in this checkpoint.
 - Next audit target: remaining linked-resource and notification/user-management edges, preserving public registration/bootstrap routes while preventing them from becoming an alternate TRAKL membership or staff-authority path.
 
+
+
+## Linked-resource, share-link, and notification routes — focused source-trace checkpoint (2026-12-24)
+
+### PermissionsResource
+- Reviewed `src/main/java/org/traccar/api/resource/PermissionsResource.java`.
+- `GET /permissions` uses Traccar `checkAdmin` and returns permission relationships for caller-supplied owner/property classes and IDs.
+- `POST /permissions` and `POST /permissions/bulk` plus DELETE counterparts use Traccar write/read-only restrictions. For non-admin callers, the helper checks Traccar permission over both owner and property objects; administrator callers bypass those checks.
+- The bulk route accepts generic `Permission` relationships, invalidates Traccar permission caches/broadcasts and logs links/unlinks. It has a device-link cycle check for Device-to-LinkedDevice relationships, but no TRAKL customer/resource/role/entitlement boundary.
+- These generic relationships can affect device/group/user visibility and linked-device behavior. They are not TRAKL invitations or membership grants. Customer use must remain denied unless a narrowly defined TRAKL workflow is implemented and tested. Do not infer platform authority from Traccar administrator status.
+
+### ShareResource
+- Reviewed `src/main/java/org/traccar/api/resource/ShareResource.java`.
+- GET/POST device/group share routes create or retrieve signed access links backed by temporary read-only Traccar users; DELETE removes those temporary users.
+- Share policy checks Traccar write access, global Traccar share-disable setting, temporary-user status, and Traccar permission to the selected object. It does not check TRAKL resource registry, customer membership, entitlement, or family/fleet grant.
+- TRAKL launch policy explicitly excludes customer share links. These routes must not become an alternate route to grant tracking access outside TRAKL invitations/resource grants. Existing Traccar share behavior may remain for non-TRAKL resources only if the eventual route policy safely distinguishes them.
+- No share-link route was modified in this checkpoint.
+
+### NotificationResource
+- Reviewed `src/main/java/org/traccar/api/resource/NotificationResource.java` and inherited `ExtendedObjectResource`.
+- Notification collection and inherited exact-read/create/update/delete use Traccar user/group/device permission relationships; no TRAKL customer-context or entitlement/role guard is present.
+- `GET /notifications/types` and `GET /notifications/notificators` expose metadata; they do not themselves grant access to customer resources.
+- `POST /notifications/test` and `POST /notifications/test/{notificator}` require Traccar write permission and send a test message to the current Traccar user.
+- `POST /notifications/send/{notificator}` requires Traccar write and manager checks, then selects recipients through Traccar managed-user relationships; Traccar admins can select all users when no explicit user IDs are supplied. This is not TRAKL invitation/guardian/employee recipient authorization.
+- Policy direction: do not enable generic notification CRUD or bulk recipient messaging for TRAKL customer roles by inheriting Traccar permissions. A customer notification feature should be a separate, narrowly scoped TRAKL capability based on authorized devices/events and TRAKL membership preferences. Metadata routes can be considered separately as low-risk protocol/UI metadata.
+- These findings describe source-level controls; effective exposure still depends on authentication, Traccar permissions, server configuration, and route wiring.
+
+### Audit outcome
+- Confirmed high-priority inherited-resource gaps: generic permission mutation, share-link creation/revocation, notification CRUD, and notification recipient selection.
+- No application code, schema, tests, production configuration, or live data changed in this checkpoint.
+- Next: consolidate the remaining source-traced route gaps into a prioritized implementation queue. Keep customer sharing, generic permission mutation, notification recipient messaging, and device lifecycle mutation deny-by-default until there is an explicit TRAKL product capability and corresponding authorization tests.
+
