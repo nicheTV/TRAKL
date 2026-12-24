@@ -4508,3 +4508,15 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 - Coverage is specifically the event-by-ID read denial at the HTTP boundary using test fixtures/mocks. It does not certify every event/list/streaming path, production authentication/session wiring, live database behavior, or performance.
 - No production DB migration, deployment, configuration change, staff enrollment, customer data change, or command activation occurred.
 - Event exact-lookup checkpoint is closed. Continue with notification and command metadata route policy separately; do not treat customer identity guard alone as authorization to manage or send notifications or to execute commands.
+
+
+## Command metadata read-scope implementation — verified checkpoint (2026-12-24)
+
+- Source commit: `4df8a8fa688f6af64db28c02b457e38bec47e9ed` — `CommandResource` device-specific metadata reads now require the TRAKL customer boundary and shared authorized-device check.
+- Runtime-test commit: `a468f3b49adc26fca2eb57acab3b5eec31d72f02` — embedded Jetty/Jersey HTTP tests cover denial for a Traccar-permitted but TRAKL-unassigned device on both `GET /commands/send` and `GET /commands/types`, plus successful metadata read for an authorized device.
+- CI #545 failed only on two Checkstyle import-order violations in the runtime test. Corrected in commit `390128e64bed2bcf554e5ba251e5d69d53265e12`.
+- CI #546, run ID `51510674383`, passed on the corrected commit. The full `./gradlew build --no-daemon --stacktrace` step completed successfully.
+- Existing Traccar device-permission checks remain. POST command dispatch and `CommandDispatchPolicy` were not changed; command execution remains fail-closed for TRAKL-registry devices. This closes metadata read scope only, not the final owner/delegated-manager command workflow.
+- Runtime tests use embedded Jetty/Jersey and mocked dependencies; they do not establish production authentication/session behavior, live database transaction behavior, or device protocol/command safety.
+- No new schema, index, job, cache, production migration/deployment, staff enrollment, customer data change, or command activation.
+
