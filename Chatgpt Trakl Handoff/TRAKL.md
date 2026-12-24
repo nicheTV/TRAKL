@@ -4653,3 +4653,14 @@ This queue consolidates the source-traced findings; it is an implementation orde
 - Initial CI #567 (run ID `51514930403`) failed during compilation because the JAX-RS `ServiceUnavailableException` constructor was called with an unsupported argument order. The call was corrected in commit `63708a537af6ea44f32d8d24e64ffa1fab6a669a`, using a 503 `Response` plus the original cause.
 - **Verification pending:** the corrected commit has not yet produced a CI run. Do not mark this implementation production-ready or CI-verified until the full Gradle build passes.
 - No schema/index/job/cache changes, production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
+
+
+## DeviceResource generic customer mutation denial — CI-verified checkpoint (2026-12-24)
+
+- Commit: `c6cd20abf5c9b27788ecae3eb7743bc2a1ffb257` — final formatting-only correction after the implementation and test commits.
+- Implementation commit: `73193a223c42543ca0f6733b53e4837deb3244aa` — generic device mutations are denied to TRAKL customer identities before Traccar storage writes. The guard covers device create, update, delete, accumulator update, and image upload. Missing principal is denied; identity-resolution failure returns 503; customer, admin-flagged customer, and identity-conflict classifications are denied. Other classifications retain existing Traccar behavior at this checkpoint.
+- Runtime test commit: `1e1ba6fd7fbd17c6aa87624462d8419f33a0abb2`. Embedded Jetty/Jersey HTTP tests verify customer device create, update, delete, and accumulator update are denied before storage mutation.
+- CI #572, run ID `51549930822`, passed on `c6cd20a`; the full Gradle build job completed successfully.
+- Limitation: image-upload route is guarded in code but does not yet have a dedicated HTTP runtime test. These tests use embedded HTTP runtime and mocked dependencies; they do not establish production authentication/session behavior, live database behavior, or deployment status.
+- This closes customer generic-device mutation containment only. It does not implement customer-facing device lifecycle management or platform-staff route authorization.
+- No production migration/deployment/configuration change, staff enrollment, customer data change, or command activation.
