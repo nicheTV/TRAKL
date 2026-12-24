@@ -18,6 +18,8 @@ package org.traccar.api.resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.traccar.api.ExtendedObjectResource;
+import org.traccar.trakl.domain.TraklIdentityResolver;
+import org.traccar.trakl.domain.TraklIdentityResolver.Classification;
 import org.traccar.model.Event;
 import org.traccar.model.ManagedUser;
 import org.traccar.model.Notification;
@@ -32,14 +34,17 @@ import org.traccar.storage.query.Request;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.ServiceUnavailableException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -49,6 +54,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Path("notifications")
 @Produces(MediaType.APPLICATION_JSON)
@@ -60,9 +66,77 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
     @Inject
     private NotificatorManager notificatorManager;
 
+    @Inject
+    private TraklIdentityResolver identityResolver;
+
     public NotificationResource() {
         super(Notification.class, "description", List.of("description"));
     }
+
+    private void checkCustomerAccessDenied() {
+        var principal = getUserPrincipal();
+        if (principal == null) {
+            throw new ForbiddenException("An authenticated identity is required");
+        }
+        final TraklIdentityResolver.Identity identity;
+        try {
+            identity = identityResolver.resolve(principal.getUserId(), principal.isAdministrator());
+        } catch (StorageException | RuntimeException error) {
+            throw new ServiceUnavailableException(
+                    Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                            .entity("TRAKL identity could not be verified").build(), error);
+        }
+        Classification classification = identity.classification();
+        if (classification == Classification.CUSTOMER
+                || classification == Classification.CUSTOMER_ADMIN_FLAGGED
+                || classification == Classification.IDENTITY_CONFLICT) {
+            throw new ForbiddenException("Notification management is not available to TRAKL customers");
+        }
+    }
+
+    @Override
+    @GET
+    public Stream<Notification> get(
+            @QueryParam("all") boolean all, @QueryParam("userId") long userId,
+            @QueryParam("groupId") long groupId, @QueryParam("deviceId") long deviceId,
+            @QueryParam("excludeAttributes") boolean excludeAttributes,
+            @QueryParam("limit") int limit, @QueryParam("offset") int offset,
+            @QueryParam("keyword") String keyword) throws StorageException {
+        checkCustomerAccessDenied();
+        return super.get(all, userId, groupId, deviceId, excludeAttributes, limit, offset, keyword);
+    }
+
+    @Override
+    @Path("{id}")
+    @GET
+    public Response getSingle(@PathParam("id") long id) throws StorageException {
+        checkCustomerAccessDenied();
+        return super.getSingle(id);
+    }
+
+    @Override
+    @POST
+    public Response add(Notification entity) throws Exception {
+        checkCustomerAccessDenied();
+        return super.add(entity);
+    }
+
+    @Override
+    @Path("{id}")
+    @PUT
+    public Response update(Notification entity) throws Exception {
+        checkCustomerAccessDenied();
+        return super.update(entity);
+    }
+
+    @Override
+    @Path("{id}")
+    @jakarta.ws.rs.DELETE
+    public Response remove(@PathParam("id") long id) throws Exception {
+        checkCustomerAccessDenied();
+        return super.remove(id);
+    }
+
 
     @GET
     @Path("types")
@@ -93,6 +167,7 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
     @POST
     @Path("test")
     public Response testMessage() throws ExecutionException, InterruptedException, StorageException {
+        checkCustomerAccessDenied();
         permissionsService.checkWrite(getUserId());
         User user = permissionsService.getUser(getUserId());
         for (Typed method : notificatorManager.getAllNotificatorTypes()) {
@@ -105,6 +180,7 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
     @Path("test/{notificator}")
     public Response testMessage(@PathParam("notificator") String notificator)
             throws ExecutionException, InterruptedException, StorageException {
+        checkCustomerAccessDenied();
         permissionsService.checkWrite(getUserId());
         User user = permissionsService.getUser(getUserId());
         notificatorManager.getNotificator(notificator).sendAsync(null, user, new Event("test", 0), null).get();
@@ -116,6 +192,7 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
     public Response sendMessage(
             @PathParam("notificator") String notificator, @QueryParam("userId") List<Long> userIds,
             NotificationMessage message) throws ExecutionException, InterruptedException, StorageException {
+        checkCustomerAccessDenied();
         permissionsService.checkWrite(getUserId());
         permissionsService.checkManager(getUserId());
         List<User> users;
