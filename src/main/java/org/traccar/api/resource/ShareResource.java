@@ -73,13 +73,15 @@ public class ShareResource extends BaseResource {
     public record ShareLink(String token, Date expiration) {
     }
 
-    private User share(User user, Class<? extends BaseModel> clazz, long id, Date expiration, boolean create)
-            throws StorageException {
+    private User share(
+            User user, Class<? extends BaseModel> clazz, long id, Date expiration, boolean create,
+            boolean allowTraklCleanup) throws StorageException {
 
         permissionsService.checkWrite(user.getId());
         Set<Long> deviceIds = clazz == Device.class ? java.util.Set.of(id) : java.util.Set.of();
         Set<Long> groupIds = clazz == Group.class ? java.util.Set.of(id) : java.util.Set.of();
-        if (customerResourceAssignmentRepository.containsTraklOwnedResources(deviceIds, groupIds)) {
+        if (!allowTraklCleanup
+                && customerResourceAssignmentRepository.containsTraklOwnedResources(deviceIds, groupIds)) {
             throw new WebApplicationException(Response.Status.FORBIDDEN);
         }
         if (permissionsService.getServer().getBoolean(Keys.DEVICE_SHARE_DISABLE.getKey())) {
@@ -139,14 +141,14 @@ public class ShareResource extends BaseResource {
     @GET
     public ShareLink getDeviceShare(@QueryParam("deviceId") long deviceId)
             throws StorageException, GeneralSecurityException, IOException {
-        return createLink(share(permissionsService.getUser(getUserId()), Device.class, deviceId, null, false));
+        return createLink(share(permissionsService.getUser(getUserId()), Device.class, deviceId, null, false, false));
     }
 
     @Path("group")
     @GET
     public ShareLink getGroupShare(@QueryParam("groupId") long groupId)
             throws StorageException, GeneralSecurityException, IOException {
-        return createLink(share(permissionsService.getUser(getUserId()), Group.class, groupId, null, false));
+        return createLink(share(permissionsService.getUser(getUserId()), Group.class, groupId, null, false, false));
     }
 
     @Path("device")
@@ -155,7 +157,7 @@ public class ShareResource extends BaseResource {
     public ShareLink shareDevice(
             @FormParam("deviceId") long deviceId,
             @FormParam("expiration") Date expiration) throws StorageException, GeneralSecurityException, IOException {
-        return createLink(share(permissionsService.getUser(getUserId()), Device.class, deviceId, expiration, true));
+        return createLink(share(permissionsService.getUser(getUserId()), Device.class, deviceId, expiration, true, false));
     }
 
     @Path("group")
@@ -164,11 +166,11 @@ public class ShareResource extends BaseResource {
     public ShareLink shareGroup(
             @FormParam("groupId") long groupId,
             @FormParam("expiration") Date expiration) throws StorageException, GeneralSecurityException, IOException {
-        return createLink(share(permissionsService.getUser(getUserId()), Group.class, groupId, expiration, true));
+        return createLink(share(permissionsService.getUser(getUserId()), Group.class, groupId, expiration, true, false));
     }
 
     private Response removeShare(Class<? extends BaseModel> clazz, long id) throws Exception {
-        User share = share(permissionsService.getUser(getUserId()), clazz, id, null, false);
+        User share = share(permissionsService.getUser(getUserId()), clazz, id, null, false, true);
         storage.removeObject(User.class, new Request(new Condition.Equals("id", share.getId())));
         cacheManager.invalidateObject(true, User.class, share.getId(), ObjectOperation.DELETE);
         return Response.noContent().build();
