@@ -4664,3 +4664,33 @@ This queue consolidates the source-traced findings; it is an implementation orde
 - Limitation: image-upload route is guarded in code but does not yet have a dedicated HTTP runtime test. These tests use embedded HTTP runtime and mocked dependencies; they do not establish production authentication/session behavior, live database behavior, or deployment status.
 - This closes customer generic-device mutation containment only. It does not implement customer-facing device lifecycle management or platform-staff route authorization.
 - No production migration/deployment/configuration change, staff enrollment, customer data change, or command activation.
+
+
+## Point, user, and notification routes — focused source-trace checkpoint (2026-12-24)
+
+### PointResource
+- `PointResource` is a thin `SimpleObjectResource<Point>` subclass. Collection, exact-read, create, update, and delete behavior is inherited from Traccar's generic resource base; no TRAKL customer-context or capability guard is present.
+- Custom `GET /points/kml` streams all Point records permitted by Traccar's `Condition.Permission(User, userId, Point)`. This is a user-permission-scoped point export, not a device-position export. It still has no TRAKL identity/role boundary.
+- Current policy supports denying customer generic resource management, but whether customers should receive point-library/KML read access is a separate product decision. Do not apply a blanket customer guard without confirming whether points are part of a customer-facing map feature.
+- No code/schema/tests/production change in this source-trace checkpoint.
+
+### UserResource
+- `GET /users` is scoped through Traccar managed-user/device permission relations and manager checks, not TRAKL membership/invitation policy.
+- `POST /users` is `@PermitAll` and combines several distinct flows: managed-user creation, initial administrator bootstrap when storage is empty, and public registration when server registration is enabled. This route must not be blanket-blocked or casually wrapped in a customer filter; doing so could break first-user bootstrap and public account registration.
+- `PUT /users/{id}` inherits generic user update and Traccar permission checks, including password/notification-token handling. `DELETE /users/{id}` inherits generic removal plus session cleanup. These are not equivalent to TRAKL invitation acceptance, membership activation, or role management.
+- `POST /users/totp` is `@PermitAll` and issues a TOTP key when enabled; preserve its account-setup purpose while separately assessing abuse/rate-limiting and authentication lifecycle.
+- No code/schema/tests/production change in this source-trace checkpoint.
+
+### NotificationResource
+- Collection, exact-read, and CRUD inherit `ExtendedObjectResource` / `BaseObjectResource` Traccar permission behavior; no TRAKL customer authorization boundary.
+- `GET /notifications/types` and `GET /notifications/notificators` expose protocol/application metadata and are not customer-resource authorization by themselves.
+- `POST /notifications/test` and `POST /notifications/test/{notificator}` send a test notification to the authenticated Traccar user after Traccar write checks.
+- `POST /notifications/send/{notificator}` requires Traccar write and manager checks, then sends to managed users or, for a Traccar administrator, potentially all users when no recipient IDs are supplied. Explicit recipient IDs are checked against Traccar managed-user relations. This is not TRAKL's invitation/customer recipient model and must not be treated as an approved customer notification feature.
+- Customer access to notification configuration, testing, and arbitrary recipient sending remains unapproved; keep these customer routes deny-by-default until TRAKL notification ownership and recipient policy are defined. Preserve non-customer Traccar behavior pending route-specific implementation.
+- No code/schema/tests/production change in this source-trace checkpoint.
+
+### Next implementation boundary
+- First close customer access to generic Point CRUD and its KML export only if the current product policy is confirmed to exclude point-library functionality; avoid breaking any intended customer map/reference-point feature.
+- For UserResource, preserve anonymous registration/first-user bootstrap and the explicit account lifecycle paths; isolate and deny only customer-inappropriate managed-user operations without blocking authentication or invitation flows.
+- For NotificationResource, enforce customer denial on configuration/test/send operations before any write or outbound notification; metadata endpoints can be assessed separately.
+- This checkpoint is source tracing only, not evidence that these inherited routes are safe for TRAKL customers. No production migration/deployment/configuration change, staff enrollment, customer data change, or command activation.
