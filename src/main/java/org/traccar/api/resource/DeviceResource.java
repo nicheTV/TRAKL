@@ -117,7 +117,9 @@ public class DeviceResource extends BaseObjectResource<Device> {
         try {
             identity = identityResolver.resolve(principal.getUserId(), principal.isAdministrator());
         } catch (StorageException | RuntimeException error) {
-            throw new ServiceUnavailableException("TRAKL identity could not be verified", error);
+            throw new ServiceUnavailableException(
+                    Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                            .entity("TRAKL identity could not be verified").build(), error);
         }
 
         Classification classification = identity.classification();
