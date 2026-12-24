@@ -422,7 +422,6 @@ public class TraklReportAccessRuntimeTest {
                 any(), anyLong(), anyCollection(), anyCollection());
     }
 
-
     private static HttpResponse<String> postJson(int targetPort, long userId, String path, String body)
             throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
