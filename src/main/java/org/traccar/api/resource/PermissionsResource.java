@@ -25,6 +25,7 @@ import org.traccar.model.LinkedDevice;
 import org.traccar.model.Permission;
 import org.traccar.model.UserRestrictions;
 import org.traccar.storage.StorageException;
+import org.traccar.trakl.domain.CustomerResourceAssignmentRepository;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,6 +46,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.HashSet;
 
 @Path("permissions")
 @Produces(MediaType.APPLICATION_JSON)
@@ -53,6 +55,9 @@ public class PermissionsResource extends BaseResource {
 
     @Inject
     private BroadcastService broadcastService;
+
+    @Inject
+    private CustomerResourceAssignmentRepository customerResourceAssignmentRepository;
 
     @Inject
     private LogAction actionLogger;
@@ -74,6 +79,29 @@ public class PermissionsResource extends BaseResource {
                 throw new WebApplicationException(Response.status(Response.Status.BAD_REQUEST).build());
             }
             keys = entity.keySet();
+        }
+    }
+
+    private void checkTraklResourceOwnership(List<Permission> permissions) {
+        Set<Long> deviceIds = new HashSet<>();
+        Set<Long> groupIds = new HashSet<>();
+        for (Permission permission : permissions) {
+            if (permission.getOwnerClass().equals(Device.class)) {
+                deviceIds.add(permission.getOwnerId());
+            }
+            if (permission.getPropertyClass().equals(Device.class)
+                    || permission.getPropertyClass().equals(LinkedDevice.class)) {
+                deviceIds.add(permission.getPropertyId());
+            }
+            if (permission.getOwnerClass().equals(Group.class)) {
+                groupIds.add(permission.getOwnerId());
+            }
+            if (permission.getPropertyClass().equals(Group.class)) {
+                groupIds.add(permission.getPropertyId());
+            }
+        }
+        if (customerResourceAssignmentRepository.containsTraklOwnedResources(deviceIds, groupIds)) {
+            throw new WebApplicationException(Response.Status.FORBIDDEN);
         }
     }
 
@@ -113,13 +141,16 @@ public class PermissionsResource extends BaseResource {
         permissionsService.checkWrite(getUserId());
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getReadonly);
         checkPermissionTypes(entities);
-        for (LinkedHashMap<String, Long> entity: entities) {
-            Permission permission = new Permission(entity);
+        List<Permission> permissions = entities.stream().map(Permission::new).toList();
+        for (Permission permission : permissions) {
             checkPermission(permission);
             if (permission.getOwnerClass().equals(Device.class)
                     && permission.getPropertyClass().equals(LinkedDevice.class)) {
                 checkDeviceHierarchy(permission.getOwnerId(), permission.getPropertyId());
             }
+        }
+        checkTraklResourceOwnership(permissions);
+        for (Permission permission : permissions) {
             storage.addPermission(permission);
             broadcastService.invalidatePermission(
                     true,
@@ -144,9 +175,12 @@ public class PermissionsResource extends BaseResource {
         permissionsService.checkWrite(getUserId());
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getReadonly);
         checkPermissionTypes(entities);
-        for (LinkedHashMap<String, Long> entity: entities) {
-            Permission permission = new Permission(entity);
+        List<Permission> permissions = entities.stream().map(Permission::new).toList();
+        for (Permission permission : permissions) {
             checkPermission(permission);
+        }
+        checkTraklResourceOwnership(permissions);
+        for (Permission permission : permissions) {
             storage.removePermission(permission);
             broadcastService.invalidatePermission(
                     true,
