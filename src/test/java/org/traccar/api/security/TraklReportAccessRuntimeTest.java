@@ -282,7 +282,7 @@ public class TraklReportAccessRuntimeTest {
 
     @BeforeEach
     public void clearRepositoryInvocations() {
-        clearInvocations(authorizationService, summaryReportProvider, storage, permissionsService);
+        clearInvocations(authorizationService, summaryReportProvider, storage, permissionsService, identityResolver);
     }
 
     @Test
@@ -381,6 +381,38 @@ public class TraklReportAccessRuntimeTest {
                 eq(customerContext), eq(CUSTOMER_USER_ID), eq(List.of(11L)), anyCollection());
     }
 
+
+    @Test
+    public void customerCannotCreateGenericDevice() throws Exception {
+        HttpResponse<String> response = postJson(devicePort, CUSTOMER_USER_ID, "/devices",
+                "{\"name\":\"New device\",\"uniqueId\":\"new-device\"}");
+
+        assertEquals(403, response.statusCode(), response.body());
+        verify(storage, never()).addObject(eq(Device.class), any());
+    }
+
+    @Test
+    public void customerCannotUpdateOrDeleteGenericDevice() throws Exception {
+        HttpResponse<String> update = putJson(devicePort, CUSTOMER_USER_ID, "/devices/11",
+                "{\"id\":11,\"name\":\"Changed\"}");
+        assertEquals(403, update.statusCode(), update.body());
+
+        HttpResponse<String> delete = delete(devicePort, CUSTOMER_USER_ID, "/devices/11");
+        assertEquals(403, delete.statusCode(), delete.body());
+
+        verify(storage, never()).updateObject(eq(Device.class), any());
+        verify(storage, never()).removeObject(eq(Device.class), any());
+    }
+
+    @Test
+    public void customerCannotUpdateDeviceAccumulators() throws Exception {
+        HttpResponse<String> response = putJson(devicePort, CUSTOMER_USER_ID, "/devices/11/accumulators",
+                "{\"deviceId\":11,\"totalDistance\":1200}");
+
+        assertEquals(403, response.statusCode(), response.body());
+        verify(storage, never()).addObject(eq(org.traccar.model.Position.class), any());
+    }
+
     @Test
     public void platformIdentityCannotUseDeviceRoutes() throws Exception {
         HttpResponse<String> response = get(devicePort, NON_CUSTOMER_USER_ID, "/devices");
@@ -388,6 +420,41 @@ public class TraklReportAccessRuntimeTest {
         assertEquals(403, response.statusCode());
         verify(authorizationService, never()).findAuthorizedDeviceIds(
                 any(), anyLong(), anyCollection(), anyCollection());
+    }
+
+
+    private static HttpResponse<String> postJson(int targetPort, long userId, String path, String body)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + targetPort + path))
+                .header("X-Test-User", Long.toString(userId))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> putJson(int targetPort, long userId, String path, String body)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + targetPort + path))
+                .header("X-Test-User", Long.toString(userId))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> delete(int targetPort, long userId, String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + targetPort + path))
+                .header("X-Test-User", Long.toString(userId))
+                .header("Accept", "application/json")
+                .DELETE()
+                .build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static HttpResponse<String> get(long userId) throws Exception {
