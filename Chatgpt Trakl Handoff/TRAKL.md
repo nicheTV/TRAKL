@@ -4520,3 +4520,18 @@ This is a source-trace checkpoint, not a claim that the remaining MCP surface is
 - Runtime tests use embedded Jetty/Jersey and mocked dependencies; they do not establish production authentication/session behavior, live database transaction behavior, or device protocol/command safety.
 - No new schema, index, job, cache, production migration/deployment, staff enrollment, customer data change, or command activation.
 
+
+
+## DeviceResource management routes — focused source-trace checkpoint (2026-12-24)
+
+- Reviewed `DeviceResource` on `trakl-phase1-domain-foundation`, together with inherited `BaseObjectResource`, `SimpleObjectResource`, and `ExtendedObjectResource` implementations.
+- Existing customer-scoped reads remain as documented in the verified DeviceResource checkpoint: collection and exact-device reads intersect Traccar selection with the shared TRAKL authorized-device set.
+- Remaining DeviceResource custom write routes are not annotated with `@TraklCustomerAccess` and use Traccar checks only:
+  - `PUT /devices/{id}/accumulators`: Traccar device permission and generic edit check; updates latest position/accumulator state, cache, connection broadcast, and action log.
+  - `POST /devices/{id}/image` and `POST /devices/{id}/icon`: generic edit check and Traccar device permission query before writing media.
+- Inherited `POST /devices`, `PUT /devices/{id}`, and `DELETE /devices/{id}` likewise use Traccar `checkEdit`/permission checks, object storage, cache invalidation, and action logging. They do not consult TRAKL customer resource ownership, entitlements, or role policy.
+- Product policy: customer device provisioning/assignment remains TRAKL-controlled. Do not grant customer create/update/delete or accumulator mutation merely because the Traccar user has edit permission. Image/icon changes also need an explicit customer-facing policy before enabling.
+- This is a source-trace finding, not a claim that every customer can currently perform each operation; actual access still depends on Traccar permission/edit configuration and route wiring.
+- No application code, schema, tests, production configuration, or live data changed in this audit checkpoint.
+- Next decision point: keep device lifecycle operations staff/provisioning-only, and separately determine whether any narrowly scoped customer device presentation update is needed. Then audit user-management routes without broadening permissions.
+
