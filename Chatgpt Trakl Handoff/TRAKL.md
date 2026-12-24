@@ -4624,3 +4624,21 @@ This queue consolidates the source-traced findings; it is an implementation orde
 - CI #560 verifies the complete project build, but dedicated embedded HTTP/Jersey tests for the `PermissionsResource` bulk preflight and `ShareResource` create/read/revoke behavior have not yet been added. Those route-level checks remain the next focused verification task before calling this boundary fully closed.
 - No schema/table/index/job/cache was added. No production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
 
+## PermissionsResource / ShareResource HTTP boundary tests — CI-verified checkpoint (2026-12-24)
+
+- Runtime test commit: `9c557413147951ae0bb7a447c0502426d228e95a` on `trakl-phase1-domain-foundation`.
+- CI #563, run ID `51514303004`, passed. The complete `./gradlew build --no-daemon --stacktrace` workflow step succeeded, including compilation, automated tests, and Checkstyle.
+- Added `TraklPermissionShareAccessRuntimeTest`, using embedded Jetty/Jersey and HTTP requests against the actual resource routes.
+- Verified cases:
+  - Generic permission addition involving a TRAKL device returns HTTP 403 before storage write.
+  - A bulk permission addition containing a TRAKL device is rejected before any storage write.
+  - Permission removal involving a TRAKL device is denied.
+  - An unrelated non-TRAKL permission addition retains existing Traccar behavior.
+  - Generic share-link creation and retrieval for a TRAKL device are denied.
+  - Legacy share-link revocation remains available and removes the temporary share user without invoking the TRAKL ownership-block lookup.
+- The runtime fixture uses a mocked ownership repository and mocked Traccar services/storage. It verifies route wiring, HTTP status, and whether storage mutation is reached; it does not replace PostgreSQL ownership-query integration tests or prove production authentication/session wiring.
+- These tests exercise device-target cases. Group-root share and permission cases are supported by the shared ownership repository implementation and H2 lookup tests, but are not separately exercised by this HTTP test class.
+- Bulk permission validation remains preflighted but is not a transactional batch write; partial writes remain possible if storage fails after preflight.
+- No new schema/table/index/job/cache, production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
+- The PermissionsResource / ShareResource ownership boundary now has both implementation-level and embedded HTTP regression coverage. Do not extend this checkpoint to unrelated inherited resource routes.
+
