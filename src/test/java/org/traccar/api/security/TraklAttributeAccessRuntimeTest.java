@@ -70,9 +70,9 @@ import static org.mockito.Mockito.when;
 
 public class TraklAttributeAccessRuntimeTest {
 
-    private static final long CUSTOMER_USER_ID = 100;
-    private static final long ADMIN_USER_ID = 200;
-    private static final long OPERATIONS_USER_ID = 300;
+    private static final int CUSTOMER_USER_ID = 100;
+    private static final int ADMIN_USER_ID = 200;
+    private static final int OPERATIONS_USER_ID = 300;
 
     private static Server server;
     private static int port;
@@ -177,7 +177,7 @@ public class TraklAttributeAccessRuntimeTest {
         HttpResponse<String> response = post(ADMIN_USER_ID, "/attributes/computed", "{}");
 
         assertEquals(200, response.statusCode(), response.body());
-        verify(storage).addObject(eq(Attribute.class), any(), any());
+        verify(storage).addObject(any(Attribute.class), any(org.traccar.storage.query.Request.class));
     }
 
     @Test
@@ -196,7 +196,7 @@ public class TraklAttributeAccessRuntimeTest {
                 TraklIdentityResolver.Classification.PLATFORM_STAFF, null, staff);
     }
 
-    private static HttpResponse<String> post(long userId, String path, String body) throws Exception {
+    private static HttpResponse<String> post(int userId, String path, String body) throws Exception {
         HttpRequest request = HttpRequest.newBuilder().uri(URI.create("http://localhost:" + port + path))
                 .header("X-Test-User", Long.toString(userId))
                 .header("Content-Type", "application/json").header("Accept", "application/json")
@@ -204,7 +204,7 @@ public class TraklAttributeAccessRuntimeTest {
         return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private static HttpResponse<String> put(long userId, String path, String body) throws Exception {
+    private static HttpResponse<String> put(int userId, String path, String body) throws Exception {
         HttpRequest request = HttpRequest.newBuilder().uri(URI.create("http://localhost:" + port + path))
                 .header("X-Test-User", Long.toString(userId))
                 .header("Content-Type", "application/json").header("Accept", "application/json")
@@ -212,7 +212,7 @@ public class TraklAttributeAccessRuntimeTest {
         return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private static HttpResponse<String> delete(long userId, String path) throws Exception {
+    private static HttpResponse<String> delete(int userId, String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder().uri(URI.create("http://localhost:" + port + path))
                 .header("X-Test-User", Long.toString(userId)).header("Accept", "application/json")
                 .DELETE().build();
