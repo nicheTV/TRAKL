@@ -41,6 +41,7 @@ import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -199,7 +200,10 @@ public class UserResource extends BaseObjectResource<User> {
             }
             User before = storage.getObject(User.class, new Request(
                     new Columns.All(), new Condition.Equals("id", entity.getId())));
-            if (before != null && hasProtectedUserChanges(before, entity)) {
+            if (before == null) {
+                throw new NotFoundException();
+            }
+            if (hasProtectedUserChanges(before, entity)) {
                 throw new ForbiddenException("Customer self-service cannot change account administration settings");
             }
         } else if (classification == Classification.IDENTITY_CONFLICT) {
@@ -223,6 +227,7 @@ public class UserResource extends BaseObjectResource<User> {
                 || !java.util.Objects.equals(before.getExpirationTime(), after.getExpirationTime());
     }
 
+    @Override
     @Path("{id}")
     @DELETE
     public Response remove(@PathParam("id") long id) throws Exception {
