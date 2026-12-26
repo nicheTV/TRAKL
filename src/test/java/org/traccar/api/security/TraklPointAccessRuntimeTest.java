@@ -142,7 +142,7 @@ public class TraklPointAccessRuntimeTest {
     public void customerCannotListReadOrExportPoints() throws Exception {
         HttpResponse<String> collection = get("/points");
         HttpResponse<String> single = get("/points/17");
-        HttpResponse<String> kml = get("/points/kml");
+        HttpResponse<String> kml = get("/points/kml", "application/vnd.google-earth.kml+xml");
 
         assertEquals(403, collection.statusCode(), collection.body());
         assertEquals(403, single.statusCode(), single.body());
@@ -178,10 +178,14 @@ public class TraklPointAccessRuntimeTest {
     }
 
     private static HttpResponse<String> get(String path) throws Exception {
+        return get(path, "application/json");
+    }
+
+    private static HttpResponse<String> get(String path, String accept) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:" + port + path))
                 .header("X-Test-User", Long.toString(CUSTOMER_USER_ID))
-                .header("Accept", "application/json")
+                .header("Accept", accept)
                 .GET()
                 .build();
         return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
