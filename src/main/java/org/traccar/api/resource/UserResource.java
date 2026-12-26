@@ -204,10 +204,30 @@ public class UserResource extends BaseObjectResource<User> {
             if (entity.getId() != getUserId()) {
                 throw new ForbiddenException("Customers may only update their own user record");
             }
+            User before = storage.getObject(User.class, new Request(
+                    new Columns.All(), new Condition.Equals("id", entity.getId())));
+            if (before != null && hasProtectedUserChanges(before, entity)) {
+                throw new ForbiddenException("Customer self-service cannot change account administration settings");
+            }
         } else if (classification == Classification.IDENTITY_CONFLICT) {
             throw new ForbiddenException("Conflicting TRAKL identity cannot update user records");
         }
         return super.update(entity);
+    }
+
+    private boolean hasProtectedUserChanges(User before, User after) {
+        return before.getAdministrator() != after.getAdministrator()
+                || before.getTemporary() != after.getTemporary()
+                || before.getDeviceLimit() != after.getDeviceLimit()
+                || before.getUserLimit() != after.getUserLimit()
+                || !java.util.Objects.equals(before.getLogin(), after.getLogin())
+                || before.getReadonly() != after.getReadonly()
+                || before.getDeviceReadonly() != after.getDeviceReadonly()
+                || before.getDisabled() != after.getDisabled()
+                || before.getLimitCommands() != after.getLimitCommands()
+                || before.getDisableReports() != after.getDisableReports()
+                || before.getFixedEmail() != after.getFixedEmail()
+                || !java.util.Objects.equals(before.getExpirationTime(), after.getExpirationTime());
     }
 
     @Path("{id}")
