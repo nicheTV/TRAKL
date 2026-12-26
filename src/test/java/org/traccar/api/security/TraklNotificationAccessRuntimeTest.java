@@ -59,7 +59,7 @@ import java.util.Date;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -137,7 +137,7 @@ public class TraklNotificationAccessRuntimeTest {
 
     @BeforeEach
     public void resetMocks() throws Exception {
-        clearInvocations(storage, permissionsService, identityResolver, notificatorManager);
+        reset(storage, permissionsService, identityResolver, notificatorManager);
         when(identityResolver.resolve(CUSTOMER_USER_ID, false)).thenReturn(
                 new TraklIdentityResolver.Identity(
                         TraklIdentityResolver.Classification.CUSTOMER, null, null));
