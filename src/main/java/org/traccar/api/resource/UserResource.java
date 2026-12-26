@@ -44,13 +44,13 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.core.Response;
 import java.util.LinkedList;
 import java.util.List;
@@ -133,8 +133,8 @@ public class UserResource extends BaseObjectResource<User> {
     public Response getSingle(@PathParam("id") long id) throws StorageException {
         Classification classification = getIdentityClassification();
         if (classification == Classification.IDENTITY_CONFLICT
-                || (classification == Classification.CUSTOMER || classification == Classification.CUSTOMER_ADMIN_FLAGGED)
-                && id != getUserId()) {
+                || ((classification == Classification.CUSTOMER
+                || classification == Classification.CUSTOMER_ADMIN_FLAGGED) && id != getUserId())) {
             throw new ForbiddenException("Customers may only read their own user record");
         }
         return super.getSingle(id);
