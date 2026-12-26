@@ -130,7 +130,7 @@ public class TraklPointAccessRuntimeTest {
     }
 
     @BeforeEach
-    public void resetMocks() {
+    public void resetMocks() throws org.traccar.storage.StorageException {
         reset(storage, identityResolver, kmlExportProvider);
         when(identityResolver.resolve(CUSTOMER_USER_ID, false)).thenReturn(
                 new TraklIdentityResolver.Identity(
