@@ -4725,3 +4725,21 @@ This queue consolidates the source-traced findings; it is an implementation orde
 ### Next focused target: UserResource
 - Preserve `POST /users` anonymous registration/first-user bootstrap behavior and `POST /users/totp` account setup. Do not blanket-block the resource or disrupt password/session/account lifecycle paths.
 - Trace each method and inherited behavior; isolate managed-user list/create/update/delete paths that could bypass TRAKL membership, invitations, or platform-staff authority. Implement only the narrowest justified boundary and test at the HTTP route layer.
+
+
+## UserResource customer account-boundary implementation — CI-verified checkpoint (2026-12-26)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Implementation work was completed across commits `06d55124b3db2f80b1a28dc56a93592805e6e3c4` and subsequent Checkstyle corrections; final import-order correction: `e7f77e11faa748add757fab9b5ad250b78c5a4c2`.
+- CI #603, run ID `51911833162`, passed on exact commit `e7f77e11faa748add757fab9b5ad250b78c5a4c2`. The complete `./gradlew build --no-daemon --stacktrace` workflow step succeeded, including Checkstyle, compilation, and automated tests.
+- `UserResource` now denies TRAKL customer identities access to managed-user collection listing, generic managed-user creation, and deletion before those operations reach Traccar storage/session side effects. Missing principal is classified as anonymous only for the existing public registration/bootstrap route; authenticated customer identities are denied there. Identity-resolution/storage failure returns HTTP 503. Customer/staff identity conflict is denied.
+- Exact user reads are limited to the customer's own Traccar user record; attempts to read another user are denied. Self-service updates are allowed only for the authenticated customer's own record and only when protected account-administration fields remain unchanged. Protected fields include administrator, temporary, device/user limits, login, read-only flags, disabled, command/report restrictions, fixed-email, and expiration settings. Ordinary profile/password/account update behavior continues through Traccar's inherited update path.
+- Anonymous `POST /users` registration and first-user bootstrap behavior remain intact; `POST /users/totp` remains untouched for account setup. TRAKL invitations remain separate from generic Traccar managed-user creation.
+- `TraklUserAccessRuntimeTest` exercises the HTTP boundary with embedded Jetty/Jersey and mocked dependencies. Covered cases include customer collection/create/delete/other-user-read denial, own-record read success, protected self-update denial, ordinary own-profile update success, and identity-resolution failure returning 503.
+- CI #600 and #601 failed only at Checkstyle import/format rules; CI #602 repeated the unresolved `PUT`/ `Path` import ordering. The exact ordering was corrected in `e7f77e1`; CI #603 then passed the full build. No application test failure was reported by the successful run.
+- Limitations: runtime tests use mocked identity/storage/Traccar dependencies; they do not establish production authentication/session wiring, live database behavior, or deployment status. This is a narrow customer-boundary implementation, not a platform-staff authorization boundary: other noncustomer classifications retain legacy Traccar behavior unless separately guarded.
+- No schema/index/job/cache change, production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
+- This closes the generic UserResource customer account-boundary work at the tested route level. It does not replace TRAKL invitations, approve generic managed-user features for customers, or certify every identity classification.
+
+### Next focused audit target
+Continue the inherited API review with the remaining route-specific gaps, beginning with `AttributeResource` and any uncovered account/session routes. Preserve public registration/bootstrap and self-service authentication flows; do not broaden customer capabilities or treat the Traccar administrator flag as platform authority. Keep work on `trakl-phase1-domain-foundation`, add targeted HTTP tests, and require a full Gradle build before marking each boundary verified.
