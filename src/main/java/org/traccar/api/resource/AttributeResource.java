@@ -17,12 +17,14 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.ExtendedObjectResource;
+import org.traccar.api.security.TraklPlatformAccess;
 import org.traccar.handler.ComputedAttributesProvider;
 import org.traccar.helper.model.PositionUtil;
 import org.traccar.model.Attribute;
 import org.traccar.model.Device;
 import org.traccar.model.Position;
 import org.traccar.session.cache.CacheManager;
+import org.traccar.trakl.domain.TraklPlatformCapability;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -38,6 +40,7 @@ import jakarta.ws.rs.core.Response;
 import java.util.List;
 
 @Path("attributes/computed")
+@TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class AttributeResource extends ExtendedObjectResource<Attribute> {
@@ -55,7 +58,6 @@ public class AttributeResource extends ExtendedObjectResource<Attribute> {
     @POST
     @Path("test")
     public Response test(@QueryParam("deviceId") long deviceId, Attribute entity) throws Exception {
-        permissionsService.checkAdmin(getUserId());
         permissionsService.checkPermission(Device.class, getUserId(), deviceId);
 
         Position position = PositionUtil.getLatestPosition(storage, deviceId);
