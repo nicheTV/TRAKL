@@ -24,6 +24,7 @@ import org.traccar.model.Attribute;
 import org.traccar.model.Device;
 import org.traccar.model.Position;
 import org.traccar.session.cache.CacheManager;
+import org.traccar.storage.StorageException;
 import org.traccar.trakl.domain.TraklPlatformCapability;
 
 import jakarta.inject.Inject;
@@ -64,14 +65,14 @@ public class AttributeResource extends ExtendedObjectResource<Attribute> {
             @QueryParam("groupId") long groupId, @QueryParam("deviceId") long deviceId,
             @QueryParam("excludeAttributes") boolean excludeAttributes,
             @QueryParam("limit") int limit, @QueryParam("offset") int offset,
-            @QueryParam("keyword") String keyword) {
+            @QueryParam("keyword") String keyword) throws StorageException {
         return super.get(all, userId, groupId, deviceId, excludeAttributes, limit, offset, keyword);
     }
 
     @GET
     @Path("{id}")
     @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
-    public Response getSingle(@PathParam("id") long id) {
+    public Response getSingle(@PathParam("id") long id) throws StorageException {
         return super.getSingle(id);
     }
 
