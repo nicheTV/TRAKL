@@ -4707,3 +4707,21 @@ This queue consolidates the source-traced findings; it is an implementation orde
 - Test limitations: embedded HTTP runtime with mocked dependencies; it does not establish production authentication/session wiring, live database transaction behavior, or deployment status.
 - No schema/index/job/cache change, production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
 - This closes the notification customer deny-by-default boundary only. It does not approve customer-managed notification settings or recipient sending, and it does not certify non-customer/platform-staff access.
+
+
+## PointResource customer deny-by-default boundary — CI-verified checkpoint (2026-12-26)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Implementation commit: `007616eea52ef58b2b8fca0af7be3e9394c2c072`; HTTP regression test commit: `b1563a9fb9b4967533779711fd236cba44c30d72`; test compilation correction: `e91abe0c207ac25ecb8cb6a575f25213a058e40c`; KML media-type test correction: `3e193f9cdf5024e83b6c28996ba0d4a4f318c810`.
+- CI #591, run ID `51905519014`, passed on exact commit `3e193f9`. The complete `./gradlew build --no-daemon --stacktrace` workflow step succeeded, including Checkstyle, compilation, and automated tests.
+- `PointResource` now denies TRAKL customer identities before generic Point collection reads, exact reads, create/update/delete, and the custom `GET /points/kml` export. Missing principal is denied; identity-resolution failure returns HTTP 503; `CUSTOMER`, `CUSTOMER_ADMIN_FLAGGED`, and `IDENTITY_CONFLICT` are denied. Other identity classifications retain existing Traccar behavior in this narrow customer-denial guard.
+- The collection override preserves Traccar's existing filtering, sorting, and pagination behavior for noncustomer identities. The KML guard runs before the export provider.
+- `TraklPointAccessRuntimeTest` uses embedded Jetty/Jersey HTTP requests. It verifies customer denial for collection, exact read, KML, create, update, and delete; verifies denied operations do not reach storage/KML side effects; and verifies identity-resolution failure returns 503.
+- CI #590 failed because the KML test requested JSON for an XML/KML-producing route, causing media-type negotiation to fail before the resource method ran. The test now requests `application/vnd.google-earth.kml+xml`; CI #591 passed. This was a test negotiation defect, not an application authorization failure.
+- Limitations: embedded HTTP runtime with mocked dependencies; not production authentication/session wiring, live database behavior, or deployment status. This guard denies customer roles but does not certify platform-staff authorization or every noncustomer classification.
+- No schema/index/job/cache change, production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
+- This closes generic Point library and Point KML access for TRAKL customer identities only. It does not alter device-position exports or approve customer-managed Point features.
+
+### Next focused target: UserResource
+- Preserve `POST /users` anonymous registration/first-user bootstrap behavior and `POST /users/totp` account setup. Do not blanket-block the resource or disrupt password/session/account lifecycle paths.
+- Trace each method and inherited behavior; isolate managed-user list/create/update/delete paths that could bypass TRAKL membership, invitations, or platform-staff authority. Implement only the narrowest justified boundary and test at the HTTP route layer.
