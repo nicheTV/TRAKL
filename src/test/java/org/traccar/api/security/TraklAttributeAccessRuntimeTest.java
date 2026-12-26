@@ -152,7 +152,8 @@ public class TraklAttributeAccessRuntimeTest {
 
     @Test
     public void customerCannotManageOrTestComputedAttributes() throws Exception {
-        assertEquals(403, post(CUSTOMER_USER_ID, "/attributes/computed", "{}").statusCode());
+        HttpResponse<String> createResponse = post(CUSTOMER_USER_ID, "/attributes/computed", "{}");
+        assertEquals(403, createResponse.statusCode(), createResponse.body());
         assertEquals(403, put(CUSTOMER_USER_ID, "/attributes/computed/17", "{\"id\":17}").statusCode());
         assertEquals(403, delete(CUSTOMER_USER_ID, "/attributes/computed/17").statusCode());
         assertEquals(403, post(CUSTOMER_USER_ID, "/attributes/computed/test?deviceId=22", "{}").statusCode());
@@ -230,14 +231,17 @@ public class TraklAttributeAccessRuntimeTest {
                 public Principal getUserPrincipal() {
                     return new UserPrincipal(userId, new Date(), 1L, false);
                 }
+
                 @Override
                 public boolean isUserInRole(String role) {
                     return false;
                 }
+
                 @Override
                 public boolean isSecure() {
                     return false;
                 }
+
                 @Override
                 public String getAuthenticationScheme() {
                     return SecurityContext.BASIC_AUTH;
