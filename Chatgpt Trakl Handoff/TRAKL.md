@@ -4694,3 +4694,16 @@ This queue consolidates the source-traced findings; it is an implementation orde
 - For UserResource, preserve anonymous registration/first-user bootstrap and the explicit account lifecycle paths; isolate and deny only customer-inappropriate managed-user operations without blocking authentication or invitation flows.
 - For NotificationResource, enforce customer denial on configuration/test/send operations before any write or outbound notification; metadata endpoints can be assessed separately.
 - This checkpoint is source tracing only, not evidence that these inherited routes are safe for TRAKL customers. No production migration/deployment/configuration change, staff enrollment, customer data change, or command activation.
+
+## NotificationResource customer deny-by-default boundary — CI-verified checkpoint (2026-12-26)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Implementation commit: `0a2cb5cb73f39f289aef219703c3d9c9238d55f3`; final runtime test/mock and import-order correction commit: `e8851e4f21649f7cee3bb2de8046cfa3c515936c`.
+- CI #584 (run ID `51893682888`) failed on two Checkstyle import-order findings in `TraklNotificationAccessRuntimeTest.java`; those imports were corrected in `e8851e4`.
+- CI #585 (run ID `51904013010`) completed successfully on exact commit `e8851e4`. The full Gradle build workflow passed, including Checkstyle, compilation, and automated tests.
+- `NotificationResource` now denies TRAKL customer identities before generic notification collection/exact reads, create/update/delete, test-notification actions, and outbound send actions. Missing principal is denied; identity-resolution failure returns 503; `CUSTOMER`, `CUSTOMER_ADMIN_FLAGGED`, and `IDENTITY_CONFLICT` classifications are denied. Existing behavior for other classifications is preserved by this narrow guard; this is not a platform-staff authorization boundary.
+- `GET /notifications/types` and `GET /notifications/notificators` remain available as metadata endpoints.
+- `TraklNotificationAccessRuntimeTest` exercises the routes through embedded Jetty/Jersey. It verifies customer denial for read/write/test/send operations, confirms denied paths do not reach storage or notification side effects, confirms metadata routes remain available, and confirms identity-resolution failure returns 503.
+- Test limitations: embedded HTTP runtime with mocked dependencies; it does not establish production authentication/session wiring, live database transaction behavior, or deployment status.
+- No schema/index/job/cache change, production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred.
+- This closes the notification customer deny-by-default boundary only. It does not approve customer-managed notification settings or recipient sending, and it does not certify non-customer/platform-staff access.
