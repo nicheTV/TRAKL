@@ -49,8 +49,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ServiceUnavailableException;
+import jakarta.ws.rs.core.Response;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -74,32 +74,6 @@ public class UserResource extends BaseObjectResource<User> {
 
     public UserResource() {
         super(User.class);
-    }
-
-    @GET
-    public Stream<User> get(
-            @QueryParam("userId") long userId, @QueryParam("deviceId") long deviceId,
-            @QueryParam("excludeAttributes") boolean excludeAttributes,
-            @QueryParam("limit") int limit, @QueryParam("offset") int offset,
-            @QueryParam("keyword") String keyword) throws StorageException {
-        var conditions = new LinkedList<Condition>();
-        if (userId > 0) {
-            permissionsService.checkUser(getUserId(), userId);
-            conditions.add(new Condition.Permission(User.class, userId, ManagedUser.class).excludeGroups());
-        } else if (permissionsService.notAdmin(getUserId())) {
-            conditions.add(new Condition.Permission(User.class, getUserId(), ManagedUser.class).excludeGroups());
-        }
-        if (deviceId > 0) {
-            permissionsService.checkManager(getUserId());
-            permissionsService.checkPermission(Device.class, getUserId(), deviceId);
-            conditions.add(new Condition.Permission(User.class, Device.class, deviceId).excludeGroups());
-        }
-        if (keyword != null && !keyword.isEmpty()) {
-            conditions.add(new Condition.Contains(List.of("name", "email"), keyword));
-        }
-        Columns columns = excludeAttributes ? new Columns.Exclude("attributes") : new Columns.All();
-        return storage.getObjectsStream(baseClass, new Request(
-                columns, Condition.merge(conditions), new Order("name", false, limit, offset)));
     }
 
     private Classification getIdentityClassification() {
