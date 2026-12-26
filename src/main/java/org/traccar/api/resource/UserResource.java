@@ -107,7 +107,24 @@ public class UserResource extends BaseObjectResource<User> {
             @QueryParam("limit") int limit, @QueryParam("offset") int offset,
             @QueryParam("keyword") String keyword) throws StorageException {
         checkCustomerUserManagementDenied();
-        return super.get(userId, deviceId, excludeAttributes, limit, offset, keyword);
+        var conditions = new LinkedList<Condition>();
+        if (userId > 0) {
+            permissionsService.checkUser(getUserId(), userId);
+            conditions.add(new Condition.Permission(User.class, userId, ManagedUser.class).excludeGroups());
+        } else if (permissionsService.notAdmin(getUserId())) {
+            conditions.add(new Condition.Permission(User.class, getUserId(), ManagedUser.class).excludeGroups());
+        }
+        if (deviceId > 0) {
+            permissionsService.checkManager(getUserId());
+            permissionsService.checkPermission(Device.class, getUserId(), deviceId);
+            conditions.add(new Condition.Permission(User.class, Device.class, deviceId).excludeGroups());
+        }
+        if (keyword != null && !keyword.isEmpty()) {
+            conditions.add(new Condition.Contains(List.of("name", "email"), keyword));
+        }
+        Columns columns = excludeAttributes ? new Columns.Exclude("attributes") : new Columns.All();
+        return storage.getObjectsStream(baseClass, new Request(
+                columns, Condition.merge(conditions), new Order("name", false, limit, offset)));
     }
 
     @Override
@@ -115,8 +132,9 @@ public class UserResource extends BaseObjectResource<User> {
     @GET
     public Response getSingle(@PathParam("id") long id) throws StorageException {
         Classification classification = getIdentityClassification();
-        if ((classification == Classification.CUSTOMER || classification == Classification.CUSTOMER_ADMIN_FLAGGED)
-                && id != getUserId() || classification == Classification.IDENTITY_CONFLICT) {
+        if (classification == Classification.IDENTITY_CONFLICT
+                || (classification == Classification.CUSTOMER || classification == Classification.CUSTOMER_ADMIN_FLAGGED)
+                && id != getUserId()) {
             throw new ForbiddenException("Customers may only read their own user record");
         }
         return super.getSingle(id);
@@ -170,6 +188,7 @@ public class UserResource extends BaseObjectResource<User> {
         return Response.ok(entity).build();
     }
 
+    @Override
     @Path("{id}")
     @PUT
     public Response update(User entity) throws Exception {
