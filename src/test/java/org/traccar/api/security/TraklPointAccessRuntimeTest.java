@@ -40,6 +40,7 @@ import org.traccar.model.Point;
 import org.traccar.reports.KmlExportProvider;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
+import org.traccar.storage.StorageException;
 import org.traccar.trakl.domain.TraklIdentityResolver;
 
 import jakarta.annotation.Priority;
@@ -130,7 +131,7 @@ public class TraklPointAccessRuntimeTest {
     }
 
     @BeforeEach
-    public void resetMocks() throws org.traccar.storage.StorageException {
+    public void resetMocks() throws StorageException {
         reset(storage, identityResolver, kmlExportProvider);
         when(identityResolver.resolve(CUSTOMER_USER_ID, false)).thenReturn(
                 new TraklIdentityResolver.Identity(
