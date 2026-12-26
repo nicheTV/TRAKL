@@ -64,14 +64,14 @@ public class AttributeResource extends ExtendedObjectResource<Attribute> {
             @QueryParam("groupId") long groupId, @QueryParam("deviceId") long deviceId,
             @QueryParam("excludeAttributes") boolean excludeAttributes,
             @QueryParam("limit") int limit, @QueryParam("offset") int offset,
-            @QueryParam("keyword") String keyword) throws Exception {
+            @QueryParam("keyword") String keyword) {
         return super.get(all, userId, groupId, deviceId, excludeAttributes, limit, offset, keyword);
     }
 
     @GET
     @Path("{id}")
     @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
-    public Response getSingle(@PathParam("id") long id) throws Exception {
+    public Response getSingle(@PathParam("id") long id) {
         return super.getSingle(id);
     }
 
