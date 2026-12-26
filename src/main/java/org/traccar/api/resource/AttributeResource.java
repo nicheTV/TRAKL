@@ -29,6 +29,7 @@ import org.traccar.trakl.domain.TraklPlatformCapability;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
@@ -38,6 +39,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Path("attributes/computed")
 @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
@@ -55,7 +57,26 @@ public class AttributeResource extends ExtendedObjectResource<Attribute> {
         super(Attribute.class, "description", List.of("description"));
     }
 
+    @GET
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
+    public Stream<Attribute> get(
+            @QueryParam("all") boolean all, @QueryParam("userId") long userId,
+            @QueryParam("groupId") long groupId, @QueryParam("deviceId") long deviceId,
+            @QueryParam("excludeAttributes") boolean excludeAttributes,
+            @QueryParam("limit") int limit, @QueryParam("offset") int offset,
+            @QueryParam("keyword") String keyword) throws Exception {
+        return super.get(all, userId, groupId, deviceId, excludeAttributes, limit, offset, keyword);
+    }
+
+    @GET
+    @Path("{id}")
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
+    public Response getSingle(@PathParam("id") long id) throws Exception {
+        return super.getSingle(id);
+    }
+
     @POST
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     @Path("test")
     public Response test(@QueryParam("deviceId") long deviceId, Attribute entity) throws Exception {
         permissionsService.checkPermission(Device.class, getUserId(), deviceId);
@@ -76,12 +97,14 @@ public class AttributeResource extends ExtendedObjectResource<Attribute> {
     }
 
     @POST
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     public Response add(Attribute entity) throws Exception {
         return super.add(entity);
     }
 
     @Path("{id}")
     @PUT
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     public Response update(Attribute entity) throws Exception {
         permissionsService.checkAdmin(getUserId());
         return super.update(entity);
@@ -89,6 +112,7 @@ public class AttributeResource extends ExtendedObjectResource<Attribute> {
 
     @Path("{id}")
     @DELETE
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     public Response remove(@PathParam("id") long id) throws Exception {
         permissionsService.checkAdmin(getUserId());
         return super.remove(id);
