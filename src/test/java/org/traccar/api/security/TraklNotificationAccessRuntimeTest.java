@@ -136,7 +136,7 @@ public class TraklNotificationAccessRuntimeTest {
     }
 
     @BeforeEach
-    public void resetMocks() {
+    public void resetMocks() throws Exception {
         clearInvocations(storage, permissionsService, identityResolver, notificatorManager);
         when(identityResolver.resolve(CUSTOMER_USER_ID, false)).thenReturn(
                 new TraklIdentityResolver.Identity(
