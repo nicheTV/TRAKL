@@ -77,7 +77,6 @@ public class AttributeResource extends ExtendedObjectResource<Attribute> {
 
     @POST
     public Response add(Attribute entity) throws Exception {
-        permissionsService.checkAdmin(getUserId());
         return super.add(entity);
     }
 
