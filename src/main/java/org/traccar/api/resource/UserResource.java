@@ -100,7 +100,6 @@ public class UserResource extends BaseObjectResource<User> {
         }
     }
 
-    @Override
     @GET
     public Stream<User> get(
             @QueryParam("userId") long userId, @QueryParam("deviceId") long deviceId,
