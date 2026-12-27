@@ -16,6 +16,10 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.BaseResource;
+import org.traccar.api.security.TraklPlatformAccess;
+import org.traccar.trakl.domain.TraklIdentityResolver;
+import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
+import org.traccar.trakl.domain.TraklPlatformCapability;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 import org.traccar.database.OpenIdProvider;
@@ -70,6 +74,12 @@ public class ServerResource extends BaseResource {
     private Config config;
 
     @Inject
+    private TraklIdentityResolver identityResolver;
+
+    @Inject
+    private TraklPlatformAuthorizationService platformAuthorizationService;
+
+    @Inject
     private CacheManager cacheManager;
 
     @Inject
@@ -104,8 +114,14 @@ public class ServerResource extends BaseResource {
         server.setOpenIdForce(openIdProvider != null && openIdProvider.getForce());
         User user = permissionsService.getUser(getUserId());
         if (user != null) {
-            if (user.getAdministrator() && !permissionsService.notAdmin(getUserId())) {
-                server.setStorageSpace(Log.getStorageSpace());
+            var principal = getUserPrincipal();
+            if (principal != null) {
+                var identity = identityResolver.resolve(principal.getUserId(), principal.isAdministrator());
+                if (identity.platformStaff() != null
+                        && platformAuthorizationService.hasCapability(identity.platformStaff(),
+                                TraklPlatformCapability.INFRASTRUCTURE_DIAGNOSTICS_READ)) {
+                    server.setStorageSpace(Log.getStorageSpace());
+                }
             }
         } else {
             server.setNewServer(UserUtil.isEmpty(storage));
@@ -114,8 +130,8 @@ public class ServerResource extends BaseResource {
     }
 
     @PUT
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     public Response update(Server server) throws Exception {
-        permissionsService.checkAdmin(getUserId());
         storage.updateObject(server, new Request(
                 new Columns.Exclude("id"),
                 new Condition.Equals("id", server.getId())));
@@ -146,6 +162,7 @@ public class ServerResource extends BaseResource {
 
     @Path("file")
     @GET
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_READ)
     public List<String> getFiles() throws IOException, StorageException {
         permissionsService.checkAdmin(getUserId());
         var root = getFileRoot();
@@ -157,6 +174,7 @@ public class ServerResource extends BaseResource {
 
     @Path("file/{path}")
     @POST
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     @Consumes("*/*")
     public Response uploadFile(@PathParam("path") String path, File inputFile) throws IOException, StorageException {
         permissionsService.checkAdmin(getUserId());
@@ -179,6 +197,7 @@ public class ServerResource extends BaseResource {
 
     @Path("file/{path}")
     @DELETE
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     public Response deleteFile(@PathParam("path") String path) throws IOException, StorageException {
         permissionsService.checkAdmin(getUserId());
         var root = getFileRoot();
@@ -192,6 +211,7 @@ public class ServerResource extends BaseResource {
 
     @Path("gc")
     @GET
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_INFRASTRUCTURE_CONTROL)
     public Response gc() throws StorageException {
         permissionsService.checkAdmin(getUserId());
         System.gc();
@@ -200,6 +220,7 @@ public class ServerResource extends BaseResource {
 
     @Path("cache")
     @GET
+    @TraklPlatformAccess(TraklPlatformCapability.INFRASTRUCTURE_DIAGNOSTICS_READ)
     public String cache() throws StorageException {
         permissionsService.checkAdmin(getUserId());
         return cacheManager.toString();
@@ -207,6 +228,7 @@ public class ServerResource extends BaseResource {
 
     @Path("reboot")
     @POST
+    @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_INFRASTRUCTURE_CONTROL)
     public void reboot() throws StorageException {
         permissionsService.checkAdmin(getUserId());
         System.exit(130);
