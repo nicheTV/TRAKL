@@ -62,6 +62,7 @@ public class TraklPlatformAccessRuntimeTest {
     private static final int ADMIN_USER_ID = 100;
     private static final int OPERATIONS_USER_ID = 200;
     private static final int CUSTOMER_USER_ID = 300;
+    private static final int LEGACY_ADMIN_USER_ID = 400;
 
     private static Server server;
     private static int port;
@@ -94,6 +95,8 @@ public class TraklPlatformAccessRuntimeTest {
         when(identityResolver.resolve(OPERATIONS_USER_ID, false)).thenReturn(identity(platformOperations));
         when(identityResolver.resolve(CUSTOMER_USER_ID, false)).thenReturn(new TraklIdentityResolver.Identity(
                 TraklIdentityResolver.Classification.CUSTOMER, null, null));
+        when(identityResolver.resolve(LEGACY_ADMIN_USER_ID, true)).thenReturn(new TraklIdentityResolver.Identity(
+                TraklIdentityResolver.Classification.UNASSIGNED_ADMIN, null, null));
         when(cacheManager.toString()).thenReturn("cache diagnostics");
         when(trackingRepository.readDevicePositions(
                 eq(platformAdmin), eq(1L), eq(22), any(Instant.class), any(Instant.class),
@@ -177,6 +180,14 @@ public class TraklPlatformAccessRuntimeTest {
     }
 
     @Test
+    public void legacyTraccarAdministratorFlagDoesNotGrantServerConfigurationAccess() throws Exception {
+        HttpResponse<String> response = request(LEGACY_ADMIN_USER_ID, true, "PUT", "/server", "{}");
+
+        assertEquals(403, response.statusCode());
+        verify(storage, never()).updateObject(any(), any());
+    }
+
+    @Test
     public void platformAdminCanUpdateServerConfiguration() throws Exception {
         HttpResponse<String> response = request(ADMIN_USER_ID, "PUT", "/server", "{}");
 
@@ -223,9 +234,15 @@ public class TraklPlatformAccessRuntimeTest {
 
     private static HttpResponse<String> request(long userId, String method, String path, String body)
             throws Exception {
+        return request(userId, false, method, path, body);
+    }
+
+    private static HttpResponse<String> request(
+            long userId, boolean administrator, String method, String path, String body) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:" + port + path))
-                .header("X-Test-User", Long.toString(userId));
+                .header("X-Test-User", Long.toString(userId))
+                .header("X-Test-Admin", Boolean.toString(administrator));
         if (body != null) {
             builder.header("Content-Type", "application/json");
         }
@@ -249,7 +266,8 @@ public class TraklPlatformAccessRuntimeTest {
             request.setSecurityContext(new SecurityContext() {
                 @Override
                 public Principal getUserPrincipal() {
-                    return new UserPrincipal(userId, new Date(), 1L, false);
+                    boolean administrator = Boolean.parseBoolean(request.getHeaderString("X-Test-Admin"));
+                return new UserPrincipal(userId, new Date(), 1L, administrator);
                 }
 
                 @Override
