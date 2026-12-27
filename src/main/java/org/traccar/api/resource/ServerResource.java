@@ -17,8 +17,6 @@ package org.traccar.api.resource;
 
 import org.traccar.api.BaseResource;
 import org.traccar.api.security.TraklPlatformAccess;
-import org.traccar.trakl.domain.TraklIdentityResolver;
-import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
 import org.traccar.trakl.domain.TraklPlatformCapability;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
@@ -74,12 +72,6 @@ public class ServerResource extends BaseResource {
     private Config config;
 
     @Inject
-    private TraklIdentityResolver identityResolver;
-
-    @Inject
-    private TraklPlatformAuthorizationService platformAuthorizationService;
-
-    @Inject
     private CacheManager cacheManager;
 
     @Inject
@@ -113,17 +105,7 @@ public class ServerResource extends BaseResource {
         server.setOpenIdEnabled(openIdProvider != null);
         server.setOpenIdForce(openIdProvider != null && openIdProvider.getForce());
         User user = permissionsService.getUser(getUserId());
-        if (user != null) {
-            var principal = getUserPrincipal();
-            if (principal != null) {
-                var identity = identityResolver.resolve(principal.getUserId(), principal.isAdministrator());
-                if (identity.platformStaff() != null
-                        && platformAuthorizationService.hasCapability(identity.platformStaff(),
-                                TraklPlatformCapability.INFRASTRUCTURE_DIAGNOSTICS_READ)) {
-                    server.setStorageSpace(Log.getStorageSpace());
-                }
-            }
-        } else {
+        if (user == null) {
             server.setNewServer(UserUtil.isEmpty(storage));
         }
         return server;
