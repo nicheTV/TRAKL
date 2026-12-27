@@ -19,12 +19,11 @@ import org.traccar.api.DateParameterConverterProvider;
 import org.traccar.api.resource.PlatformTrackingResource;
 import org.traccar.api.resource.ServerResource;
 import org.traccar.config.Config;
-import org.traccar.api.security.PermissionsService;
+import org.traccar.database.StatisticsManager;
 import org.traccar.helper.LogAction;
 import org.traccar.mail.MailManager;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
-import org.traccar.database.StatisticsManager;
 import org.traccar.trakl.domain.PlatformTrackingRepository;
 import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
@@ -175,6 +174,14 @@ public class TraklPlatformAccessRuntimeTest {
 
         assertEquals(403, response.statusCode());
         verify(storage, never()).updateObject(any(), any());
+    }
+
+    @Test
+    public void platformAdminCanUpdateServerConfiguration() throws Exception {
+        HttpResponse<String> response = request(ADMIN_USER_ID, "PUT", "/server", "{}");
+
+        assertEquals(200, response.statusCode());
+        verify(storage).updateObject(any(), any());
     }
 
     @Test
