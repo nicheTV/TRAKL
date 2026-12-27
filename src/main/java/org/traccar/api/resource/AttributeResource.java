@@ -107,7 +107,6 @@ public class AttributeResource extends ExtendedObjectResource<Attribute> {
     @PUT
     @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     public Response update(Attribute entity) throws Exception {
-        permissionsService.checkAdmin(getUserId());
         return super.update(entity);
     }
 
@@ -115,7 +114,6 @@ public class AttributeResource extends ExtendedObjectResource<Attribute> {
     @DELETE
     @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     public Response remove(@PathParam("id") long id) throws Exception {
-        permissionsService.checkAdmin(getUserId());
         return super.remove(id);
     }
 
