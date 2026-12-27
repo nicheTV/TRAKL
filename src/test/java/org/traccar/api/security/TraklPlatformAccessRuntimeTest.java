@@ -20,10 +20,13 @@ import org.traccar.api.resource.PlatformTrackingResource;
 import org.traccar.api.resource.ServerResource;
 import org.traccar.config.Config;
 import org.traccar.database.StatisticsManager;
+import org.traccar.database.OpenIdProvider;
+import org.traccar.geocoder.Geocoder;
 import org.traccar.helper.LogAction;
 import org.traccar.mail.MailManager;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
+import org.traccar.sms.SmsManager;
 import org.traccar.trakl.domain.PlatformTrackingRepository;
 import org.traccar.trakl.domain.TraklIdentityResolver;
 import org.traccar.trakl.domain.TraklPlatformAuthorizationService;
@@ -110,6 +113,9 @@ public class TraklPlatformAccessRuntimeTest {
                 bind(TraklPlatformAuthorizationService.class).toInstance(new TraklPlatformAuthorizationService());
                 bind(PlatformTrackingRepository.class).toInstance(trackingRepository);
                 bind(Config.class).toInstance(mock(Config.class));
+                bind(OpenIdProvider.class).toInstance(mock(OpenIdProvider.class));
+                bind(Geocoder.class).toInstance(mock(Geocoder.class));
+                bind(SmsManager.class).toInstance(mock(SmsManager.class));
                 bind(CacheManager.class).toInstance(cacheManager);
                 bind(MailManager.class).toInstance(mock(MailManager.class));
                 bind(LogAction.class).toInstance(mock(LogAction.class));
@@ -243,6 +249,9 @@ public class TraklPlatformAccessRuntimeTest {
                 .uri(URI.create("http://localhost:" + port + path))
                 .header("X-Test-User", Long.toString(userId))
                 .header("X-Test-Admin", Boolean.toString(administrator));
+        if (path.startsWith("/platform/customers/")) {
+            builder.header("X-TRAKL-Access-Reason", "runtime authorization test");
+        }
         if (body != null) {
             builder.header("Content-Type", "application/json");
         }
@@ -267,7 +276,7 @@ public class TraklPlatformAccessRuntimeTest {
                 @Override
                 public Principal getUserPrincipal() {
                     boolean administrator = Boolean.parseBoolean(request.getHeaderString("X-Test-Admin"));
-                return new UserPrincipal(userId, new Date(), 1L, administrator);
+                    return new UserPrincipal(userId, new Date(), 1L, administrator);
                 }
 
                 @Override
