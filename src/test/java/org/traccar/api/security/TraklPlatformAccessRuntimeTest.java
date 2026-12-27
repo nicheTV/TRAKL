@@ -144,7 +144,7 @@ public class TraklPlatformAccessRuntimeTest {
 
     @BeforeEach
     public void clearRepositoryInvocations() {
-        clearInvocations(trackingRepository);
+        clearInvocations(trackingRepository, storage);
     }
 
     @Test
