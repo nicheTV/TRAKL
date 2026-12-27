@@ -157,7 +157,7 @@ public class ServerResource extends BaseResource {
     @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     @Consumes("*/*")
     public Response uploadFile(@PathParam("path") String path, File inputFile) throws IOException, StorageException {
-        permissionsService.checkAdmin(getUserId());
+
         var rootPath = getFileRoot();
         var outputPath = rootPath.resolve(path).normalize();
         if (!outputPath.startsWith(rootPath)) {
@@ -179,7 +179,7 @@ public class ServerResource extends BaseResource {
     @DELETE
     @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_WRITE)
     public Response deleteFile(@PathParam("path") String path) throws IOException, StorageException {
-        permissionsService.checkAdmin(getUserId());
+
         var root = getFileRoot();
         var file = root.resolve(path).normalize();
         if (!file.startsWith(root) || !Files.isRegularFile(file)) {
@@ -193,7 +193,7 @@ public class ServerResource extends BaseResource {
     @GET
     @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_INFRASTRUCTURE_CONTROL)
     public Response gc() throws StorageException {
-        permissionsService.checkAdmin(getUserId());
+
         System.gc();
         return Response.ok().build();
     }
@@ -202,7 +202,7 @@ public class ServerResource extends BaseResource {
     @GET
     @TraklPlatformAccess(TraklPlatformCapability.INFRASTRUCTURE_DIAGNOSTICS_READ)
     public String cache() throws StorageException {
-        permissionsService.checkAdmin(getUserId());
+
         return cacheManager.toString();
     }
 
@@ -210,7 +210,7 @@ public class ServerResource extends BaseResource {
     @POST
     @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_INFRASTRUCTURE_CONTROL)
     public void reboot() throws StorageException {
-        permissionsService.checkAdmin(getUserId());
+
         System.exit(130);
     }
 
