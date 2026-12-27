@@ -17,8 +17,8 @@ package org.traccar.api.resource;
 
 import org.traccar.api.BaseResource;
 import org.traccar.api.security.TraklPlatformAccess;
-import org.traccar.trakl.domain.TraklPlatformCapability;
 import org.traccar.config.Config;
+import org.traccar.trakl.domain.TraklPlatformCapability;
 import org.traccar.config.Keys;
 import org.traccar.database.OpenIdProvider;
 import org.traccar.geocoder.Geocoder;
@@ -145,7 +145,6 @@ public class ServerResource extends BaseResource {
     @GET
     @TraklPlatformAccess(TraklPlatformCapability.PLATFORM_CONFIGURATION_READ)
     public List<String> getFiles() throws IOException, StorageException {
-        permissionsService.checkAdmin(getUserId());
         var root = getFileRoot();
         try (var files = Files.exists(root) ? Files.list(root) : Stream.<java.nio.file.Path>empty()) {
             return files.filter(Files::isRegularFile)
