@@ -18,7 +18,6 @@ package org.traccar.api.resource;
 import org.traccar.api.BaseResource;
 import org.traccar.api.security.TraklPlatformAccess;
 import org.traccar.config.Config;
-import org.traccar.trakl.domain.TraklPlatformCapability;
 import org.traccar.config.Keys;
 import org.traccar.database.OpenIdProvider;
 import org.traccar.geocoder.Geocoder;
@@ -34,6 +33,7 @@ import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
+import org.traccar.trakl.domain.TraklPlatformCapability;
 
 import jakarta.annotation.Nullable;
 import jakarta.annotation.security.PermitAll;
