@@ -146,7 +146,7 @@ public class TraklAttributeAccessRuntimeTest {
     }
 
     @BeforeEach
-    public void resetMocks() {
+    public void resetMocks() throws Exception {
         reset(identityResolver, storage, permissionsService, computedAttributesProvider);
         when(identityResolver.resolve(CUSTOMER_USER_ID, false)).thenReturn(
                 new TraklIdentityResolver.Identity(TraklIdentityResolver.Classification.CUSTOMER, null, null));
