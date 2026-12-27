@@ -4757,3 +4757,18 @@ This queue consolidates the source-traced findings; it is an implementation orde
 
 ### Next focused audit target
 Continue the remaining inherited API review with uncovered account/session and platform-configuration routes. Trace each method and inherited behavior before changing it; preserve public registration/bootstrap and self-service authentication flows. Do not broaden customer capabilities or treat the Traccar administrator flag as platform authority. Keep work on `trakl-phase1-domain-foundation`, add targeted HTTP tests, and require a full Gradle build before marking each boundary verified.
+
+
+## Session and password routes — source-trace checkpoint (2026-12-27)
+
+- Reviewed `SessionResource`, `PasswordResource`, `LoginService`, `TokenManager`, `SecurityRequestFilter`, and the TRAKL identity repository/resolver on `trakl-phase1-domain-foundation`.
+- Normal login, OpenID auth/callback, password-reset request, and password-update routes are authentication/account-recovery workflows. They must remain available as designed and must not be blanket-blocked by customer route authorization.
+- Login validates Traccar account enabled state and access-token revocation. Cookie/session authentication also checks the stored token ID when present. TRAKL membership/staff identity is resolved separately by protected TRAKL route filters; an authenticated Traccar session is not itself TRAKL authorization.
+- Password reset/update changes the Traccar password only. It does not create or reactivate TRAKL memberships, customer resources, entitlements, or platform-staff identity. Revoked/suspended TRAKL identity remains denied by protected TRAKL routes after password recovery.
+- Session token issuance/revocation retains Traccar's existing authenticated-user/managed-user checks. No new bypass was established by this source trace; however, this checkpoint does not certify every inherited route or all token/session lifecycle edge cases.
+- No code, schema, test, migration, deployment, or account change was made for this audit. Preserve the existing login, OpenID, password recovery, and self-service account flows unless a concrete route-level defect is demonstrated.
+
+### Next focused target: ServerResource platform administration
+- Source trace found `ServerResource.update`, file listing/upload/delete, garbage collection, cache inspection, and reboot still call Traccar `permissionsService.checkAdmin(getUserId())`. This legacy administrator flag is not TRAKL platform-staff authority.
+- Trace each route's operational impact and map it to the narrowest existing TRAKL platform capability before changing code. In particular, do not assume `PLATFORM_OPERATIONS` should receive server configuration writes, filesystem writes, or reboot access. Keep read-only metadata/geocode/timezone routes distinct from privileged operations.
+- Add targeted HTTP-boundary tests and require a full Gradle build. Do not enroll the existing legacy administrator account or deploy/activate any privileged route as part of this work.
