@@ -153,6 +153,7 @@ public class TraklAttributeAccessRuntimeTest {
     @Test
     public void customerCannotManageOrTestComputedAttributes() throws Exception {
         HttpResponse<String> createResponse = post(CUSTOMER_USER_ID, "/attributes/computed", "{}");
+        System.err.println("Attribute create response status=" + createResponse.statusCode() + ", body=" + createResponse.body());
         assertEquals(403, createResponse.statusCode(), "status=" + createResponse.statusCode() + ", body=" + createResponse.body());
         assertEquals(403, put(CUSTOMER_USER_ID, "/attributes/computed/17", "{\"id\":17}").statusCode());
         assertEquals(403, delete(CUSTOMER_USER_ID, "/attributes/computed/17").statusCode());
