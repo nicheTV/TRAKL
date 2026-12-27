@@ -147,7 +147,13 @@ public class TraklAttributeAccessRuntimeTest {
 
     @BeforeEach
     public void resetMocks() {
-        reset(storage, permissionsService, computedAttributesProvider);
+        reset(identityResolver, storage, permissionsService, computedAttributesProvider);
+        when(identityResolver.resolve(CUSTOMER_USER_ID, false)).thenReturn(
+                new TraklIdentityResolver.Identity(TraklIdentityResolver.Classification.CUSTOMER, null, null));
+        when(identityResolver.resolve(ADMIN_USER_ID, false)).thenReturn(identity(
+                new TraklPlatformStaff(1, ADMIN_USER_ID, TraklPlatformStaffRole.PLATFORM_ADMIN)));
+        when(identityResolver.resolve(OPERATIONS_USER_ID, false)).thenReturn(identity(
+                new TraklPlatformStaff(2, OPERATIONS_USER_ID, TraklPlatformStaffRole.PLATFORM_OPERATIONS)));
     }
 
     @Test
