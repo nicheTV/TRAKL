@@ -16,6 +16,7 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.SimpleObjectResource;
+import org.traccar.api.security.TraklLegacyResourceAccess;
 import org.traccar.model.Order;
 
 import jakarta.ws.rs.Consumes;
@@ -27,6 +28,7 @@ import java.util.List;
 @Path("orders")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@TraklLegacyResourceAccess
 public class OrderResource extends SimpleObjectResource<Order> {
 
     public OrderResource() {
