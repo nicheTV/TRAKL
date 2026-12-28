@@ -4851,3 +4851,15 @@ Continue with method-level authorization and MCP exposure review for the remaini
 - Reviewed the actual `TraklIdentityResolver.Identity` record, `Storage.getObjectsStream` signature, resource inheritance, and Jersey registration against source. The test fixture uses the actual four-argument `UserPrincipal` constructor and the resolver's actual three-field identity record.
 - CI trigger investigation: `.github/workflows/gradle.yml` runs on pushes to `trakl-phase1-domain-foundation` and PRs targeting `master`. The connector-created commits did not yield a workflow run for the current branch head. The only observed run #646 was cancelled before checkout and Gradle execution. An attempt to create a draft validation PR was rejected by GitHub with HTTP 403 (`Resource not accessible by integration`), so no PR was created.
 - The earlier CI trigger/cancellation issue is resolved for this checkpoint: run #654 completed successfully on the exact handoff commit. The implementation and compatibility test are **CI-verified**. No merge, deployment, production change, or schema migration has occurred.
+
+
+
+## Geofence inherited-route identity boundary — implementation checkpoint (2026-12-28)
+
+- Source trace confirmed `GeofenceResource` is a thin `ExtendedObjectResource<Geofence>` subclass. Its collection GET inherits Traccar `Condition.Permission` filtering and the administrator-sensitive `all=true` branch; exact reads and create/update/delete inherit `BaseObjectResource` Traccar permission/edit checks. None of these inherited checks establishes TRAKL customer membership, entitlement, resource ownership, or approved role.
+- OpenAPI marks only `GET /geofences` (`getGeofences`) as `x-mcp: true`; exact-item GET and CRUD are not published MCP operations. MCP dispatch uses the shared Jersey resource configuration, so the route-level identity filter applies to the published collection tool.
+- Applied existing `@TraklLegacyResourceAccess` deny-by-default identity boundary to `GeofenceResource`. As with Orders, Calendars, Drivers, and Maintenance, only `UNASSIGNED_USER` identities retain inherited Traccar behavior; TRAKL customers, platform staff, unassigned Traccar administrators, conflicts, and resolution failures are denied/fail closed. This is a containment boundary, not a final customer geofence capability design.
+- Extended `TraklLegacyResourceAccessRuntimeTest` to register GeofenceResource and include `GET /geofences?all=true` in customer, admin-flagged customer, platform-staff/unassigned-admin, ordinary-user compatibility, and identity-resolution-failure test coverage.
+- Source commit: `f5afdbe2eb2728b6dcfaa46d6992a111ea32a9c3`; runtime test commit: `997acfe87585623dfb72dcbed3dff694b14f2b64`.
+- **Verification pending:** no GitHub Actions push run was returned for the exact test commit when checked. Do not mark this implementation CI-verified until the full Gradle build succeeds on the final commit.
+- No schema/index/job/cache changes, production migration/deployment/configuration, staff enrollment, customer data changes, or command activation.
