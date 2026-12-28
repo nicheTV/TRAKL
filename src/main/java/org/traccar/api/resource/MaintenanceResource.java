@@ -17,6 +17,7 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.ExtendedObjectResource;
+import org.traccar.api.security.TraklLegacyResourceAccess;
 import org.traccar.model.Maintenance;
 
 import jakarta.ws.rs.Consumes;
@@ -28,6 +29,7 @@ import java.util.List;
 @Path("maintenance")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@TraklLegacyResourceAccess
 public class MaintenanceResource extends ExtendedObjectResource<Maintenance> {
 
     public MaintenanceResource() {
