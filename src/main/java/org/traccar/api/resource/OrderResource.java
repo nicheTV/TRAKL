@@ -28,6 +28,9 @@ import java.util.List;
 @Path("orders")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+/**
+ * Customer and platform access requires a separately approved TRAKL capability and ownership policy.
+ */
 @TraklLegacyResourceAccess
 public class OrderResource extends SimpleObjectResource<Order> {
 
