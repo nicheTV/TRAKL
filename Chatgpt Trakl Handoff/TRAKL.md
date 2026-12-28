@@ -4787,3 +4787,14 @@ Continue the remaining inherited API review with uncovered account/session and p
 - Limitations: runtime tests use embedded Jetty/Jersey with mocked identity, storage, and Traccar dependencies. They do not establish production authentication/session wiring, live database behavior, deployment status, or operational safety of actually rebooting/collecting garbage on a live server.
 - No schema/index/job/cache change, production migration/deployment/configuration change, staff enrollment, customer data change, or command activation occurred. The existing top-level Traccar administrator account remains unchanged and is not enrolled as TRAKL platform staff.
 - This closes the tested ServerResource HTTP authorization boundary on the development branch only. It does not certify MCP exposure or unrelated inherited routes.
+
+
+## ServerResource MCP exposure verification — source-traced checkpoint (2026-12-27)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Inspected `McpToolRegistry`, `McpApiInvoker`, `ServerResource`, and the branch's `openapi.yaml`.
+- `McpToolRegistry` builds the published tool list exclusively from OpenAPI operations marked `x-mcp: true`. `McpApiInvoker` dispatches selected operations through `ApiResourceConfig.create()`, so MCP calls use the same Jersey resource/filter configuration as HTTP routes.
+- The only ServerResource operation marked `x-mcp: true` is `GET /server` (`getServer`), which returns public server metadata and is explicitly `@PermitAll`.
+- Server configuration update, web-file listing/upload/delete, garbage collection, cache diagnostics, and reboot have no `x-mcp: true` marker and are therefore absent from the current MCP tool registry.
+- This closes the outstanding ServerResource MCP exposure question at the OpenAPI registry/source level. It does not certify the authorization of all other MCP-published operations, nor does it test a live MCP client/session.
+- No code, schema, test, migration, deployment, staff enrollment, customer data, or command behavior changed for this source-trace checkpoint.
