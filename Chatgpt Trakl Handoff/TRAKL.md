@@ -4835,3 +4835,11 @@ Continue with method-level authorization and MCP exposure review for the remaini
 - Added embedded Jetty/Jersey runtime tests covering all four collection paths with `all=true`, customer/admin-flagged customer denial, platform-staff and unenrolled Traccar-admin denial, and fail-closed identity-resolution failure. Tests assert the storage layer is not reached on denied requests.
 - The full Gradle build is pending on the exact branch head; do not mark this checkpoint CI-verified until the build succeeds.
 - No schema/index/job/cache changes, production migration/deployment/configuration changes, staff enrollment, customer data changes, or command activation.
+
+
+### Verification status update — 2026-12-28
+
+- Implementation commits on this branch: annotation `239277059cad8bf69f19e3bd1566a87bbafc76a2`; filter `b647647ed3a68b6680f8304242daaf8eb62a3ba8` plus null-identity fail-closed correction `4e26f7a60139df29a39834e250aad558b5a3c043`; Jersey registration `c7a506ff129491e526ac6925585ffe6fac1f3a17`; resource annotations `8146f009eaa71cb33939846d72b3f84b8a12d177`, `1176c050ffe820dc79edc225d0bb948243a67767`, `19062c455c09303f9a8e307a46b9aa6c2800a5be`, and `f90ea59398c8e041ff1469f0a3c2e212eae9f5f6` (followed by OrderResource documentation commit `5749d8c1b75a481037be361f66b510bf65c7d7a0`).
+- Runtime test added in `9eb36d0e578b018ac1b0f02e3893c429943a8cae` and cleaned in `cdbad3e8416b9227de8efa7cc32c6c5f2a3749c1`.
+- The earlier build run #646 (ID `52221996334`) was cancelled before checkout/build began; it is not a pass or a test failure. No workflow run or combined status is currently reported for the latest commit `5749d8c1b75a481037be361f66b510bf65c7d7a0`. Therefore this implementation and its new runtime test are **not yet CI-verified**. Do not close the work item or treat it as production-ready until the full Gradle build passes on the final commit.
+- Source files and the test file were re-fetched from the development branch after the writes to confirm the changes are present. No production branch, deployment, migration, staff enrollment, or customer data was changed.
