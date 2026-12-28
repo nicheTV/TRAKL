@@ -47,7 +47,6 @@ import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -137,7 +136,6 @@ public class TraklLegacyResourceAccessRuntimeTest {
                 TraklIdentityResolver.Classification.PLATFORM_STAFF));
         when(identityResolver.resolve(LEGACY_ADMIN_USER_ID, true)).thenReturn(identity(
                 TraklIdentityResolver.Classification.UNASSIGNED_ADMIN));
-        clearInvocations(storage);
     }
 
     @Test
