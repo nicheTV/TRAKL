@@ -4824,3 +4824,14 @@ Continue with method-level authorization and MCP exposure review for the remaini
 - This is a confirmed missing TRAKL-specific boundary at the inspected route layer, not proof that every caller can read every record; actual returned rows still depend on Traccar permissions and the query parameters.
 - No approved TRAKL product capability or customer ownership model currently authorizes customers to manage these generic records. Do not add customer access annotations or a broad CRUD guard that accidentally grants management. Keep customer management deny-by-default and evaluate a narrow policy for the four exposed collection reads before implementation.
 - No code, schema, tests, migration, deployment, staff enrollment, customer data, or command behavior changed during this source-trace step.
+
+
+## Order, Calendar, Driver, and Maintenance inherited-route boundary — implementation checkpoint (2026-12-28)
+
+- Added `@TraklLegacyResourceAccess` to `OrderResource`, `CalendarResource`, `DriverResource`, and `MaintenanceResource`. The shared filter resolves the authenticated Traccar principal through `TraklIdentityResolver` and permits only `UNASSIGNED_USER` identities to continue into inherited Traccar resource behavior.
+- TRAKL customers, admin-flagged customers, platform staff, identity conflicts, unassigned Traccar administrators, anonymous/missing principals, and identity-resolution failures do not inherit these resource routes. Missing principal returns 401, disallowed identity returns 403, and identity-store failure returns 503. This prevents `all=true` from using the Traccar administrator branch to bypass TRAKL identity policy.
+- The restriction is deliberately deny-by-default for TRAKL-managed identities. It does not delete Orders, Calendars, Drivers, or Maintenance, alter their data models, or change Traccar's behavior for ordinary unassigned non-admin legacy users. Customer and platform-staff access can be enabled later only through explicit TRAKL capability, role, resource-ownership, and entitlement rules.
+- The four collection GET operations remain marked `x-mcp: true` in OpenAPI. MCP dispatch uses the same Jersey resource configuration, so the route filter also applies to those tool calls; the tools remain discoverable but return the same authorization denial for TRAKL-managed identities.
+- Added embedded Jetty/Jersey runtime tests covering all four collection paths with `all=true`, customer/admin-flagged customer denial, platform-staff and unenrolled Traccar-admin denial, and fail-closed identity-resolution failure. Tests assert the storage layer is not reached on denied requests.
+- The full Gradle build is pending on the exact branch head; do not mark this checkpoint CI-verified until the build succeeds.
+- No schema/index/job/cache changes, production migration/deployment/configuration changes, staff enrollment, customer data changes, or command activation.
