@@ -54,6 +54,12 @@ public final class TraklLegacyResourceAccessFilter implements ContainerRequestFi
             return;
         }
 
+        if (identity == null) {
+            request.abortWith(Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                    .entity("TRAKL identity could not be verified").build());
+            return;
+        }
+
         if (identity.classification() != Classification.UNASSIGNED_USER) {
             request.abortWith(Response.status(Response.Status.FORBIDDEN).build());
         }
