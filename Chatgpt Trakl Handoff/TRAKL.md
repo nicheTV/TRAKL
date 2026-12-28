@@ -4798,3 +4798,18 @@ Continue the remaining inherited API review with uncovered account/session and p
 - Server configuration update, web-file listing/upload/delete, garbage collection, cache diagnostics, and reboot have no `x-mcp: true` marker and are therefore absent from the current MCP tool registry.
 - This closes the outstanding ServerResource MCP exposure question at the OpenAPI registry/source level. It does not certify the authorization of all other MCP-published operations, nor does it test a live MCP client/session.
 - No code, schema, test, migration, deployment, staff enrollment, customer data, or command behavior changed for this source-trace checkpoint.
+
+
+## Order, calendar, driver, and maintenance resource audit — source-trace checkpoint (2026-12-27)
+
+- Development branch: `trakl-phase1-domain-foundation`.
+- Reviewed `OrderResource`, `CalendarResource`, `DriverResource`, `MaintenanceResource`, and their inherited `SimpleObjectResource`, `ExtendedObjectResource`, and `BaseObjectResource` implementations.
+- Order and Calendar are thin `SimpleObjectResource` subclasses. Driver and Maintenance are thin `ExtendedObjectResource` subclasses. None of these resource classes currently adds a TRAKL customer-context or customer-resource authorization boundary.
+- Collection reads rely on Traccar `Condition.Permission` relationships. The `all=true` path omits that permission condition for Traccar administrators. Extended collection reads also accept user/group/device selectors and check those through Traccar permissions/association checks only.
+- Exact reads inherit `BaseObjectResource.getSingle`, which checks Traccar object permission before loading the object. Create/update/delete inherit Traccar edit/permission checks and storage mutations. These checks do not independently establish TRAKL customer membership, entitlement, customer resource assignment, family grants, or the approved customer role for these resource types.
+- Do not solve this by adding `@TraklCustomerAccess` alone: authentication as a customer does not mean the customer has an approved product capability to manage orders, calendars, drivers, or maintenance records. Keep customer management deny-by-default until each capability and its data ownership semantics are explicitly approved.
+- MCP is operation-specific through `openapi.yaml` `x-mcp: true` markers; do not assume every inherited CRUD method is exposed merely because a resource has an MCP-listed collection operation. Each operation must be checked independently when evaluating MCP exposure.
+- No code, schema, test, migration, deployment, staff enrollment, customer data, or command behavior changed for this source-trace checkpoint.
+
+### Next focused target
+Continue with method-level authorization and MCP exposure review for the remaining inherited generic-resource operations, starting with Order and Calendar. Preserve deny-by-default customer management; add a narrow route guard only after an explicit capability and safe ownership model are established.
