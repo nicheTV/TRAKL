@@ -4843,3 +4843,11 @@ Continue with method-level authorization and MCP exposure review for the remaini
 - Runtime test added in `9eb36d0e578b018ac1b0f02e3893c429943a8cae` and cleaned in `cdbad3e8416b9227de8efa7cc32c6c5f2a3749c1`.
 - The earlier build run #646 (ID `52221996334`) was cancelled before checkout/build began; it is not a pass or a test failure. No workflow run or combined status is currently reported for the latest commit `5749d8c1b75a481037be361f66b510bf65c7d7a0`. Therefore this implementation and its new runtime test are **not yet CI-verified**. Do not close the work item or treat it as production-ready until the full Gradle build passes on the final commit.
 - Source files and the test file were re-fetched from the development branch after the writes to confirm the changes are present. No production branch, deployment, migration, staff enrollment, or customer data was changed.
+
+
+### Follow-up test coverage and CI trigger limitation — 2026-12-28
+
+- Added `ordinaryUnassignedUserRetainsExistingCollectionAccess` to verify that the boundary does not break the existing non-admin Traccar-only account path. Test commit: `778fa7bc14ba341d53b31525db283f5e7dfa50cb`.
+- Reviewed the actual `TraklIdentityResolver.Identity` record, `Storage.getObjectsStream` signature, resource inheritance, and Jersey registration against source. The test fixture uses the actual four-argument `UserPrincipal` constructor and the resolver's actual three-field identity record.
+- CI trigger investigation: `.github/workflows/gradle.yml` runs on pushes to `trakl-phase1-domain-foundation` and PRs targeting `master`. The connector-created commits did not yield a workflow run for the current branch head. The only observed run #646 was cancelled before checkout and Gradle execution. An attempt to create a draft validation PR was rejected by GitHub with HTTP 403 (`Resource not accessible by integration`), so no PR was created.
+- **Verification remains pending.** Do not treat source inspection or test authoring as a successful build. A normal authenticated Git push or a maintainer-created draft PR is required to trigger repository CI for the latest head. No merge, deployment, production change, or schema migration has occurred.
