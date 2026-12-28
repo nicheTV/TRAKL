@@ -45,6 +45,7 @@ import java.net.http.HttpResponse;
 import java.security.Principal;
 import java.util.Date;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
@@ -59,6 +60,7 @@ public class TraklLegacyResourceAccessRuntimeTest {
     private static final long CUSTOMER_ADMIN_USER_ID = 101;
     private static final long PLATFORM_STAFF_USER_ID = 200;
     private static final long LEGACY_ADMIN_USER_ID = 300;
+    private static final long LEGACY_USER_ID = 400;
 
     private static final List<String> COLLECTION_PATHS = List.of(
             "/orders?all=true", "/calendars?all=true", "/drivers?all=true", "/maintenance?all=true");
@@ -160,6 +162,18 @@ public class TraklLegacyResourceAccessRuntimeTest {
         assertEquals(403, get(PLATFORM_STAFF_USER_ID, false, "/orders?all=true").statusCode());
         assertEquals(403, get(LEGACY_ADMIN_USER_ID, true, "/drivers?all=true").statusCode());
         verify(storage, never()).getObjectsStream(ArgumentMatchers.any(), ArgumentMatchers.any());
+    }
+
+    @Test
+    public void ordinaryUnassignedUserRetainsExistingCollectionAccess() throws Exception {
+        when(identityResolver.resolve(LEGACY_USER_ID, false)).thenReturn(identity(
+                TraklIdentityResolver.Classification.UNASSIGNED_USER));
+        when(storage.getObjectsStream(ArgumentMatchers.any(), ArgumentMatchers.any())).thenReturn(Stream.empty());
+
+        HttpResponse<String> response = get(LEGACY_USER_ID, false, "/orders?all=true");
+
+        assertEquals(200, response.statusCode(), response.body());
+        verify(storage).getObjectsStream(ArgumentMatchers.any(), ArgumentMatchers.any());
     }
 
     @Test
