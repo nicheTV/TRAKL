@@ -4813,3 +4813,14 @@ Continue the remaining inherited API review with uncovered account/session and p
 
 ### Next focused target
 Continue with method-level authorization and MCP exposure review for the remaining inherited generic-resource operations, starting with Order and Calendar. Preserve deny-by-default customer management; add a narrow route guard only after an explicit capability and safe ownership model are established.
+
+
+## Inherited generic-resource MCP exposure — Order, Calendar, Driver, Maintenance (2026-12-27)
+
+- Follow-up to the generic-resource source-trace checkpoint. Inspected the exact OpenAPI operations and MCP markers in `openapi.yaml` for all four resources.
+- `GET /orders` (`getOrders`), `GET /calendars` (`getCalendars`), `GET /drivers` (`getDrivers`), and `GET /maintenance` (`getMaintenance`) each have `x-mcp: true` and are published as MCP collection-read tools.
+- The exact-item GET routes and POST/PUT/DELETE CRUD routes for these resources do not have `x-mcp: true`; they are not published by the current MCP tool registry.
+- The four MCP collection reads still execute the inherited `SimpleObjectResource` / `ExtendedObjectResource` collection logic. Their selection is based on Traccar permission relations and optional user/group/device selectors, not TRAKL customer memberships, entitlements, registry ownership, or family grants. For `all=true`, inherited code omits the Traccar permission condition when the caller is a Traccar administrator. TRAKL platform staff authority must never be inferred from that Traccar flag.
+- This is a confirmed missing TRAKL-specific boundary at the inspected route layer, not proof that every caller can read every record; actual returned rows still depend on Traccar permissions and the query parameters.
+- No approved TRAKL product capability or customer ownership model currently authorizes customers to manage these generic records. Do not add customer access annotations or a broad CRUD guard that accidentally grants management. Keep customer management deny-by-default and evaluate a narrow policy for the four exposed collection reads before implementation.
+- No code, schema, tests, migration, deployment, staff enrollment, customer data, or command behavior changed during this source-trace step.
