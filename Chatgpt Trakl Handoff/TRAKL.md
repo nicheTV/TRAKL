@@ -4863,3 +4863,14 @@ Continue with method-level authorization and MCP exposure review for the remaini
 - Source commit: `f5afdbe2eb2728b6dcfaa46d6992a111ea32a9c3`; runtime test commit: `997acfe87585623dfb72dcbed3dff694b14f2b64`.
 - **Verification pending:** no GitHub Actions push run was returned for the exact test commit when checked. Do not mark this implementation CI-verified until the full Gradle build succeeds on the final commit.
 - No schema/index/job/cache changes, production migration/deployment/configuration, staff enrollment, customer data changes, or command activation.
+
+
+## GroupResource TRAKL identity boundary — CI-verified checkpoint (2026-12-28)
+
+- Source review confirmed `GroupResource` is a thin `SimpleObjectResource<Group>` subclass. Collection reads inherit Traccar permission filtering, including the Traccar administrator-sensitive `all=true` path; exact reads and CRUD inherit Traccar permission/edit checks. Customer-root-group provisioning exists, but descendant ownership is not established, so no customer group-management capability is inferred.
+- Applied the existing `@TraklLegacyResourceAccess` deny-by-default identity boundary to `GroupResource`. TRAKL customer, admin-flagged customer, platform staff, identity conflicts and unassigned Traccar administrators are denied inherited group routes. Ordinary unassigned non-admin Traccar users retain legacy behavior.
+- Added `/groups?all=true` to `TraklLegacyResourceAccessRuntimeTest`, which verifies denied identities do not reach storage. This tests the collection boundary; it does not establish a customer group ownership/descendant model or production authentication/database behavior.
+- Implementation commit: `adc873446eeb6adeee108e0f9a7ddb3e41daac6d`.
+- Runtime test commit: `d8edfa1ab20c269e2f1d2ffc3d2db5e9bf94065f`.
+- CI run #660 ID `52415016030` passed the full `./gradlew build --no-daemon --stacktrace`; Redis lifecycle integration-test setup also passed.
+- No schema, index, migration, production deployment, staff enrollment, customer data change, or command activation.
