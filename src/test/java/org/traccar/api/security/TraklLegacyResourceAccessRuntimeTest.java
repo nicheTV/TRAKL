@@ -21,6 +21,7 @@ import org.traccar.api.StreamWriter;
 import org.traccar.api.resource.CalendarResource;
 import org.traccar.api.resource.DriverResource;
 import org.traccar.api.resource.GeofenceResource;
+import org.traccar.api.resource.GroupResource;
 import org.traccar.api.resource.MaintenanceResource;
 import org.traccar.api.resource.OrderResource;
 import org.traccar.broadcast.BroadcastService;
@@ -65,7 +66,7 @@ public class TraklLegacyResourceAccessRuntimeTest {
 
     private static final List<String> COLLECTION_PATHS = List.of(
             "/orders?all=true", "/calendars?all=true", "/drivers?all=true", "/maintenance?all=true",
-            "/geofences?all=true");
+            "/geofences?all=true", "/groups?all=true");
 
     private static Server server;
     private static int port;
@@ -107,6 +108,7 @@ public class TraklLegacyResourceAccessRuntimeTest {
         resourceConfig.register(CalendarResource.class);
         resourceConfig.register(DriverResource.class);
         resourceConfig.register(GeofenceResource.class);
+        resourceConfig.register(GroupResource.class);
         resourceConfig.register(MaintenanceResource.class);
         resourceConfig.register(TraklLegacyResourceAccessFilter.class);
         resourceConfig.register(TestPrincipalFilter.class);
