@@ -16,6 +16,7 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.SimpleObjectResource;
+import org.traccar.api.security.TraklLegacyResourceAccess;
 import org.traccar.model.Group;
 
 import jakarta.ws.rs.Consumes;
@@ -27,6 +28,7 @@ import java.util.List;
 @Path("groups")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@TraklLegacyResourceAccess
 public class GroupResource extends SimpleObjectResource<Group> {
 
     public GroupResource() {
