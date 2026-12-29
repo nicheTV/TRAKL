@@ -24,6 +24,7 @@ import org.traccar.ServerManager;
 import org.traccar.api.ExtendedObjectResource;
 import org.traccar.api.security.TraklCustomerAccess;
 import org.traccar.api.security.TraklCustomerAccessFilter;
+import org.traccar.api.security.TraklLegacyResourceAccess;
 import org.traccar.command.CommandDispatchPolicy;
 import org.traccar.command.CommandSender;
 import org.traccar.command.CommandSenderManager;
@@ -153,6 +154,7 @@ public class CommandResource extends ExtendedObjectResource<Command> {
 
     @POST
     @Path("send")
+    @TraklLegacyResourceAccess
     public Response send(Command entity, @QueryParam("groupId") long groupId) throws Exception {
         permissionsService.checkWrite(getUserId());
         if (entity.getId() > 0) {
