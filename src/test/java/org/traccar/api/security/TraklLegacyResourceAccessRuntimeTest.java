@@ -19,12 +19,17 @@ import org.mockito.ArgumentMatchers;
 import org.traccar.Main;
 import org.traccar.api.StreamWriter;
 import org.traccar.api.resource.CalendarResource;
+import org.traccar.api.resource.CommandResource;
 import org.traccar.api.resource.DriverResource;
 import org.traccar.api.resource.GeofenceResource;
 import org.traccar.api.resource.GroupResource;
 import org.traccar.api.resource.MaintenanceResource;
 import org.traccar.api.resource.OrderResource;
 import org.traccar.broadcast.BroadcastService;
+import org.traccar.command.CommandDispatchPolicy;
+import org.traccar.command.CommandSenderManager;
+import org.traccar.database.CommandsManager;
+import org.traccar.ServerManager;
 import org.traccar.config.Config;
 import org.traccar.helper.LogAction;
 import org.traccar.helper.ObjectMapperContextResolver;
@@ -32,6 +37,7 @@ import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
 import org.traccar.trakl.domain.TraklIdentityResolver;
+import org.traccar.trakl.domain.TraklReportDeviceAuthorizationService;
 
 import jakarta.annotation.Priority;
 import jakarta.ws.rs.Priorities;
@@ -74,6 +80,7 @@ public class TraklLegacyResourceAccessRuntimeTest {
     private static Injector previousInjector;
     private static TraklIdentityResolver identityResolver;
     private static Storage storage;
+    private static CommandDispatchPolicy commandDispatchPolicy;
     private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
 
     @BeforeAll
@@ -84,12 +91,19 @@ public class TraklLegacyResourceAccessRuntimeTest {
 
         identityResolver = mock(TraklIdentityResolver.class);
         storage = mock(Storage.class);
+        commandDispatchPolicy = mock(CommandDispatchPolicy.class);
 
         Injector injector = Guice.createInjector(new AbstractModule() {
             @Override
             protected void configure() {
                 bind(TraklIdentityResolver.class).toInstance(identityResolver);
                 bind(Storage.class).toInstance(storage);
+                bind(CommandDispatchPolicy.class).toInstance(commandDispatchPolicy);
+                bind(CommandsManager.class).toInstance(mock(CommandsManager.class));
+                bind(ServerManager.class).toInstance(mock(ServerManager.class));
+                bind(CommandSenderManager.class).toInstance(mock(CommandSenderManager.class));
+                bind(TraklReportDeviceAuthorizationService.class)
+                        .toInstance(mock(TraklReportDeviceAuthorizationService.class));
                 bind(PermissionsService.class).toInstance(mock(PermissionsService.class));
                 bind(Config.class).toInstance(mock(Config.class));
                 bind(CacheManager.class).toInstance(mock(CacheManager.class));
@@ -105,6 +119,7 @@ public class TraklLegacyResourceAccessRuntimeTest {
         resourceConfig.register(ObjectMapperContextResolver.class);
         resourceConfig.register(StreamWriter.class);
         resourceConfig.register(OrderResource.class);
+        resourceConfig.register(CommandResource.class);
         resourceConfig.register(CalendarResource.class);
         resourceConfig.register(DriverResource.class);
         resourceConfig.register(GeofenceResource.class);
@@ -134,7 +149,7 @@ public class TraklLegacyResourceAccessRuntimeTest {
 
     @BeforeEach
     public void resetMocks() throws StorageException {
-        reset(identityResolver, storage);
+        reset(identityResolver, storage, commandDispatchPolicy);
         when(identityResolver.resolve(CUSTOMER_USER_ID, false)).thenReturn(identity(
                 TraklIdentityResolver.Classification.CUSTOMER));
         when(identityResolver.resolve(CUSTOMER_ADMIN_USER_ID, true)).thenReturn(identity(
@@ -182,6 +197,15 @@ public class TraklLegacyResourceAccessRuntimeTest {
     }
 
     @Test
+    public void traklIdentitiesCannotDispatchCommandsThroughLegacyEndpoint() throws Exception {
+        assertEquals(403, post(CUSTOMER_USER_ID, false, "/commands/send").statusCode());
+        assertEquals(403, post(CUSTOMER_ADMIN_USER_ID, true, "/commands/send").statusCode());
+        assertEquals(403, post(PLATFORM_STAFF_USER_ID, false, "/commands/send").statusCode());
+        assertEquals(403, post(LEGACY_ADMIN_USER_ID, true, "/commands/send").statusCode());
+        verify(commandDispatchPolicy, never()).checkDispatchAllowed(ArgumentMatchers.anyLong());
+    }
+
+    @Test
     public void identityResolutionFailureFailsClosed() throws Exception {
         when(identityResolver.resolve(CUSTOMER_USER_ID, false))
                 .thenThrow(new IllegalStateException("identity store unavailable"));
@@ -203,6 +227,18 @@ public class TraklLegacyResourceAccessRuntimeTest {
                 .header("X-Test-Admin", Boolean.toString(administrator))
                 .header("Accept", "application/json")
                 .GET()
+                .build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> post(long userId, boolean administrator, String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + port + path))
+                .header("X-Test-User", Long.toString(userId))
+                .header("X-Test-Admin", Boolean.toString(administrator))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"deviceId\":987,\"type\":\"engineStop\"}"))
                 .build();
         return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
